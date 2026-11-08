@@ -18,12 +18,12 @@ import {
 import { cn } from "@/lib/cn";
 import { moneyQuickPickGroupCls } from "@/lib/money-quick-pick-chip-cls";
 import {
+  QUICK_PICK_N,
   quickPickIds,
+  shouldShowOtherChip,
   topUsageItems,
   type UsageRankedItem,
 } from "@/lib/money-usage-quick-pick";
-
-const QUICK_PICK_N = 5;
 
 const chipCls = moneyUsageQuickPickChipCls;
 const otherChipCls = moneyUsageQuickPickOtherChipCls;
@@ -42,6 +42,7 @@ export function MoneyUsageMultiQuickPick({
   otherLabel,
   compact = false,
   emptyMessage = "No options yet.",
+  n = QUICK_PICK_N,
   className,
 }: {
   legend: ReactNode;
@@ -53,6 +54,8 @@ export function MoneyUsageMultiQuickPick({
   otherLabel: string;
   compact?: boolean;
   emptyMessage?: string;
+  /** Max quick chips; defaults to `QUICK_PICK_N` (5). */
+  n?: number;
   className?: string;
 }) {
   const listboxId = useId();
@@ -63,10 +66,15 @@ export function MoneyUsageMultiQuickPick({
   const showOtherOnly = compact;
 
   const quickItems = useMemo(
-    () => (showOtherOnly ? [] : topUsageItems(items, QUICK_PICK_N)),
-    [items, showOtherOnly],
+    () => (showOtherOnly ? [] : topUsageItems(items, n)),
+    [items, showOtherOnly, n],
   );
-  const showOther = showOtherOnly || items.length > QUICK_PICK_N;
+  const showOther =
+    showOtherOnly ||
+    shouldShowOtherChip({
+      itemCount: items.length,
+      n,
+    });
   const quickIds = useMemo(() => quickPickIds(quickItems), [quickItems]);
   const allPickerItems = pickerItemsProp ?? items;
   const selectedSet = useMemo(() => new Set(value), [value]);

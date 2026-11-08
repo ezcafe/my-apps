@@ -56,6 +56,11 @@ describe("shouldShowOtherChip", () => {
     assert.equal(shouldShowOtherChip({ itemCount: 6 }), true);
   });
 
+  it("shows Other at compact N when itemCount exceeds n=2", () => {
+    assert.equal(shouldShowOtherChip({ itemCount: 3, n: 2 }), true);
+    assert.equal(shouldShowOtherChip({ itemCount: 2, n: 2 }), false);
+  });
+
   it("shows Other when pinned actions exist even with a short list", () => {
     assert.equal(shouldShowOtherChip({ itemCount: 2, pinnedCount: 1 }), true);
     assert.equal(shouldShowOtherChip({ itemCount: 0, pinnedCount: 1 }), true);
@@ -63,6 +68,36 @@ describe("shouldShowOtherChip", () => {
 
   it("shows Other in compact mode", () => {
     assert.equal(shouldShowOtherChip({ itemCount: 1, compact: true }), true);
+  });
+});
+
+describe("Other helpers at n=2", () => {
+  const six: UsageRankedItem[] = [
+    { id: "a", label: "Alpha", usageCount: 6 },
+    { id: "b", label: "Bravo", usageCount: 5 },
+    { id: "c", label: "Charlie", usageCount: 4 },
+    { id: "d", label: "Delta", usageCount: 3 },
+    { id: "e", label: "Echo", usageCount: 2 },
+    { id: "f", label: "Foxtrot", usageCount: 1 },
+  ];
+  const quick = topUsageItems(six, 2);
+  const quickIds = quickPickIds(quick);
+
+  it("topUsageItems(items, 2) returns length ≤ 2", () => {
+    assert.equal(quick.length, 2);
+    assert.deepEqual(
+      quick.map((i) => i.id),
+      ["a", "b"],
+    );
+  });
+
+  it("treats an id outside the top 2 as Other (selection stays via Other)", () => {
+    assert.equal(isOtherSelection("c", quickIds, six.length, 2), true);
+    assert.equal(isOtherSelection("a", quickIds, six.length, 2), false);
+    assert.equal(
+      otherChipLabel("c", six, quickIds, six.length, "Other", 2),
+      "Charlie",
+    );
   });
 });
 

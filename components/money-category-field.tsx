@@ -26,6 +26,8 @@ export type MoneyCategoryFieldProps = {
   chipBudgetProgressPct?: (id: string) => number | undefined;
   compact?: boolean;
   hideLegend?: boolean;
+  /** Max quick chips; defaults to `QUICK_PICK_N` (5). */
+  n?: number;
   className?: string;
 };
 
@@ -51,6 +53,8 @@ export type MoneyMultiCategoryFieldProps = {
   otherLabel: string;
   compact?: boolean;
   emptyMessage?: string;
+  /** Max quick chips; defaults to `QUICK_PICK_N` (5). */
+  n?: number;
   className?: string;
 };
 
@@ -65,6 +69,7 @@ export function MoneyMultiCategoryField({
   otherLabel,
   compact,
   emptyMessage,
+  n,
   className,
 }: MoneyMultiCategoryFieldProps) {
   return (
@@ -82,6 +87,7 @@ export function MoneyMultiCategoryField({
         otherLabel={otherLabel}
         compact={compact}
         emptyMessage={emptyMessage}
+        n={n}
       />
     </div>
   );

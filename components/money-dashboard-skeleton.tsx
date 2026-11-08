@@ -301,6 +301,8 @@ export function MoneyDashboardSkeleton() {
           <MoneyLookupQuickPickSkeleton
             legend="Category"
             withPct
+            chips={2}
+            otherChipLabel="Select other category"
             className="[grid-column:1/-1]"
           />
 
@@ -308,27 +310,10 @@ export function MoneyDashboardSkeleton() {
             legend="Account"
             required
             withPct
+            chips={2}
+            otherChipLabel="Other account"
             className="[grid-column:1/-1]"
           />
-
-          <fieldset className="grid min-w-0 gap-1.5 text-sm">
-            <legend className="text-muted">Date</legend>
-            <div className={moneyQuickPickGroupCls}>
-              <StaticChip label="Today" active />
-              <StaticChip label="Yesterday" />
-              <StaticChip label="Select custom date" variant="other" />
-            </div>
-          </fieldset>
-
-          <Field label="Notes" className="[grid-column:1/-1]">
-            <Textarea rows={3} disabled aria-label="Notes" value="" />
-          </Field>
-
-          <div className="[grid-column:1/-1]">
-            <Button type="button" variant="ghost" size="sm" disabled>
-              Notes &amp; extras
-            </Button>
-          </div>
 
           <div className="flex flex-wrap items-center gap-3 [grid-column:1/-1]">
             <Button type="submit" disabled>

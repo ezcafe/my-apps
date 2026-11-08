@@ -116,8 +116,10 @@ test.describe("Money e2e", () => {
       .getByRole("radiogroup", { name: "Transaction type" })
       .getByRole("radio", { name: "Expense" })
       .click();
-    // Notes is always visible; extras toggle still expands merchant/tags.
-    await page.getByRole("button", { name: "Notes & extras" }).click();
+    // Notes (and other extras) sit behind the shared details disclosure.
+    await page
+      .getByRole("button", { name: "Show more information" })
+      .click();
     const note = uniqueNote("money");
     await page.getByLabel("Notes").fill(note);
     await page.getByRole("button", { name: "Save transaction" }).click();

@@ -176,6 +176,7 @@ export function MoneyUsageQuickPick({
   chipBudgetProgressPct,
   compact = false,
   hideLegend = false,
+  n = QUICK_PICK_N,
   className,
 }: {
   legend: ReactNode;
@@ -197,6 +198,8 @@ export function MoneyUsageQuickPick({
   chipBudgetProgressPct?: (id: string) => number | undefined;
   compact?: boolean;
   hideLegend?: boolean;
+  /** Max quick chips; defaults to `QUICK_PICK_N` (5). */
+  n?: number;
   className?: string;
 }) {
   const listboxId = useId();
@@ -211,14 +214,14 @@ export function MoneyUsageQuickPick({
   const showOtherOnly = compact || (items.length === 0 && allowEmpty);
 
   const quickItems = useMemo(
-    () => (showOtherOnly ? [] : topUsageItems(items, QUICK_PICK_N)),
-    [items, showOtherOnly],
+    () => (showOtherOnly ? [] : topUsageItems(items, n)),
+    [items, showOtherOnly, n],
   );
   const showOther =
     showOtherOnly ||
     shouldShowOtherChip({
       itemCount: items.length,
-      n: QUICK_PICK_N,
+      n,
       pinnedCount: pinnedItems.length,
     });
   const chipItems = useMemo(() => {
@@ -251,7 +254,7 @@ export function MoneyUsageQuickPick({
           selectedId,
           quickIds,
           items.length,
-          QUICK_PICK_N,
+          n,
           emptySelectedOnOther,
           pinnedIds,
         ));
@@ -267,7 +270,7 @@ export function MoneyUsageQuickPick({
         quickIds,
         items.length,
         otherLabel,
-        QUICK_PICK_N,
+        n,
         emptySelectedOnOther,
         pinnedItems,
       );

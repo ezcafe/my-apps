@@ -10,7 +10,10 @@ import {
   type ReactNode,
   type SVGProps,
 } from "react";
-import { useAppHeaderOverride } from "@/components/app-header-override";
+import {
+  useAppHeaderActions,
+  useAppHeaderOverride,
+} from "@/components/app-header-override";
 import { PageHeading } from "@/components/page-heading";
 import { Popover } from "@/components/ui/popover";
 import { buttonClassName } from "@/components/ui/button";
@@ -713,6 +716,8 @@ export function MoneyAppMenu() {
 export function MoneySectionTabs() {
   const pathname = usePathname();
   const override = useAppHeaderOverride();
+  /** Page-registered actions (details toggle); compose with CTA — do not replace. */
+  const headerActions = useAppHeaderActions();
   const resolved = resolveMoneyAppHeader(pathname);
 
   const title = override?.title ?? resolved.title;
@@ -725,16 +730,10 @@ export function MoneySectionTabs() {
       ? override.cta ?? null
       : resolved.cta;
 
-  return (
-    <PageHeading
-      className={SHELL_FULL_SPAN}
-      leading={<MoneyAppMenu />}
-      title={title}
-      description={description}
-      meta={meta}
-      breadcrumbs={breadcrumbs}
-      actions={
-        cta ? (
+  const actions =
+    cta || headerActions ? (
+      <>
+        {cta ? (
           <Link
             href={cta.href}
             aria-label={cta.label}
@@ -749,8 +748,20 @@ export function MoneySectionTabs() {
             <IconNew className="size-5 shrink-0" />
             <span className="hidden sm:inline">{cta.label}</span>
           </Link>
-        ) : null
-      }
+        ) : null}
+        {headerActions}
+      </>
+    ) : null;
+
+  return (
+    <PageHeading
+      className={SHELL_FULL_SPAN}
+      leading={<MoneyAppMenu />}
+      title={title}
+      description={description}
+      meta={meta}
+      breadcrumbs={breadcrumbs}
+      actions={actions}
     />
   );
 }

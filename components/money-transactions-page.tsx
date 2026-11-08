@@ -21,8 +21,13 @@ import {
   type AnalyticsLookupTag,
   type AnalyticsWorkspaceRow,
 } from "@/components/analytics-filters";
-import { MoneyAnalyticsFiltersBarSkeleton, AnalyticsStatsSkeleton, MoneyAnalyticsTransactionsTableSkeleton, AnalyticsPeriodChipSkeleton } from "@/components/money-analytics-skeleton";
+import { AnalyticsStatsSkeleton, MoneyAnalyticsTransactionsTableSkeleton, AnalyticsPeriodChipSkeleton } from "@/components/money-analytics-skeleton";
 import { AnalyticsPeriodChip } from "@/components/analytics-period-chip";
+import {
+  moneyDetailsStatCardOrder,
+  useMoneyDetailsDisclosure,
+  useMoneyDetailsHeaderActions,
+} from "@/components/money-details-disclosure";
 import { resolveActiveFilterLabels } from "@/lib/money-active-filter-summary";
 import { useSetAppHeader } from "@/components/app-header-override";
 import { MoneyLedgerSummaryStats } from "@/components/money-ledger-summary-stats";
@@ -103,9 +108,12 @@ export function MoneyTransactionsPage({
   const showStats = !isSection && showSummaryStats;
   const deferFetchUntilVisible =
     deferLedgerFetchUntilVisible ?? isSection;
+  const [showDetails, setShowDetails] = useMoneyDetailsDisclosure(false);
+  useMoneyDetailsHeaderActions(showDetails, setShowDetails, !isSection);
   const statCardOrder = useMemo(
-    () => moneyLedgerStatCardOrder(preset),
-    [preset],
+    () =>
+      moneyDetailsStatCardOrder(moneyLedgerStatCardOrder(preset), showDetails),
+    [preset, showDetails],
   );
 
   useSetAppHeader(
@@ -381,9 +389,10 @@ export function MoneyTransactionsPage({
           SHELL_DASHBOARD_STACK,
         )}
       >
-        <MoneyAnalyticsFiltersBarSkeleton />
         <AnalyticsPeriodChipSkeleton />
-        {showStats ? <AnalyticsStatsSkeleton showPeriodLine={false} /> : null}
+        {showStats ? (
+          <AnalyticsStatsSkeleton showPeriodLine={false} showSavings={false} />
+        ) : null}
         <MoneyAnalyticsTransactionsTableSkeleton selectable />
       </div>
     );
@@ -396,33 +405,35 @@ export function MoneyTransactionsPage({
         SHELL_DASHBOARD_STACK,
       )}
     >
-      <AnalyticsFiltersBar
-        viewFilter={viewFilter}
-        value={draft}
-        onChange={setDraft}
-        onApply={handleApply}
-        onReset={handleReset}
-        applying={isFilterPending}
-        dirty={dirty}
-        accounts={accounts}
-        categories={categories}
-        merchants={merchants}
-        tags={tags}
-        recurrenceTemplates={recurrenceTemplates}
-        workspaces={workspaces}
-        activeWorkspaceId={activeWorkspaceId}
-        onWorkspaceChange={handleWorkspaceChange}
-        switchingWorkspace={workspaceSyncPending}
-        userSub={userSub}
-        onAdvancedFiltersNeeded={() => setAdvancedFilterLookups(true)}
-      />
-
       <AnalyticsPeriodChip
         fromDate={applied.fromDate}
         toDate={applied.toDate}
         activeFilters={activeFilters}
         dirty={dirty}
       />
+
+      {showDetails ? (
+        <AnalyticsFiltersBar
+          viewFilter={viewFilter}
+          value={draft}
+          onChange={setDraft}
+          onApply={handleApply}
+          onReset={handleReset}
+          applying={isFilterPending}
+          dirty={dirty}
+          accounts={accounts}
+          categories={categories}
+          merchants={merchants}
+          tags={tags}
+          recurrenceTemplates={recurrenceTemplates}
+          workspaces={workspaces}
+          activeWorkspaceId={activeWorkspaceId}
+          onWorkspaceChange={handleWorkspaceChange}
+          switchingWorkspace={workspaceSyncPending}
+          userSub={userSub}
+          onAdvancedFiltersNeeded={() => setAdvancedFilterLookups(true)}
+        />
+      ) : null}
 
       {loadError ? (
         <Alert
@@ -464,7 +475,10 @@ export function MoneyTransactionsPage({
           />
         </section>
       ) : showStats ? (
-        <AnalyticsStatsSkeleton showPeriodLine={false} />
+        <AnalyticsStatsSkeleton
+          showPeriodLine={false}
+          showSavings={showDetails}
+        />
       ) : null}
 
       {!isSection && preset?.chart && lookupsReady && activeWorkspaceId ? (

@@ -31,7 +31,7 @@ describe("Task 1 — duo hero skeleton helper", () => {
     assert.doesNotMatch(html, /lg:row-start-2/);
   });
 
-  it("default / money collapsed charts skeleton stays full triad (two side slots)", () => {
+  it("default charts skeleton stays triad; money page skeleton is spend-only", () => {
     const html = renderToStaticMarkup(
       createElement(MoneyAnalyticsChartsSkeleton),
     );
@@ -43,13 +43,15 @@ describe("Task 1 — duo hero skeleton helper", () => {
     assert.match(html, /lg:row-start-1/);
     assert.match(html, /lg:row-start-2/);
 
+    // Money insights loading defaults to details-off (spend full-width, no sides).
     const pageHtml = renderToStaticMarkup(
       createElement(MoneyAnalyticsPageSkeleton),
     );
     assert.equal(
       (pageHtml.match(/lg:col-span-4 lg:col-start-9/g) ?? []).length,
-      2,
+      0,
     );
+    assert.match(pageHtml, /lg:col-span-12/);
   });
 
   it("source wires heroVariant duo through AnalyticsCollapsedGridContent", () => {

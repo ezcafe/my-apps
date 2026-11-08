@@ -5,6 +5,8 @@ import {
   CHART_CARD_LAYOUT,
   ANALYTICS_HERO_ROW_GRID,
   ANALYTICS_HERO_SPEND_CLASS,
+  ANALYTICS_HERO_SPEND_FULL_CLASS,
+  ANALYTICS_HERO_SPEND_ONLY_GRID,
   ANALYTICS_HERO_SIDE_CLASS,
   ANALYTICS_MORE_FLOW_ROW_GRID,
   ANALYTICS_MORE_FLOW_PRIMARY_CLASS,
@@ -94,10 +96,17 @@ export const ANALYTICS_GRID_CLASS = ANALYTICS_INNER_GRID;
 
 export function AnalyticsStatsSkeleton({
   showPeriodLine = true,
+  cardCount = 4,
+  showSavings = true,
 }: {
   /** When false, period is shown via AnalyticsPeriodChipSkeleton elsewhere. */
   showPeriodLine?: boolean;
+  /** KPI card placeholders (details-off money surfaces use 3 = no savings). */
+  cardCount?: number;
+  /** When false, omit the savings slot (same as cardCount 3 on money defaults). */
+  showSavings?: boolean;
 } = {}) {
+  const slots = showSavings ? cardCount : Math.min(cardCount, 3);
   return (
     <div
       className="col-span-2 grid gap-3 md:col-span-6 lg:col-span-12 fx-fade-in"
@@ -113,7 +122,7 @@ export function AnalyticsStatsSkeleton({
         className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3"
         aria-hidden
       >
-        {Array.from({ length: 4 }, (_, index) => (
+        {Array.from({ length: slots }, (_, index) => (
           <Card key={`analytics-stat-${index}`} className="px-4 py-4">
             <Skeleton className="h-4 w-20 rounded-[var(--radius-sm)]" />
             <Skeleton className="mt-2 h-8 w-32 max-w-full rounded-[var(--radius-sm)] sm:h-9" />
@@ -176,7 +185,7 @@ function AnalyticsMoreInsightsTeasersSkeleton() {
   );
 }
 
-export type AnalyticsHeroVariant = "triad" | "duo";
+export type AnalyticsHeroVariant = "triad" | "duo" | "spend-only";
 
 /** Default Insights body: primary chart row + teaser cards. */
 function AnalyticsCollapsedGridContent({
@@ -184,6 +193,23 @@ function AnalyticsCollapsedGridContent({
 }: {
   heroVariant?: AnalyticsHeroVariant;
 } = {}) {
+  if (heroVariant === "spend-only") {
+    return (
+      <>
+        <div className={ANALYTICS_HERO_SPEND_ONLY_GRID}>
+          <AnalyticsChartCardSkeleton
+            className={ANALYTICS_HERO_SPEND_FULL_CLASS}
+            heightClass={CHART_CARD_HEIGHT_FILL}
+            titleWidthClass="w-40"
+            descriptionWidthClass="w-56 max-w-full"
+            showLegend
+          />
+        </div>
+        <AnalyticsMoreInsightsTeasersSkeleton />
+      </>
+    );
+  }
+
   return (
     <>
       <div className={ANALYTICS_HERO_ROW_GRID}>
@@ -367,7 +393,12 @@ export function MoneyAnalyticsTransactionsTableSkeleton({
   );
 }
 
-export function MoneyAnalyticsPageSkeleton() {
+export function MoneyAnalyticsPageSkeleton({
+  showFilters = false,
+}: {
+  /** Details-off default: no filter bar (matches live `/money/insights`). */
+  showFilters?: boolean;
+} = {}) {
   return (
     <div
       className={cn(SHELL_FULL_SPAN, SHELL_DASHBOARD_STACK)}
@@ -376,13 +407,13 @@ export function MoneyAnalyticsPageSkeleton() {
       aria-live="polite"
       aria-label="Loading analytics page"
     >
-      <MoneyAnalyticsFiltersBarSkeleton />
       <AnalyticsPeriodChipSkeleton />
+      {showFilters ? <MoneyAnalyticsFiltersBarSkeleton /> : null}
       <section aria-label="Summary metrics">
-        <AnalyticsStatsSkeleton showPeriodLine={false} />
+        <AnalyticsStatsSkeleton showPeriodLine={false} showSavings={false} />
       </section>
       <section aria-label="Insights dashboard" className={ANALYTICS_GRID_CLASS}>
-        <AnalyticsCollapsedGridContent />
+        <AnalyticsCollapsedGridContent heroVariant="spend-only" />
       </section>
     </div>
   );
@@ -439,9 +470,12 @@ export function FeatureInsightsPageSkeleton({
 export function MoneyLedgerPageSkeleton({
   showChart = true,
   showSummaryStats = false,
+  showFilters = false,
 }: {
   showChart?: boolean;
   showSummaryStats?: boolean;
+  /** Details-off default: no filter bar (matches live `/money` hide list). */
+  showFilters?: boolean;
 } = {}) {
   return (
     <div
@@ -451,9 +485,11 @@ export function MoneyLedgerPageSkeleton({
       aria-live="polite"
       aria-label="Loading ledger page"
     >
-      <MoneyAnalyticsFiltersBarSkeleton />
       <AnalyticsPeriodChipSkeleton />
-      {showSummaryStats ? <AnalyticsStatsSkeleton showPeriodLine={false} /> : null}
+      {showFilters ? <MoneyAnalyticsFiltersBarSkeleton /> : null}
+      {showSummaryStats ? (
+        <AnalyticsStatsSkeleton showPeriodLine={false} showSavings={false} />
+      ) : null}
       {showChart ? (
         <AnalyticsChartCardSkeleton
           className="w-full"

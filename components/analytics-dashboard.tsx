@@ -20,6 +20,8 @@ import {
   CHART_CARD_LAYOUT,
   ANALYTICS_HERO_ROW_GRID,
   ANALYTICS_HERO_SPEND_CLASS,
+  ANALYTICS_HERO_SPEND_FULL_CLASS,
+  ANALYTICS_HERO_SPEND_ONLY_GRID,
   ANALYTICS_HERO_SIDE_CLASS,
   ANALYTICS_MORE_FLOW_ROW_GRID,
   ANALYTICS_MORE_FLOW_PRIMARY_CLASS,
@@ -37,6 +39,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useWorkspaceCurrency } from "@/components/money-workspace-provider";
 import { AnalyticsStats } from "@/components/analytics-stats";
 import { AnalyticsPeriodChip } from "@/components/analytics-period-chip";
+import {
+  moneyDetailsStatCardOrder,
+  useMoneyDetailsDisclosure,
+  useMoneyDetailsHeaderActions,
+} from "@/components/money-details-disclosure";
 import { resolveActiveFilterLabels } from "@/lib/money-active-filter-summary";
 import { useSetAppHeader } from "@/components/app-header-override";
 import { useTheme } from "@/components/theme-provider";
@@ -201,6 +208,7 @@ type AnalyticsInsightsBodyProps = {
   workspaceKey: string;
   defaultCurrency: string;
   moreInsights: boolean;
+  showDetails: boolean;
   onExpandMoreInsights: () => void;
   resolved: ReturnType<typeof useTheme>["resolved"];
   style: ReturnType<typeof useTheme>["style"];
@@ -219,6 +227,7 @@ function AnalyticsInsightsBody({
   workspaceKey,
   defaultCurrency,
   moreInsights,
+  showDetails,
   onExpandMoreInsights,
   resolved,
   style,
@@ -247,7 +256,11 @@ function AnalyticsInsightsBody({
       : null;
 
   if (!summary) {
-    return <MoneyAnalyticsChartsSkeleton />;
+    return (
+      <MoneyAnalyticsChartsSkeleton
+        heroVariant={showDetails ? "triad" : "spend-only"}
+      />
+    );
   }
 
   return (
@@ -258,6 +271,7 @@ function AnalyticsInsightsBody({
       overview={overview}
       overviewReady={moreInsights && overview != null}
       moreInsights={moreInsights}
+      showDetails={showDetails}
       onExpandMoreInsights={onExpandMoreInsights}
       filterQuery={filterQuery}
       workspaceKey={workspaceKey}
@@ -280,6 +294,7 @@ type AnalyticsChartsViewProps = {
   overview: MoneyAnalyticsOverviewPayload | null;
   overviewReady: boolean;
   moreInsights: boolean;
+  showDetails: boolean;
   onExpandMoreInsights: () => void;
   filterQuery: string;
   workspaceKey: string;
@@ -300,6 +315,7 @@ function AnalyticsChartsView({
   overview,
   overviewReady,
   moreInsights,
+  showDetails,
   onExpandMoreInsights,
   filterQuery,
   workspaceKey,
@@ -474,7 +490,11 @@ function AnalyticsChartsView({
 
   return (
     <>
-      <div className={ANALYTICS_HERO_ROW_GRID}>
+      <div
+        className={
+          showDetails ? ANALYTICS_HERO_ROW_GRID : ANALYTICS_HERO_SPEND_ONLY_GRID
+        }
+      >
         <SpendByCategoryCard
           cardRef={undefined}
           inView={spendReady}
@@ -486,9 +506,19 @@ function AnalyticsChartsView({
           defaultCurrency={defaultCurrency}
           baseFilterQuery={filterQuery}
           onDrilldown={onChartDrilldown}
-          className={ANALYTICS_HERO_SPEND_CLASS}
-          heightClass={cn(CHART_CARD_HEIGHT_TALL, CHART_CARD_HEIGHT_FILL)}
+          className={
+            showDetails
+              ? ANALYTICS_HERO_SPEND_CLASS
+              : ANALYTICS_HERO_SPEND_FULL_CLASS
+          }
+          heightClass={
+            showDetails
+              ? cn(CHART_CARD_HEIGHT_TALL, CHART_CARD_HEIGHT_FILL)
+              : CHART_CARD_HEIGHT_FILL
+          }
         />
+        {showDetails ? (
+          <>
         <IncomeVsExpenseCard
           overviewReady
           summaryStats={summaryStats}
@@ -513,6 +543,8 @@ function AnalyticsChartsView({
           compact
           className={cn(ANALYTICS_HERO_SIDE_CLASS, "lg:row-start-2")}
         />
+          </>
+        ) : null}
       </div>
 
       {!moreInsights && teasersReady ? (
@@ -701,6 +733,16 @@ export function AnalyticsDashboard({
     if (moreFromUrl) setMoneyInsightsMoreExpanded(true);
   }, [moreFromUrl]);
 
+  const [showDetails, setShowDetails] = useMoneyDetailsDisclosure(false);
+  useMoneyDetailsHeaderActions(showDetails, setShowDetails);
+  const statsCardOrder = useMemo(
+    () =>
+      moneyDetailsStatCardOrder(
+        ["expense", "net", "income", "savings"],
+        showDetails,
+      ),
+    [showDetails],
+  );
   const [advancedFilterLookups, setAdvancedFilterLookups] = useState(false);
   const needAdvancedLookups = moreInsights || advancedFilterLookups;
 
@@ -1006,39 +1048,44 @@ export function AnalyticsDashboard({
 
   return (
     <div className={cn(SHELL_FULL_SPAN, SHELL_DASHBOARD_STACK)}>
-      <AnalyticsFiltersBar
-        viewFilter={{
-          menuLabel: "Ledger",
-          value: ledgerScope,
-          defaultValue: "all",
-          options: MONEY_LEDGER_SCOPES.map(({ id, label }) => ({ id, label })),
-          onChange: (id) => setLedgerScope(id as MoneyLedgerScopeId),
-        }}
-        value={draft}
-        onChange={setDraft}
-        onApply={handleApply}
-        onReset={handleReset}
-        applying={isFilterPending}
-        dirty={dirty}
-        accounts={accounts}
-        categories={categories}
-        merchants={merchants}
-        tags={tags}
-        recurrenceTemplates={recurrenceTemplates}
-        workspaces={workspaces}
-        activeWorkspaceId={activeWorkspaceId}
-        onWorkspaceChange={handleWorkspaceChange}
-        switchingWorkspace={workspaceSyncPending}
-        userSub={userSub}
-        onAdvancedFiltersNeeded={() => setAdvancedFilterLookups(true)}
-      />
-
       <AnalyticsPeriodChip
         fromDate={applied.fromDate}
         toDate={applied.toDate}
         activeFilters={activeFilters}
         dirty={dirty}
       />
+
+      {showDetails ? (
+        <AnalyticsFiltersBar
+          viewFilter={{
+            menuLabel: "Ledger",
+            value: ledgerScope,
+            defaultValue: "all",
+            options: MONEY_LEDGER_SCOPES.map(({ id, label }) => ({
+              id,
+              label,
+            })),
+            onChange: (id) => setLedgerScope(id as MoneyLedgerScopeId),
+          }}
+          value={draft}
+          onChange={setDraft}
+          onApply={handleApply}
+          onReset={handleReset}
+          applying={isFilterPending}
+          dirty={dirty}
+          accounts={accounts}
+          categories={categories}
+          merchants={merchants}
+          tags={tags}
+          recurrenceTemplates={recurrenceTemplates}
+          workspaces={workspaces}
+          activeWorkspaceId={activeWorkspaceId}
+          onWorkspaceChange={handleWorkspaceChange}
+          switchingWorkspace={workspaceSyncPending}
+          userSub={userSub}
+          onAdvancedFiltersNeeded={() => setAdvancedFilterLookups(true)}
+        />
+      ) : null}
 
       {loadError ? (
         <Alert
@@ -1056,10 +1103,14 @@ export function AnalyticsDashboard({
             range={atfSummary.range}
             currency={defaultCurrency}
             showPeriodCaption={false}
+            cardOrder={statsCardOrder}
           />
         </section>
       ) : activeWorkspaceId && !workspaceSyncPending ? (
-        <AnalyticsStatsSkeleton showPeriodLine={false} />
+        <AnalyticsStatsSkeleton
+          showPeriodLine={false}
+          showSavings={showDetails}
+        />
       ) : null}
 
       {activeWorkspaceId && !workspaceSyncPending ? (
@@ -1069,6 +1120,7 @@ export function AnalyticsDashboard({
             workspaceKey={activeWorkspaceId}
             defaultCurrency={defaultCurrency}
             moreInsights={moreInsights}
+            showDetails={showDetails}
             onExpandMoreInsights={expandMoreInsights}
             resolved={resolved}
             style={style}
@@ -1082,7 +1134,9 @@ export function AnalyticsDashboard({
           />
         </section>
       ) : (
-        <MoneyAnalyticsChartsSkeleton />
+        <MoneyAnalyticsChartsSkeleton
+          heroVariant={showDetails ? "triad" : "spend-only"}
+        />
       )}
 
       {chartDrilldown != null ? (

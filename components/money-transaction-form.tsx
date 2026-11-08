@@ -25,6 +25,10 @@ import {
 } from "@/components/money-usage-quick-pick";
 import { MoneyAmountField } from "@/components/money-amount-field";
 import { MoneyCategoryField } from "@/components/money-category-field";
+import {
+  useMoneyDetailsDisclosure,
+  useMoneyDetailsHeaderActions,
+} from "@/components/money-details-disclosure";
 import { useNotify } from "@/components/notification-provider";
 import { useWorkspaceCurrency } from "@/components/money-workspace-provider";
 import { Alert } from "@/components/ui/alert";
@@ -47,6 +51,7 @@ import {
   minorToMajorInput,
   parseMajorToMinor,
 } from "@/lib/format-money";
+import { QUICK_PICK_N } from "@/lib/money-usage-quick-pick";
 import { appendVndAmountSuffix } from "@/lib/vnd-amount-suffix";
 import { moneyGraphQLRequest } from "@/lib/gql-client";
 import {
@@ -368,7 +373,10 @@ export function MoneyTransactionForm({
   const [recurrenceEnabled, setRecurrenceEnabled] = useState(isRecurrenceMode);
   const [recurrenceCadence, setRecurrenceCadence] =
     useState<RecurrenceFormCadence>("monthly");
-  const [showMoreDetails, setShowMoreDetails] = useState(isRecurrenceMode);
+  const [showDetails, setShowDetails] =
+    useMoneyDetailsDisclosure(isRecurrenceMode);
+  useMoneyDetailsHeaderActions(showDetails, setShowDetails);
+  const quickPickN = showDetails ? QUICK_PICK_N : 2;
 
   const [submitting, setSubmitting] = useState(false);
   const [bootstrapErr, setBootstrapErr] = useState<string | null>(null);
@@ -1280,6 +1288,8 @@ export function MoneyTransactionForm({
               <MoneyLookupQuickPickSkeleton
                 legend="Category"
                 withPct
+                chips={quickPickN}
+                otherChipLabel="Select other category"
                 className="[grid-column:1/-1]"
               />
             ) : (
@@ -1299,6 +1309,7 @@ export function MoneyTransactionForm({
                 emptySelectedOnOther={categoryOtherSelected}
                 emptyMessage={categoryEmptyMessage}
                 chipBudgetProgressPct={categoryChipBudgetProgressPct}
+                n={quickPickN}
               />
             )
           ) : null}
@@ -1308,6 +1319,8 @@ export function MoneyTransactionForm({
               legend="Account"
               required
               withPct
+              chips={quickPickN}
+              otherChipLabel="Other account"
               className="[grid-column:1/-1]"
             />
           ) : (
@@ -1329,6 +1342,7 @@ export function MoneyTransactionForm({
                 )
               }
               chipBudgetProgressPct={accountChipBudgetProgressPct}
+              n={quickPickN}
             />
           )}
 
@@ -1373,6 +1387,7 @@ export function MoneyTransactionForm({
                     defaultCurrency,
                   )
                 }
+                n={quickPickN}
               />
             )
           ) : null}
@@ -1447,6 +1462,7 @@ export function MoneyTransactionForm({
                 emptySelectedOnOther={categoryOtherSelected}
                 emptyMessage={categoryEmptyMessage}
                 chipBudgetProgressPct={categoryChipBudgetProgressPct}
+                n={quickPickN}
               />
             )
           ) : null}
@@ -1461,6 +1477,8 @@ export function MoneyTransactionForm({
             />
           ) : null}
 
+          {showDetails ? (
+            <>
           <MoneyDateQuickPick
             legend="Date"
             ariaLabel="Transaction date"
@@ -1472,44 +1490,21 @@ export function MoneyTransactionForm({
             }}
           />
 
-          {isSpecialKind ? (
-            <Field label="Notes" className="[grid-column:1/-1]">
-              <Textarea
-                rows={3}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                aria-label="Notes"
-              />
-            </Field>
-          ) : (
+          <Field label="Notes" className="[grid-column:1/-1]">
+            <Textarea
+              rows={3}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              aria-label="Notes"
+            />
+          </Field>
+
+          {!isSpecialKind ? (
             <>
-              {/* Notes stay visible so a form remount / chunk swap cannot hide
-                  the Write-B control behind a collapsed toggle. */}
-              <Field label="Notes" className="[grid-column:1/-1]">
-                <Textarea
-                  rows={3}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  aria-label="Notes"
-                />
-              </Field>
-              {!showMoreDetails ? (
-                <div className="[grid-column:1/-1]">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setShowMoreDetails(true)}
-                  >
-                    Notes & extras
-                  </Button>
-                </div>
-              ) : (
-                <>
           {lookupSkeletonVisible ? (
             <MoneyLookupQuickPickSkeleton
               legend="Merchant"
-              chips={2}
+              chips={quickPickN}
               otherChipLabel="Select other merchant"
             />
           ) : (
@@ -1522,6 +1517,7 @@ export function MoneyTransactionForm({
               otherLabel="Select other merchant"
               allowEmpty={merchantPickerReady}
               emptyMessage={merchantEmptyMessage}
+              n={quickPickN}
             />
           )}
 
@@ -1718,10 +1714,10 @@ export function MoneyTransactionForm({
               Recurring transfers are not supported yet.
             </p>
           ) : null}
-                </>
-              )}
             </>
-          )}
+          ) : null}
+            </>
+          ) : null}
 
           <div className="flex flex-wrap items-center gap-3 [grid-column:1/-1]">
             <Button

@@ -1,0 +1,67 @@
+# Run card
+
+- **Slug:** 20261107-ui-lighter-detail-toggle
+- **Mode:** simple
+- **Review profile:** lite
+- **Has UI / API / DB / auth/PII/schema:** yes | no | no | no
+  *(each `yes` \| `no` \| `unknown`; seed defaults `unknown`; `unknown` ≠ `no` — require explicit `yes`\|`no` before Gate B auto / skip-review. Gate B auto: API/DB/auth only ([gate-b.md](../gate-b.md)); skip-review: UI+API+DB+auth ([lenses.md](../lenses.md)))*
+- **Status:** running
+- **Last stage:** test-lite
+- **Next:** gate-c
+- **Gate B settle gen:** 3
+- **Gate B approved:** none
+- **Build armed:** none
+- **Gate C approved:** none
+- **Last Verify:** verify-pass
+- **Last verify-pass at:** 2026-11-08T06:21:41Z
+- **Last verify settle-gen:** 3
+- **Lens plan:** none
+- **Pending parallel:** none
+- **Notes:** ideation-confirmed; gate-b auto — gen:3; waiting — Gate C named yes
+- **Provenance:** ideation-confirmed — user: "yes, do it"
+- **Test path last run:** lite
+
+## Run log
+
+- **13:20** · seed · step-0 · card created — Mode simple / lite; Has UI=yes API=no DB=no auth=no
+- **13:21** · ideation · 01-idea drafted · hitl:ideation — parent-relay Q1
+- **13:25** · HITL Q1 answered · clear waiting · re-spawn ideation
+- **13:27** · ideation · Q1 folded + playback · hitl Q2 (always-visible)
+- **13:30** · HITL Q2 answered (“The remaining data”) · re-spawn ideation
+- **13:31** · ideation · always-visible = complement · hitl Q3 (toggle memory)
+- **13:32** · HITL Q3 answered (reset off each visit) · re-spawn ideation
+- **13:33** · ideation · framing ready · hitl:ideation-confirm
+- **13:34** · parent · Notes ideation-confirmed · Next design-phase
+- **13:34** · clarity-check ok — design-phase · spawn design Task
+- **13:36** · design-phase mid-open · Analyze done · Grill Round 1 · Prefer grill
+- **12:04** · HITL grill Round 1 · user yes (accept all 4 recs) · clarity-check ok — grill · re-spawn
+- **12:05** · grill frontier-empty · design Option A done · Next design-verify-phase
+- **12:06** · design-verify clean · API/DB skipped · Next tdd-review
+- **12:07** · tdd-review 04a clean · gate-b auto — gen:0 · Next build
+- **12:20** · build verify-pass · stamp settle-gen 0 · Next code-review-phase
+- **12:22** · fix-review verify-pass (skeleton toggle CLS) · re Prefer code-review-phase
+- **12:26** · code-review-phase clean · Next test-lite
+- **12:28** · test-lite success 58/58 · Next gate-c (blocking)
+- **12:31** · parent · design-backloop (user amend) · settle-gen 1 · clear Gate C wait · Next design-update
+- **12:32** · design-update — settle-gen:1 · 03a pending · Next design-verify-phase
+- **12:33** · design-verify clean · 04a pending (amend) · Next tdd-review
+- **12:34** · tdd-review 04a clean · gate-b auto — gen:1 · clear design-backloop · Next build
+- **12:43** · build verify-pass settle-gen 1 · Prefer code-review-phase (review-stale)
+- **12:46** · fix-review verify-pass (e2e Show more information) · re Prefer code-review-phase
+- **12:47** · code-review-phase clean · clear review-stale · Next test-lite
+- **12:48** · test-lite success 61/61 · clear test-stale · Next gate-c (blocking)
+- **12:54** · parent · design-backloop (header toggle) · settle-gen 2 · Next design-update
+- **12:55** · design-update — settle-gen:2 · 03a pending · Next design-verify-phase
+- **12:56** · design-verify clean · Next tdd-review
+- **12:57** · tdd-review 04a clean · gate-b auto — gen:2 · clear design-backloop · Next build
+- **13:04** · build verify-pass settle-gen 2 · Prefer code-review-phase (review-stale)
+- **13:05** · code-review-phase clean · clear review-stale · Next test-lite
+- **13:06** · test-lite success 68/68 · clear test-stale · Next gate-c (blocking)
+- **13:08** · parent · design-backloop (Spend full height) · settle-gen 3 · Next design-update
+- **13:09** · design-update — settle-gen:3 · 03a pending · Next design-verify-phase
+- **13:10** · design-verify clean · Next tdd-review
+- **13:11** · tdd-review 04a clean · gate-b auto — gen:3 · clear design-backloop · Next build
+- **13:16** · build verify-pass settle-gen 3 · Prefer code-review-phase (review-stale)
+- **13:21** · fix-review verify-pass (spend-only min-h below lg) · re Prefer code-review-phase
+- **13:22** · code-review-phase clean · clear review-stale · Next test-lite
+- **13:23** · test-lite success 73/73 · clear test-stale · Next gate-c (blocking)
