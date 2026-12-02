@@ -46,6 +46,7 @@ import {
 } from "@/components/money-details-disclosure";
 import { resolveActiveFilterLabels } from "@/lib/money-active-filter-summary";
 import { useSetAppHeader } from "@/components/app-header-override";
+import { Analytics2036Horizon } from "@/components/analytics-2036-horizon";
 import { useTheme } from "@/components/theme-provider";
 import { Alert } from "@/components/ui/alert";
 import { SHELL_FULL_SPAN, SHELL_DASHBOARD_STACK } from "@/lib/shell-layout";
@@ -763,6 +764,7 @@ export function AnalyticsDashboard({
     defaultAnalyticsFilters(),
   );
   const [isFilterPending, startFilterTransition] = useTransition();
+  const [breakdownsExpanded, setBreakdownsExpanded] = useState(false);
 
   const bootstrapQuery = useQuery({
     ...moneyBootstrapQueryOptions(),
@@ -1095,48 +1097,106 @@ export function AnalyticsDashboard({
         />
       ) : null}
 
-      {atfSummary ? (
-        <section aria-label="Summary metrics">
-          <AnalyticsStats
-            stats={atfSummary.stats}
-            column={overviewColumn}
-            range={atfSummary.range}
-            currency={defaultCurrency}
-            showPeriodCaption={false}
-            cardOrder={statsCardOrder}
-          />
-        </section>
-      ) : activeWorkspaceId && !workspaceSyncPending ? (
-        <AnalyticsStatsSkeleton
-          showPeriodLine={false}
-          showSavings={showDetails}
-        />
-      ) : null}
+      {style === "2036" ? (
+        <Analytics2036Horizon
+          summary={atfSummary}
+          column={overviewColumn}
+          currency={defaultCurrency}
+          breakdownsExpanded={breakdownsExpanded}
+          onToggleBreakdowns={() => setBreakdownsExpanded((v) => !v)}
+        >
+          <>
+            {atfSummary ? (
+              <section aria-label="Summary metrics">
+                <AnalyticsStats
+                  stats={atfSummary.stats}
+                  column={overviewColumn}
+                  range={atfSummary.range}
+                  currency={defaultCurrency}
+                  showPeriodCaption={false}
+                  cardOrder={statsCardOrder}
+                />
+              </section>
+            ) : activeWorkspaceId && !workspaceSyncPending ? (
+              <AnalyticsStatsSkeleton
+                showPeriodLine={false}
+                showSavings={showDetails}
+              />
+            ) : null}
 
-      {activeWorkspaceId && !workspaceSyncPending ? (
-        <section aria-label="Insights dashboard" className={ANALYTICS_GRID_CLASS}>
-          <AnalyticsInsightsBody
-            filterQuery={analyticsFilterQuery}
-            workspaceKey={activeWorkspaceId}
-            defaultCurrency={defaultCurrency}
-            moreInsights={moreInsights}
-            showDetails={showDetails}
-            onExpandMoreInsights={expandMoreInsights}
-            resolved={resolved}
-            style={style}
-            lookupsReady={lookupsReady}
-            categories={categories}
-            accounts={accounts}
-            tags={tags}
-            onChartDrilldown={handleChartDrilldown}
-            summary={atfSummary}
-            atfPieSpend={atfPieSpend}
-          />
-        </section>
+            {activeWorkspaceId && !workspaceSyncPending ? (
+              <section aria-label="Insights dashboard" className={ANALYTICS_GRID_CLASS}>
+                <AnalyticsInsightsBody
+                  filterQuery={analyticsFilterQuery}
+                  workspaceKey={activeWorkspaceId}
+                  defaultCurrency={defaultCurrency}
+                  moreInsights={moreInsights}
+                  showDetails={showDetails}
+                  onExpandMoreInsights={expandMoreInsights}
+                  resolved={resolved}
+                  style={style}
+                  lookupsReady={lookupsReady}
+                  categories={categories}
+                  accounts={accounts}
+                  tags={tags}
+                  onChartDrilldown={handleChartDrilldown}
+                  summary={atfSummary}
+                  atfPieSpend={atfPieSpend}
+                />
+              </section>
+            ) : (
+              <MoneyAnalyticsChartsSkeleton
+                heroVariant={showDetails ? "triad" : "spend-only"}
+              />
+            )}
+          </>
+        </Analytics2036Horizon>
       ) : (
-        <MoneyAnalyticsChartsSkeleton
-          heroVariant={showDetails ? "triad" : "spend-only"}
-        />
+        <>
+          {atfSummary ? (
+            <section aria-label="Summary metrics">
+              <AnalyticsStats
+                stats={atfSummary.stats}
+                column={overviewColumn}
+                range={atfSummary.range}
+                currency={defaultCurrency}
+                showPeriodCaption={false}
+                cardOrder={statsCardOrder}
+              />
+            </section>
+          ) : activeWorkspaceId && !workspaceSyncPending ? (
+            <AnalyticsStatsSkeleton
+              showPeriodLine={false}
+              showSavings={showDetails}
+            />
+          ) : null}
+
+          {activeWorkspaceId && !workspaceSyncPending ? (
+            <section aria-label="Insights dashboard" className={ANALYTICS_GRID_CLASS}>
+              <AnalyticsInsightsBody
+                filterQuery={analyticsFilterQuery}
+                workspaceKey={activeWorkspaceId}
+                defaultCurrency={defaultCurrency}
+                moreInsights={moreInsights}
+                showDetails={showDetails}
+                onExpandMoreInsights={expandMoreInsights}
+                resolved={resolved}
+                style={style}
+                lookupsReady={lookupsReady}
+                categories={categories}
+                accounts={accounts}
+                tags={tags}
+                onChartDrilldown={handleChartDrilldown}
+                summary={atfSummary}
+                atfPieSpend={atfPieSpend}
+              />
+            </section>
+          ) : (
+            <MoneyAnalyticsChartsSkeleton
+              heroVariant={showDetails ? "triad" : "spend-only"}
+            />
+          )}
+        </>
       )}
 
       {chartDrilldown != null ? (

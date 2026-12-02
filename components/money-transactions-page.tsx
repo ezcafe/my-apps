@@ -32,6 +32,8 @@ import { resolveActiveFilterLabels } from "@/lib/money-active-filter-summary";
 import { useSetAppHeader } from "@/components/app-header-override";
 import { MoneyLedgerSummaryStats } from "@/components/money-ledger-summary-stats";
 import { MoneyLedgerTrendCard } from "@/components/money-ledger-trend-card";
+import { MoneyTransactionStream } from "@/components/money-transaction-stream";
+import { useTheme } from "@/components/theme-provider";
 import { SHELL_FULL_SPAN, SHELL_DASHBOARD_STACK } from "@/lib/shell-layout";
 import { cn } from "@/lib/cn";
 import { useWorkspaceCurrency } from "@/components/money-workspace-provider";
@@ -104,7 +106,10 @@ export function MoneyTransactionsPage({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { style } = useTheme();
   const isSection = variant === "section";
+  const use2036Stream =
+    !isSection && preset?.title === "Spending" && style === "2036";
   const showStats = !isSection && showSummaryStats;
   const deferFetchUntilVisible =
     deferLedgerFetchUntilVisible ?? isSection;
@@ -494,17 +499,29 @@ export function MoneyTransactionsPage({
       ) : null}
 
       {lookupsReady && activeWorkspaceId ? (
-        <AnalyticsTransactionsTableLazy
-          filterQuery={filterQuery}
-          activeWorkspaceId={activeWorkspaceId}
-          accounts={accounts}
-          categories={categories}
-          tags={tags}
-          currency={defaultCurrency}
-          deferFetchUntilVisible={deferFetchUntilVisible}
-          variant="standalone"
-          emptyState={preset?.emptyState}
-        />
+        use2036Stream ? (
+          <MoneyTransactionStream
+            filterQuery={filterQuery}
+            activeWorkspaceId={activeWorkspaceId}
+            accounts={accounts}
+            categories={categories}
+            currency={defaultCurrency}
+            deferFetchUntilVisible={deferFetchUntilVisible}
+            emptyState={preset?.emptyState}
+          />
+        ) : (
+          <AnalyticsTransactionsTableLazy
+            filterQuery={filterQuery}
+            activeWorkspaceId={activeWorkspaceId}
+            accounts={accounts}
+            categories={categories}
+            tags={tags}
+            currency={defaultCurrency}
+            deferFetchUntilVisible={deferFetchUntilVisible}
+            variant="standalone"
+            emptyState={preset?.emptyState}
+          />
+        )
       ) : (
         <MoneyAnalyticsTransactionsTableSkeleton selectable />
       )}

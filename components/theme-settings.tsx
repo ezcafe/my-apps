@@ -12,8 +12,13 @@ const OPTIONS = [
   { id: "dark", label: "Dark" },
 ] as const;
 
+const STYLE_OPTIONS = [
+  { id: "2036", label: "2036" },
+  { id: "quiet", label: "Quiet" },
+] as const;
+
 export function ThemeSettings({ embedded }: { embedded?: boolean }) {
-  const { theme, setTheme, resolved } = useTheme();
+  const { theme, setTheme, resolved, style, setStyle } = useTheme();
   const notify = useNotify();
   const showResolved = process.env.NODE_ENV === "development";
 
@@ -30,6 +35,17 @@ export function ThemeSettings({ embedded }: { embedded?: boolean }) {
     });
   };
 
+  const pickStyle = (next: (typeof STYLE_OPTIONS)[number]["id"]) => {
+    if (style === next) return;
+    withViewTransition(() => {
+      setStyle(next);
+      notify.success(
+        "Style preset updated",
+        next === "2036" ? "Minimal 2036 preset" : "Quiet classic preset",
+      );
+    });
+  };
+
   const inner = (
     <>
       {!embedded ? (
@@ -41,29 +57,56 @@ export function ThemeSettings({ embedded }: { embedded?: boolean }) {
       </p>
       {showResolved ? (
         <p className="text-sm text-muted">
-          Resolved: <span className="font-mono">{resolved}</span>
+          Resolved: <span className="font-mono">{resolved}</span> · Style:{" "}
+          <span className="font-mono">{style}</span>
         </p>
       ) : null}
-      <div
-        role="radiogroup"
-        aria-label="Appearance mode"
-        className={moneyQuickPickGroupCls}
-      >
-        {OPTIONS.map((opt) => {
-          const active = theme === opt.id;
-          return (
-            <button
-              key={opt.id}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              onClick={() => pick(opt.id)}
-              className={moneyQuickPickChipCls(active)}
-            >
-              {opt.label}
-            </button>
-          );
-        })}
+      <div className="space-y-3">
+        <div
+          role="radiogroup"
+          aria-label="Appearance mode"
+          className={moneyQuickPickGroupCls}
+        >
+          {OPTIONS.map((opt) => {
+            const active = theme === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => pick(opt.id)}
+                className={moneyQuickPickChipCls(active)}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-xs font-medium text-muted">Style preset</span>
+          <div
+            role="radiogroup"
+            aria-label="Style preset"
+            className={moneyQuickPickGroupCls}
+          >
+            {STYLE_OPTIONS.map((opt) => {
+              const active = style === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => pickStyle(opt.id)}
+                  className={moneyQuickPickChipCls(active)}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
     </>
   );

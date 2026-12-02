@@ -409,12 +409,43 @@ export function MoneyAnalyticsPageSkeleton({
     >
       <AnalyticsPeriodChipSkeleton />
       {showFilters ? <MoneyAnalyticsFiltersBarSkeleton /> : null}
-      <section aria-label="Summary metrics">
-        <AnalyticsStatsSkeleton showPeriodLine={false} showSavings={false} />
-      </section>
-      <section aria-label="Insights dashboard" className={ANALYTICS_GRID_CLASS}>
-        <AnalyticsCollapsedGridContent heroVariant="spend-only" />
-      </section>
+      <div className="space-y-4">
+        <div className="space-y-4 rounded-[var(--radius-md)] border border-border bg-surface p-5">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-2">
+              <Skeleton className="h-3.5 w-28 rounded-[var(--radius-sm)]" />
+              <Skeleton className="h-9 w-36 rounded-[var(--radius-sm)]" />
+              <Skeleton className="h-3.5 w-24 rounded-[var(--radius-sm)]" />
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Skeleton className="h-8 w-14 rounded-[var(--radius-sm)]" />
+              <Skeleton className="h-8 w-14 rounded-[var(--radius-sm)]" />
+              <Skeleton className="h-8 w-32 rounded-[var(--radius-sm)]" />
+            </div>
+          </div>
+          <Skeleton className="h-56 w-full rounded-[var(--radius-sm)]" />
+        </div>
+        <div
+          className="grid gap-3"
+          style={{
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
+          }}
+        >
+          {[0, 1, 2].map((i) => (
+            <div
+              key={i}
+              className="space-y-2 rounded-[var(--radius-md)] border border-border bg-surface p-4"
+            >
+              <Skeleton className="h-3.5 w-28 rounded-[var(--radius-sm)]" />
+              <Skeleton className="h-7 w-20 rounded-[var(--radius-sm)]" />
+              <Skeleton className="h-3.5 w-40 rounded-[var(--radius-sm)]" />
+            </div>
+          ))}
+        </div>
+        <div className="flex justify-center pt-1">
+          <Skeleton className="h-8 w-36 rounded-[var(--radius-sm)]" />
+        </div>
+      </div>
     </div>
   );
 }
@@ -499,7 +530,36 @@ export function MoneyLedgerPageSkeleton({
           showLegend
         />
       ) : null}
-      <MoneyAnalyticsTransactionsTableSkeleton selectable />
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Skeleton className="h-9 min-w-[min(100%,14rem)] flex-1 rounded-full" />
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Skeleton className="h-8 w-14 rounded-[var(--radius-sm)]" />
+            <Skeleton className="h-8 w-28 rounded-[var(--radius-sm)]" />
+            <Skeleton className="h-8 w-24 rounded-[var(--radius-sm)]" />
+          </div>
+        </div>
+        <div className="divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface">
+          {[0, 1].map((g) => (
+            <div key={g}>
+              <div className="flex items-center justify-between border-b border-border px-4 py-2">
+                <Skeleton className="h-3.5 w-16 rounded-[var(--radius-sm)]" />
+                <Skeleton className="h-3.5 w-20 rounded-[var(--radius-sm)]" />
+              </div>
+              {[0, 1, 2].map((r) => (
+                <div key={r} className="flex items-center justify-between gap-3 px-4 py-3">
+                  <div className="flex items-center gap-3">
+                    <Skeleton className="h-2.5 w-2.5 rounded-full" />
+                    <Skeleton className="h-4 w-36 rounded-[var(--radius-sm)]" />
+                    <Skeleton className="hidden h-5 w-20 rounded-[var(--radius-sm)] sm:block" />
+                  </div>
+                  <Skeleton className="h-4 w-16 rounded-[var(--radius-sm)]" />
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

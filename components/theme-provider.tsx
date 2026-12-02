@@ -10,14 +10,17 @@ import {
 } from "react";
 import {
   LEGACY_THEME_STORAGE_KEY,
+  resolveStylePreference,
   resolveThemePreference,
+  STYLE_STORAGE_KEY,
   THEME_STORAGE_KEY,
   type ResolvedTheme,
+  type StylePreset,
   type ThemePreference,
 } from "@/lib/theme-init-script";
 
 export type Theme = ThemePreference;
-export type StylePreset = "quiet";
+export type { StylePreset };
 
 function readStoredTheme(): Theme {
   if (typeof window === "undefined") return "system";
@@ -42,6 +45,15 @@ function readStoredTheme(): Theme {
   return "system";
 }
 
+function readStoredStyle(): StylePreset {
+  if (typeof window === "undefined") return "2036";
+  try {
+    return resolveStylePreference(localStorage.getItem(STYLE_STORAGE_KEY));
+  } catch {
+    return "2036";
+  }
+}
+
 function resolveStoredTheme(): ResolvedTheme {
   const theme = readStoredTheme();
   if (typeof window === "undefined") return "light";
@@ -53,8 +65,8 @@ function applyThemeClass(resolved: ResolvedTheme) {
   document.documentElement.classList.toggle("dark", resolved === "dark");
 }
 
-function applyStyleDataset() {
-  document.documentElement.dataset.style = "quiet";
+function applyStyleDataset(style: StylePreset) {
+  document.documentElement.dataset.style = style;
 }
 
 type ThemeContextValue = {
@@ -62,6 +74,7 @@ type ThemeContextValue = {
   setTheme: (t: Theme) => void;
   resolved: ResolvedTheme;
   style: StylePreset;
+  setStyle: (s: StylePreset) => void;
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -73,6 +86,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [resolved, setResolved] = useState<ResolvedTheme>(() =>
     typeof window !== "undefined" ? resolveStoredTheme() : "light",
   );
+  // Keep SSR and initial client render identical ("2036") to prevent hydration mismatch on style-branched layouts.
+  const [style, setStyleState] = useState<StylePreset>("2036");
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
@@ -87,7 +102,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, [theme]);
 
   useEffect(() => {
-    applyStyleDataset();
+    const stored = readStoredStyle();
+    setStyleState(stored);
+    applyStyleDataset(stored);
   }, []);
 
   const setTheme = useCallback((t: Theme) => {
@@ -99,9 +116,19 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const setStyle = useCallback((s: StylePreset) => {
+    setStyleState(s);
+    applyStyleDataset(s);
+    try {
+      localStorage.setItem(STYLE_STORAGE_KEY, s);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
   const value = useMemo(
-    () => ({ theme, setTheme, resolved, style: "quiet" as const }),
-    [theme, setTheme, resolved],
+    () => ({ theme, setTheme, resolved, style, setStyle }),
+    [theme, setTheme, resolved, style, setStyle],
   );
 
   return (

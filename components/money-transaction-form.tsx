@@ -30,7 +30,10 @@ import {
   useMoneyDetailsHeaderActions,
 } from "@/components/money-details-disclosure";
 import { useNotify } from "@/components/notification-provider";
+import { MoneyNLInputBar } from "@/components/money-nl-input-bar";
+import { useTheme } from "@/components/theme-provider";
 import { useWorkspaceCurrency } from "@/components/money-workspace-provider";
+import { parseTransactionNL } from "@/lib/money-nl-parser";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -377,6 +380,16 @@ export function MoneyTransactionForm({
     useMoneyDetailsDisclosure(isRecurrenceMode);
   useMoneyDetailsHeaderActions(showDetails, setShowDetails);
   const quickPickN = showDetails ? QUICK_PICK_N : 2;
+  const { style } = useTheme();
+  const use2036Form = style === "2036" && !isRecurrenceMode;
+  const formRef = useRef<HTMLFormElement>(null);
+  const [nlInput, setNlInput] = useState("");
+  const [allFieldsOpen, setAllFieldsOpen] = useState(
+    () =>
+      Boolean(instrumentPrefillId) ||
+      parseMoneyFormKind(initialKind) === "investment" ||
+      parseMoneyFormKind(initialKind) === "loan",
+  );
 
   const [submitting, setSubmitting] = useState(false);
   const [bootstrapErr, setBootstrapErr] = useState<string | null>(null);
@@ -1063,6 +1076,44 @@ export function MoneyTransactionForm({
           ? "Record payment"
           : "Save transaction";
 
+  const parsedNl = useMemo(
+    () =>
+      parseTransactionNL(nlInput, {
+        categories: loadedCategories,
+        accounts: loadedAccounts,
+        currency: defaultCurrency,
+      }),
+    [nlInput, loadedCategories, loadedAccounts, defaultCurrency],
+  );
+
+  const handleNlChange = useCallback(
+    (next: string) => {
+      setNlInput(next);
+      const parsed = parseTransactionNL(next, {
+        categories: loadedCategories,
+        accounts: loadedAccounts,
+        currency: defaultCurrency,
+      });
+      if (parsed.amountInput) {
+        setAmountMajor(parsed.amountInput);
+      }
+      if (kind !== "investment" && kind !== "loan") {
+        setKind(parsed.kind);
+      }
+      if (parsed.categoryId) {
+        setSelectedCategoryId(parsed.categoryId);
+        setCategoryEmptyOnOther(false);
+      }
+      if (parsed.accountId) {
+        setSelectedAccountId(parsed.accountId);
+      }
+      if (parsed.title) {
+        setNotes(parsed.title);
+      }
+    },
+    [loadedCategories, loadedAccounts, defaultCurrency, kind],
+  );
+
   return (
     <>
       {loadErr ? (
@@ -1074,9 +1125,10 @@ export function MoneyTransactionForm({
         />
       ) : null}
 
-      <div>
+      <div className={use2036Form ? "mx-auto max-w-2xl" : undefined}>
         <h2 className="sr-only">{cardTitle}</h2>
         <form
+          ref={formRef}
           className="grid min-w-0 gap-4 [&>*]:col-span-full"
           style={{
             gridTemplateColumns:
@@ -1084,6 +1136,37 @@ export function MoneyTransactionForm({
           }}
           onSubmit={saveTransaction}
         >
+          {use2036Form ? (
+            <MoneyNLInputBar
+              value={nlInput}
+              onChange={handleNlChange}
+              parsed={parsedNl}
+              kind={kind}
+              onSelectKind={(nextKind) => setKind(nextKind)}
+              amountMajor={amountMajor}
+              onChangeAmount={setAmountMajor}
+              currency={defaultCurrency}
+              categoryLabel={
+                selectedCategoryId
+                  ? (loadedCategories.find((c) => c.id === selectedCategoryId)?.name ?? "")
+                  : (parsedNl.categoryName ?? "")
+              }
+              accountLabel={
+                selectedAccountId
+                  ? (loadedAccounts.find((a) => a.id === selectedAccountId)?.name ?? "")
+                  : (parsedNl.accountName ?? "")
+              }
+              dateLabel={splitDateTimeLocal(occurredAt).date}
+              categoryBudgetPct={categoryChipBudgetProgressPct(selectedCategoryId)}
+              onSubmitShortcut={() => formRef.current?.requestSubmit()}
+              showAllFields={allFieldsOpen}
+              onToggleAllFields={() => setAllFieldsOpen((v) => !v)}
+              submitting={submitting}
+              submitDisabled={submitDisabled}
+            />
+          ) : null}
+          {!use2036Form || allFieldsOpen ? (
+            <>
           {workspaces.length > 1 ? (
             <Field label="Workspace" className="[grid-column:1/-1]">
               <Select
@@ -1742,6 +1825,8 @@ export function MoneyTransactionForm({
                     : "Increases account balance."}
             </span>
           </div>
+            </>
+          ) : null}
         </form>
       </div>
     </>

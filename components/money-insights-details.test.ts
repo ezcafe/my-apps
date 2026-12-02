@@ -165,7 +165,7 @@ describe("insights spend-only hero layout", () => {
 });
 
 describe("insights skeleton details-off default", () => {
-  it("defaults to spend-only + no filter/savings slots", () => {
+  it("defaults to 2036 horizon + 3 insight cards + no filter slots", () => {
     const pageFn = skeletonSrc.slice(
       skeletonSrc.indexOf("export function MoneyAnalyticsPageSkeleton"),
       skeletonSrc.indexOf("export function FeatureInsightsPageSkeleton"),
@@ -175,11 +175,7 @@ describe("insights skeleton details-off default", () => {
       /^\s*<MoneyAnalyticsFiltersBarSkeleton/m,
     );
     assert.match(pageFn, /showFilters\s*=\s*false|showFilters\s*\?/);
-    assert.match(pageFn, /showSavings=\{false\}/);
-    assert.match(
-      pageFn,
-      /heroVariant=\{?["']spend-only["']\}?|spendOnly|ANALYTICS_HERO_SPEND_FULL_CLASS/,
-    );
+    assert.match(pageFn, /repeat\(auto-fit, minmax\(min\(100%, 220px\), 1fr\)\)/);
   });
 
   it("omits body Show more information ghost", () => {

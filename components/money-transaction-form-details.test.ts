@@ -94,7 +94,7 @@ describe("/money/new skeleton details-off parity", () => {
     assert.doesNotMatch(dashFn, /Notes &amp; extras|Notes & extras/);
     assert.doesNotMatch(dashFn, /Show more information/);
     assert.doesNotMatch(dashFn, /Show details/);
-    assert.match(dashFn, /chips=\{2\}|chips = 2/);
+    assert.match(dashFn, /max-w-2xl/);
   });
 
   it("omits Exclude and Repeat blocks when details-off default", () => {

@@ -280,21 +280,9 @@ describe("App Settings loading skeleton", () => {
     "utf8",
   );
 
-  it("shows one content section skeleton (not stacked Account+Workspaces+API)", () => {
-    const sectionMarkers = [
-      "Appearance",
-      "Date format",
-      "Account",
-      "Workspaces",
-      "API Tokens",
-      "Danger Zone",
-    ];
-    const present = sectionMarkers.filter((label) => loadingSrc.includes(label));
-    assert.equal(
-      present.length,
-      1,
-      `expected one section label in loading skeleton, found: ${present.join(", ")}`,
-    );
-    assert.equal(present[0], "Appearance");
+  it("uses 2036 single-column hairline sheet (no sidebar)", () => {
+    assert.match(loadingSrc, /max-w-3xl/);
+    assert.match(loadingSrc, /divide-y divide-border/);
+    assert.doesNotMatch(loadingSrc, /md:w-52/);
   });
 });

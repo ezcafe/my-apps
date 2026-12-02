@@ -9,6 +9,7 @@ import {
 } from "react";
 import { SettingsSearchBar } from "./settings-search-bar";
 import { SettingsSidebar } from "./settings-sidebar";
+import { useTheme } from "@/components/theme-provider";
 import {
   filterSettingsCategories,
   parseSettingsCategoryFromHash,
@@ -132,7 +133,78 @@ export function SettingsPageLayout<T extends string = string>({
     return () => window.removeEventListener("hashchange", onHashChange);
   }, [categories, idPrefix]);
 
+  const { style } = useTheme();
+  const is2036 = style === "2036";
   const hasMatches = visibleCategories.length > 0;
+  const categoriesToRender = is2036
+    ? isSearching
+      ? matchingCategories
+      : categories
+    : visibleCategories;
+
+  if (is2036) {
+    return (
+      <div className={cn(SHELL_FULL_SPAN, "mx-auto w-full max-w-3xl space-y-6", className)}>
+        {topAlert}
+        {headerExtra}
+
+        <SettingsSearchBar
+          value={searchQuery}
+          onChange={(q) => setSearchQuery(q)}
+          placeholder={searchPlaceholder}
+        />
+
+        {isSearching && (
+          <div className="flex items-center justify-between border-b border-border pb-2 text-xs text-muted">
+            <span>
+              {matchingCategories.length > 0
+                ? `Showing ${matchingCategories.length} matching section${matchingCategories.length === 1 ? "" : "s"}`
+                : `No settings matching "${searchQuery}"`}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              className="font-medium text-accent hover:underline"
+            >
+              Clear filter
+            </button>
+          </div>
+        )}
+
+        {categoriesToRender.length === 0 ? (
+          <div className="space-y-3 rounded-[var(--radius-md)] border border-dashed border-border bg-surface p-8 py-12 text-center">
+            <p className="text-base font-medium text-foreground">
+              No matching settings found
+            </p>
+            <p className="mx-auto max-w-sm text-sm text-muted">
+              We couldn&apos;t find any settings matching &ldquo;{searchQuery}&rdquo;.
+            </p>
+            <div className="pt-2">
+              <Button variant="secondary" size="sm" onClick={() => setSearchQuery("")}>
+                Clear search
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="divide-y divide-border">
+            {categoriesToRender.map((cat) => {
+              const content = sections[cat.id];
+              if (!content) return null;
+              return (
+                <div
+                  key={cat.id}
+                  id={`${idPrefix}-${cat.id}`}
+                  className="scroll-mt-20 py-6 first:pt-0 last:pb-0"
+                >
+                  {content}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className={cn(SHELL_FULL_SPAN, "space-y-6", className)}>

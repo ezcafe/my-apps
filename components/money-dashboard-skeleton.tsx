@@ -255,75 +255,31 @@ export function InvestmentActivityFieldsSkeleton() {
 export function MoneyDashboardSkeleton() {
   return (
     <div
-      className="min-w-0 space-y-4"
+      className="mx-auto min-w-0 max-w-2xl space-y-4"
       role="status"
       aria-busy="true"
       aria-live="polite"
       aria-label="Loading money dashboard"
     >
-      <div>
-        <h2 className="sr-only">New transaction</h2>
-
-        <form
-          className="grid min-w-0 gap-4 [&>*]:col-span-full"
-          style={{
-            gridTemplateColumns:
-              "repeat(auto-fit, minmax(min(100%, 18rem), 1fr))",
-          }}
-        >
-          <fieldset className="grid min-w-0 gap-1.5 text-sm [grid-column:1/-1]">
-            <legend className="text-muted">Type</legend>
-            <div className={moneyQuickPickGroupCls}>
-              <StaticChip label="Expense" active />
-              <StaticChip label="Income" />
-              <StaticChip label="Transfer" />
-            </div>
-          </fieldset>
-
-          <Field label="Amount" required>
-            <InputGroup>
-              <InputGroupAddon side="leading" aria-hidden>
-                $
-              </InputGroupAddon>
-              <InputGroupInput
-                value=""
-                inputMode="decimal"
-                placeholder="24.99"
-                disabled
-                aria-label="Amount"
-              />
-              <InputGroupAddon side="trailing" aria-hidden>
-                USD
-              </InputGroupAddon>
-            </InputGroup>
-          </Field>
-
-          <MoneyLookupQuickPickSkeleton
-            legend="Category"
-            withPct
-            chips={2}
-            otherChipLabel="Select other category"
-            className="[grid-column:1/-1]"
-          />
-
-          <MoneyLookupQuickPickSkeleton
-            legend="Account"
-            required
-            withPct
-            chips={2}
-            otherChipLabel="Other account"
-            className="[grid-column:1/-1]"
-          />
-
-          <div className="flex flex-wrap items-center gap-3 [grid-column:1/-1]">
-            <Button type="submit" disabled>
-              Save transaction
-            </Button>
-            <span aria-live="polite" className="text-sm text-muted">
-              Reduces account balance.
-            </span>
-          </div>
-        </form>
+      <div className="space-y-4 rounded-[var(--radius-md)] border border-border bg-surface p-5">
+        <div className="border-b border-border pb-3">
+          <Skeleton className="h-7 w-3/4 rounded-[var(--radius-sm)]" />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Skeleton className="h-8 w-20 rounded-[var(--radius-sm)]" />
+          <Skeleton className="h-8 w-24 rounded-[var(--radius-sm)]" />
+          <Skeleton className="h-8 w-28 rounded-[var(--radius-sm)]" />
+          <Skeleton className="h-8 w-28 rounded-[var(--radius-sm)]" />
+          <Skeleton className="h-8 w-24 rounded-[var(--radius-sm)]" />
+        </div>
+        <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
+          <Skeleton className="h-4 w-32 rounded-[var(--radius-sm)]" />
+          <Skeleton className="h-4 w-48 rounded-[var(--radius-sm)]" />
+        </div>
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <Skeleton className="h-10 flex-1 rounded-full" />
+          <Skeleton className="h-10 w-24 rounded-[var(--radius-sm)]" />
+        </div>
       </div>
     </div>
   );
