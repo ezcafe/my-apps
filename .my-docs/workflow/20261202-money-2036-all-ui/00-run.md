@@ -4,9 +4,9 @@
 - **Mode:** full
 - **Review profile:** lite
 - **Has UI / API / DB / auth/PII/schema:** yes | no | no | no
-- **Status:** running
-- **Last stage:** gate-c
-- **Next:** merge
+- **Status:** paused
+- **Last stage:** merge
+- **Next:** gate-c
 - **Gate B settle gen:** 0
 - **Gate B approved:** yes — gen:0
 - **Build armed:** none
@@ -37,3 +37,4 @@
 - **23:44** · code-review-phase · clean · Adv clean, Quality clean; Next test-lite
 - **23:47** · test-lite · success · typecheck + 1657 unit tests + 24 module-mock tests + targeted lint pass; E2E listed 7 specs (live blocked in sandbox); Next gate-c
 - **00:15** · gate-c · approved · Gate C approved: commit, push; clarity-check ok — merge; Next merge
+- **00:17** · merge · success · committed 606da22 on main and pushed ccd733a..606da22 to origin/main; Status paused
