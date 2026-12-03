@@ -1,0 +1,106 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, it } from "node:test";
+
+const streamSrc = readFileSync(
+  resolve("components/money-transaction-stream.tsx"),
+  "utf8",
+);
+const pageSrc = readFileSync(
+  resolve("components/money-transactions-page.tsx"),
+  "utf8",
+);
+const skeletonSrc = readFileSync(
+  resolve("components/money-analytics-skeleton.tsx"),
+  "utf8",
+);
+const summaryStatsSrc = readFileSync(
+  resolve("components/money-ledger-summary-stats.tsx"),
+  "utf8",
+);
+
+describe("MoneyTransactionStream 2036 contract", () => {
+  it("uses Input primitive with rounded-[var(--radius-md)] and text-base for search", () => {
+    assert.match(streamSrc, /from "@\/components\/ui\/input"/);
+    assert.match(streamSrc, /<Input[\s\S]*type="search"/);
+    assert.doesNotMatch(streamSrc, /rounded-full[^>]*placeholder="Search/);
+  });
+
+  it("uses minimum text-sm (no text-xs)", () => {
+    assert.doesNotMatch(streamSrc, /\btext-xs\b/);
+  });
+
+  it("uses explicit transition properties (no transition-colors with opacity)", () => {
+    assert.doesNotMatch(
+      streamSrc,
+      /transition-colors[^"]*hover:opacity-90/,
+    );
+  });
+
+  it("requires a confirmation Modal before deleting", () => {
+    assert.match(streamSrc, /from "@\/components\/ui\/modal"/);
+    assert.match(streamSrc, /<Modal[\s\S]*Delete/);
+  });
+
+  it("supports compact, tags, filters, and onExportCsv props", () => {
+    assert.match(streamSrc, /\bcompact\??:\s*boolean/);
+    assert.match(streamSrc, /\btags\??:/);
+    assert.match(streamSrc, /\bfilters\??:/);
+    assert.match(streamSrc, /\bonExportCsv\??:/);
+  });
+
+  it("houses Filters & actions disclosure, bulk selection, and CSV export when not compact", () => {
+    assert.match(streamSrc, /Filters &(?:amp;)? actions/);
+    assert.match(streamSrc, /TransactionSelectionBar/);
+    assert.match(streamSrc, /TransactionBulkEditModal/);
+    assert.match(streamSrc, /AnalyticsFiltersBar/);
+    assert.match(streamSrc, /!compact/);
+  });
+});
+
+describe("MoneyTransactionsPage unified 2036 stream wiring", () => {
+  it("renders MoneyTransactionStream for all presets and section variant without AnalyticsTransactionsTableLazy", () => {
+    assert.doesNotMatch(pageSrc, /AnalyticsTransactionsTableLazy/);
+    assert.doesNotMatch(pageSrc, /style === "2036"/);
+    assert.match(pageSrc, /<MoneyTransactionStream[\s\S]*compact=\{isSection\}/);
+  });
+
+  it("removes useMoneyDetailsDisclosure and useMoneyDetailsHeaderActions", () => {
+    assert.doesNotMatch(pageSrc, /useMoneyDetailsDisclosure/);
+    assert.doesNotMatch(pageSrc, /useMoneyDetailsHeaderActions/);
+  });
+
+  it("renders a 2036 hairline summary strip for showStats", () => {
+    assert.match(pageSrc, /<MoneyLedgerSummaryStats/);
+    assert.match(
+      summaryStatsSrc,
+      /divide-y divide-border[\s\S]*rounded-\[var\(--radius-md\)\] border border-border bg-surface/,
+    );
+  });
+
+  it("uses MoneyTransactionStreamSkeleton instead of MoneyAnalyticsTransactionsTableSkeleton", () => {
+    assert.match(pageSrc, /MoneyTransactionStreamSkeleton/);
+    assert.doesNotMatch(pageSrc, /MoneyAnalyticsTransactionsTableSkeleton/);
+  });
+});
+
+describe("MoneyTransactionStreamSkeleton & MoneyLedgerPageSkeleton parity", () => {
+  it("exports MoneyTransactionStreamSkeleton and keeps MoneyAnalyticsTransactionsTableSkeleton intact", () => {
+    assert.match(skeletonSrc, /export function MoneyTransactionStreamSkeleton/);
+    assert.match(
+      skeletonSrc,
+      /export function MoneyAnalyticsTransactionsTableSkeleton/,
+    );
+  });
+
+  it("uses rounded-[var(--radius-md)] search skeleton in MoneyTransactionStreamSkeleton (no rounded-full)", () => {
+    const fnStart = skeletonSrc.indexOf(
+      "export function MoneyTransactionStreamSkeleton",
+    );
+    assert.ok(fnStart >= 0, "MoneyTransactionStreamSkeleton exported");
+    const fnBody = skeletonSrc.slice(fnStart, fnStart + 2000);
+    assert.match(fnBody, /rounded-\[var\(--radius-md\)\]/);
+    assert.doesNotMatch(fnBody, /h-9[^>]*rounded-full/);
+  });
+});

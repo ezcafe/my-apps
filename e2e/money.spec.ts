@@ -84,13 +84,12 @@ test.describe("Money e2e", () => {
     await expect(
       page.getByRole("status", { name: /Loading transactions/i }),
     ).toHaveCount(0, { timeout: 60_000 });
-    const table = page.getByRole("table");
-    const emptyHeading = page.getByRole("heading", {
-      name: /No (transactions|spending)/i,
-    });
-    await expect(table.or(emptyHeading).first()).toBeVisible({
-      timeout: 30_000,
-    });
+    await expect(
+      page.getByRole("searchbox", { name: "Search transactions" }),
+    ).toBeVisible({ timeout: 30_000 });
+    const filtersBtn = page.getByRole("button", { name: /Filters & actions/i });
+    await expect(filtersBtn).toBeVisible();
+    await expect(filtersBtn).toHaveAttribute("aria-expanded", "false");
   });
 
   test("add transaction with unique note", async ({ page }) => {
@@ -236,5 +235,40 @@ test.describe("Money e2e", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Import data" }),
     ).toBeVisible();
+  });
+
+  test("2036 stream & hairline UI across ledger presets and dark mode", async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    for (const [path, heading] of [
+      ["/money/bills", "Bills"],
+      ["/money/savings", "Savings"],
+      ["/money/transactions", "Transactions"],
+    ] as const) {
+      await gotoAppPath(page, path);
+      await expectMoneyWorkspaceReady(page);
+      await expect(
+        page.getByRole("heading", { level: 1, name: heading }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("searchbox", { name: "Search transactions" }),
+      ).toBeVisible({ timeout: 30_000 });
+      const filtersBtn = page.getByRole("button", {
+        name: /Filters & actions/i,
+      });
+      await expect(filtersBtn).toHaveAttribute("aria-expanded", "false");
+    }
+
+    // Verify light/dark mode toggle survives on /money
+    await page.evaluate(() => {
+      document.documentElement.classList.add("dark");
+    });
+    await expect(
+      page.getByRole("searchbox", { name: "Search transactions" }),
+    ).toBeVisible();
+    await page.evaluate(() => {
+      document.documentElement.classList.remove("dark");
+    });
   });
 });

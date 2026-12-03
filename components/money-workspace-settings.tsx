@@ -21,7 +21,6 @@ import {
   useMoneySectionTabVisibility,
 } from "@/lib/money-section-tab-visibility";
 import { SettingsSection } from "@/components/settings/settings-section";
-import { useTheme } from "@/components/theme-provider";
 import { useWorkspaceCurrency } from "@/components/money-workspace-provider";
 import { SettingsPageLayout } from "@/components/settings/settings-page-layout";
 import {
@@ -81,7 +80,6 @@ function LedgerLinkChevron() {
 
 export function MoneyWorkspaceSettings() {
   const notify = useNotify();
-  const { style } = useTheme();
   const { refreshWorkspaceCurrency, defaultCurrency } = useWorkspaceCurrency();
   const { visibility, setVisible } = useMoneySectionTabVisibility();
   const [prefs2036, setPrefs2036] = useState<Money2036Prefs>(
@@ -159,7 +157,7 @@ export function MoneyWorkspaceSettings() {
       }
       headerExtra={
         activeWorkspace ? (
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
             <span>Workspace:</span>
             <span className="rounded-[var(--radius-sm)] border border-border bg-surface px-2 py-0.5 font-medium text-foreground">
               {activeWorkspace.name}
@@ -178,98 +176,96 @@ export function MoneyWorkspaceSettings() {
       sections={{
         ledger: (
           <div className="space-y-6">
-            {style === "2036" ? (
-              <SettingsSection
-                id="money-settings-autonomous"
-                title="Autonomous Rules & Preferences"
-                description="Local preview controls for surplus routing, round-ups, and anomaly alerts."
-              >
-                <div className="divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface">
-                  <label className="flex cursor-pointer items-center justify-between gap-4 px-4 py-3">
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-foreground">
-                        Auto-sweep surplus
-                      </p>
-                      <p className="text-xs text-muted">
-                        Route end-of-month surplus above guardrail into savings.
-                      </p>
-                    </div>
-                    <Checkbox
-                      checked={prefs2036.autoSweepSurplus}
-                      onChange={() =>
-                        updatePrefs2036({
-                          autoSweepSurplus: !prefs2036.autoSweepSurplus,
-                        })
-                      }
-                      ariaLabel="Auto-sweep surplus"
-                    />
-                  </label>
-                  <label className="flex cursor-pointer items-center justify-between gap-4 px-4 py-3">
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-foreground">
-                        Round-up to debt
-                      </p>
-                      <p className="text-xs text-muted">
-                        Round card purchases to accelerate debt velocity.
-                      </p>
-                    </div>
-                    <Checkbox
-                      checked={prefs2036.roundUpToDebt}
-                      onChange={() =>
-                        updatePrefs2036({
-                          roundUpToDebt: !prefs2036.roundUpToDebt,
-                        })
-                      }
-                      ariaLabel="Round-up to debt"
-                    />
-                  </label>
-                  <div className="space-y-2 px-4 py-3">
-                    <div className="flex items-center justify-between gap-4">
-                      <span className="text-sm font-medium text-foreground">
-                        Anomaly alert threshold
-                      </span>
-                      <span className="font-mono text-xs font-medium tabular-nums text-accent">
-                        +{prefs2036.anomalyAlertThresholdPct}%
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min={5}
-                      max={100}
-                      step={5}
-                      value={prefs2036.anomalyAlertThresholdPct}
-                      onChange={(e) =>
-                        updatePrefs2036({
-                          anomalyAlertThresholdPct: Number(e.target.value),
-                        })
-                      }
-                      aria-label="Anomaly alert threshold"
-                      className="w-full accent-[var(--accent)]"
-                    />
+            <SettingsSection
+              id="money-settings-autonomous"
+              title="Autonomous Rules & Preferences"
+              description="Local preview controls for surplus routing, round-ups, and anomaly alerts."
+            >
+              <div className="divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface">
+                <label className="flex cursor-pointer items-center justify-between gap-4 px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-foreground">
+                      Auto-sweep surplus
+                    </p>
+                    <p className="text-sm text-muted">
+                      Route end-of-month surplus above guardrail into savings.
+                    </p>
                   </div>
+                  <Checkbox
+                    checked={prefs2036.autoSweepSurplus}
+                    onChange={() =>
+                      updatePrefs2036({
+                        autoSweepSurplus: !prefs2036.autoSweepSurplus,
+                      })
+                    }
+                    ariaLabel="Auto-sweep surplus"
+                  />
+                </label>
+                <label className="flex cursor-pointer items-center justify-between gap-4 px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-foreground">
+                      Round-up to debt
+                    </p>
+                    <p className="text-sm text-muted">
+                      Round card purchases to accelerate debt velocity.
+                    </p>
+                  </div>
+                  <Checkbox
+                    checked={prefs2036.roundUpToDebt}
+                    onChange={() =>
+                      updatePrefs2036({
+                        roundUpToDebt: !prefs2036.roundUpToDebt,
+                      })
+                    }
+                    ariaLabel="Round-up to debt"
+                  />
+                </label>
+                <div className="space-y-2 px-4 py-3">
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="text-sm font-medium text-foreground">
+                      Anomaly alert threshold
+                    </span>
+                    <span className="font-mono text-sm font-medium tabular-nums text-accent">
+                      +{prefs2036.anomalyAlertThresholdPct}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={5}
+                    max={100}
+                    step={5}
+                    value={prefs2036.anomalyAlertThresholdPct}
+                    onChange={(e) =>
+                      updatePrefs2036({
+                        anomalyAlertThresholdPct: Number(e.target.value),
+                      })
+                    }
+                    aria-label="Anomaly alert threshold"
+                    className="w-full accent-[var(--accent)]"
+                  />
                 </div>
+              </div>
 
-                <div className="mt-4 divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface">
-                  <div className="px-4 py-2.5 text-xs font-medium text-muted">
-                    Connected Institutions (Preview)
-                  </div>
-                  {CONNECTED_INSTITUTIONS_PREVIEW.map((inst) => (
-                    <div
-                      key={inst.name}
-                      className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-medium text-foreground">{inst.name}</p>
-                        <p className="text-xs text-muted">{inst.status}</p>
-                      </div>
-                      <span className="rounded-[var(--radius-sm)] bg-muted-surface px-2 py-0.5 text-xs font-medium text-signal-surplus">
-                        {inst.badge}
-                      </span>
-                    </div>
-                  ))}
+              <div className="mt-4 divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface">
+                <div className="px-4 py-2.5 text-sm font-medium text-muted">
+                  Connected Institutions (Preview)
                 </div>
-              </SettingsSection>
-            ) : null}
+                {CONNECTED_INSTITUTIONS_PREVIEW.map((inst) => (
+                  <div
+                    key={inst.name}
+                    className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium text-foreground">{inst.name}</p>
+                      <p className="text-sm text-muted">{inst.status}</p>
+                    </div>
+                    <span className="rounded-[var(--radius-sm)] bg-muted-surface px-2 py-0.5 text-sm font-medium text-signal-surplus">
+                      {inst.badge}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </SettingsSection>
 
             <SettingsSection
               id="money-settings-ledger"
@@ -348,6 +344,7 @@ export function MoneyWorkspaceSettings() {
                 </Link>
                 <a
                   href="/api/money/export/all"
+                  download
                   className="font-medium text-accent underline-offset-2 hover:underline"
                 >
                   Export all

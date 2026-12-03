@@ -19,13 +19,13 @@ export function MoneyTabContentFallback() {
             <Skeleton className="h-4 w-96 max-w-full rounded-[var(--radius-sm)]" />
           </div>
           <ul
-            className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-px overflow-hidden rounded-[var(--radius-sm)] bg-border"
+            className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-px overflow-hidden rounded-[var(--radius-md)] border border-border bg-border"
             aria-hidden
           >
             {Array.from({ length: 8 }, (_, i) => (
               <li
                 key={`settings-link-${i}`}
-                className="flex min-w-0 items-center gap-x-3 bg-background px-4 py-4"
+                className="flex min-w-0 items-center gap-x-3 bg-surface px-4 py-4"
               >
                 <Skeleton className="h-4 w-28 flex-1 rounded-[var(--radius-sm)]" />
                 <Skeleton className="size-5 shrink-0 rounded-[var(--radius-sm)]" />
@@ -39,7 +39,7 @@ export function MoneyTabContentFallback() {
             <Skeleton className="h-7 w-40 rounded-[var(--radius-sm)]" />
             <Skeleton className="h-4 w-80 max-w-full rounded-[var(--radius-sm)]" />
           </div>
-          <div className="divide-y divide-border rounded-[var(--radius-sm)] bg-background">
+          <div className="divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface">
             {Array.from({ length: 3 }, (_, i) => (
               <div key={`settings-check-${i}`} className="flex items-center gap-3 px-3 py-2.5">
                 <Skeleton className="size-4 shrink-0 rounded-[var(--radius-sm)]" />

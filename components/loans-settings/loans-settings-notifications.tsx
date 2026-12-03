@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { toUserFacingMessage } from "@/lib/user-facing-error";
 import { useEffect, useState } from "react";
 import { useNotify } from "@/components/notification-provider";
@@ -136,14 +137,15 @@ export function LoansSettingsNotifications() {
             >
               <span className="font-medium text-foreground">All kinds</span>
               <span className="flex flex-wrap gap-3">
-                <a
+                <Link
                   href="/loans/import/all"
                   className="font-medium text-accent underline-offset-2 hover:underline"
                 >
                   Import all
-                </a>
+                </Link>
                 <a
                   href="/api/loans/export/all"
+                  download
                   className="font-medium text-accent underline-offset-2 hover:underline"
                 >
                   Export all

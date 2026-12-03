@@ -164,7 +164,7 @@ export function MoneyNamedEntitySettingsSection({
   );
 
   return (
-    <div className={SHELL_FULL_SPAN}>
+    <div className={`${SHELL_FULL_SPAN} mx-auto w-full max-w-3xl`}>
       {bootstrapErr ? (
         <Alert
           variant="error"
@@ -198,7 +198,7 @@ export function MoneyNamedEntitySettingsSection({
             <h3 className="text-sm font-medium text-foreground">
               {config.existingHeading}
             </h3>
-            <ul className="mt-3 divide-y divide-border rounded-[var(--radius-sm)] bg-background text-sm text-muted">
+            <ul className="mt-3 divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface text-sm text-muted">
               {rows.map((row) => (
                 <li key={row.id} className="px-3 py-2.5">
                   {editingId === row.id ? (

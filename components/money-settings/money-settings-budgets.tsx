@@ -384,7 +384,7 @@ export function MoneySettingsBudgetsSection() {
   }
 
   return (
-    <div className={SHELL_FULL_SPAN}>
+    <div className={`${SHELL_FULL_SPAN} mx-auto w-full max-w-3xl`}>
       {bootstrapErr ? (
         <Alert
           variant="error"
@@ -414,7 +414,7 @@ export function MoneySettingsBudgetsSection() {
         </form>
         <div className="mt-8 border-t border-border pt-8">
           <h3 className="text-sm font-medium text-foreground">Active budgets</h3>
-          <ul className="mt-3 divide-y divide-border rounded-[var(--radius-sm)] bg-background text-sm text-muted">
+          <ul className="mt-3 divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface text-sm text-muted">
             {budgets.map((b) => {
               const overBudget = b.overBudget === true;
               const spentMinor = b.spentAmountMinor ?? 0;

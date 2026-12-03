@@ -31,7 +31,6 @@ import {
 } from "@/components/money-details-disclosure";
 import { useNotify } from "@/components/notification-provider";
 import { MoneyNLInputBar } from "@/components/money-nl-input-bar";
-import { useTheme } from "@/components/theme-provider";
 import { useWorkspaceCurrency } from "@/components/money-workspace-provider";
 import { parseTransactionNL } from "@/lib/money-nl-parser";
 import { Alert } from "@/components/ui/alert";
@@ -380,12 +379,12 @@ export function MoneyTransactionForm({
     useMoneyDetailsDisclosure(isRecurrenceMode);
   useMoneyDetailsHeaderActions(showDetails, setShowDetails);
   const quickPickN = showDetails ? QUICK_PICK_N : 2;
-  const { style } = useTheme();
-  const use2036Form = style === "2036" && !isRecurrenceMode;
+  const use2036Form = true;
   const formRef = useRef<HTMLFormElement>(null);
   const [nlInput, setNlInput] = useState("");
   const [allFieldsOpen, setAllFieldsOpen] = useState(
     () =>
+      isRecurrenceMode ||
       Boolean(instrumentPrefillId) ||
       parseMoneyFormKind(initialKind) === "investment" ||
       parseMoneyFormKind(initialKind) === "loan",

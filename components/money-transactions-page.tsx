@@ -2,7 +2,6 @@
 
 import { presentClientError, queryErrorMessage } from "@/lib/user-facing-error";
 import { useQuery } from "@tanstack/react-query";
-import dynamic from "next/dynamic";
 import {
   useCallback,
   useEffect,
@@ -21,19 +20,17 @@ import {
   type AnalyticsLookupTag,
   type AnalyticsWorkspaceRow,
 } from "@/components/analytics-filters";
-import { AnalyticsStatsSkeleton, MoneyAnalyticsTransactionsTableSkeleton, AnalyticsPeriodChipSkeleton } from "@/components/money-analytics-skeleton";
-import { AnalyticsPeriodChip } from "@/components/analytics-period-chip";
 import {
-  moneyDetailsStatCardOrder,
-  useMoneyDetailsDisclosure,
-  useMoneyDetailsHeaderActions,
-} from "@/components/money-details-disclosure";
+  AnalyticsPeriodChipSkeleton,
+  MoneyHairlineSummaryStripSkeleton,
+  MoneyTransactionStreamSkeleton,
+} from "@/components/money-analytics-skeleton";
+import { AnalyticsPeriodChip } from "@/components/analytics-period-chip";
 import { resolveActiveFilterLabels } from "@/lib/money-active-filter-summary";
 import { useSetAppHeader } from "@/components/app-header-override";
 import { MoneyLedgerSummaryStats } from "@/components/money-ledger-summary-stats";
 import { MoneyLedgerTrendCard } from "@/components/money-ledger-trend-card";
 import { MoneyTransactionStream } from "@/components/money-transaction-stream";
-import { useTheme } from "@/components/theme-provider";
 import { SHELL_FULL_SPAN, SHELL_DASHBOARD_STACK } from "@/lib/shell-layout";
 import { cn } from "@/lib/cn";
 import { useWorkspaceCurrency } from "@/components/money-workspace-provider";
@@ -55,22 +52,6 @@ import {
   moneyBootstrapQueryOptions,
   type MoneyAccountLookup,
 } from "@/lib/money-query-options";
-
-const AnalyticsFiltersBar = dynamic(
-  () =>
-    import("@/components/analytics-filters").then((m) => ({
-      default: m.AnalyticsFiltersBar,
-    })),
-  { ssr: false },
-);
-
-const AnalyticsTransactionsTableLazy = dynamic(
-  () =>
-    import("@/components/analytics-transactions-table").then((m) => ({
-      default: m.AnalyticsTransactionsTable,
-    })),
-  { loading: () => <MoneyAnalyticsTransactionsTableSkeleton selectable /> },
-);
 
 export function MoneyTransactionsPage({
   userSub,
@@ -106,19 +87,13 @@ export function MoneyTransactionsPage({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { style } = useTheme();
   const isSection = variant === "section";
-  const use2036Stream =
-    !isSection && preset?.title === "Spending" && style === "2036";
   const showStats = !isSection && showSummaryStats;
   const deferFetchUntilVisible =
     deferLedgerFetchUntilVisible ?? isSection;
-  const [showDetails, setShowDetails] = useMoneyDetailsDisclosure(false);
-  useMoneyDetailsHeaderActions(showDetails, setShowDetails, !isSection);
   const statCardOrder = useMemo(
-    () =>
-      moneyDetailsStatCardOrder(moneyLedgerStatCardOrder(preset), showDetails),
-    [preset, showDetails],
+    () => moneyLedgerStatCardOrder(preset),
+    [preset],
   );
 
   useSetAppHeader(
@@ -386,6 +361,13 @@ export function MoneyTransactionsPage({
     (queryErrorMessage(chartLookupsQuery.error)) ??
     (queryErrorMessage(advancedLookupsQuery.error));
 
+  const handleExportCsv = useCallback(() => {
+    const link = document.createElement("a");
+    link.href = "/api/money/export/transactions";
+    link.download = "";
+    link.click();
+  }, []);
+
   if (!workspaceReady && !bootstrapQuery.data && !bootstrapQuery.error) {
     return (
       <div
@@ -395,10 +377,8 @@ export function MoneyTransactionsPage({
         )}
       >
         <AnalyticsPeriodChipSkeleton />
-        {showStats ? (
-          <AnalyticsStatsSkeleton showPeriodLine={false} showSavings={false} />
-        ) : null}
-        <MoneyAnalyticsTransactionsTableSkeleton selectable />
+        {showStats ? <MoneyHairlineSummaryStripSkeleton /> : null}
+        <MoneyTransactionStreamSkeleton compact={isSection} />
       </div>
     );
   }
@@ -416,29 +396,6 @@ export function MoneyTransactionsPage({
         activeFilters={activeFilters}
         dirty={dirty}
       />
-
-      {showDetails ? (
-        <AnalyticsFiltersBar
-          viewFilter={viewFilter}
-          value={draft}
-          onChange={setDraft}
-          onApply={handleApply}
-          onReset={handleReset}
-          applying={isFilterPending}
-          dirty={dirty}
-          accounts={accounts}
-          categories={categories}
-          merchants={merchants}
-          tags={tags}
-          recurrenceTemplates={recurrenceTemplates}
-          workspaces={workspaces}
-          activeWorkspaceId={activeWorkspaceId}
-          onWorkspaceChange={handleWorkspaceChange}
-          switchingWorkspace={workspaceSyncPending}
-          userSub={userSub}
-          onAdvancedFiltersNeeded={() => setAdvancedFilterLookups(true)}
-        />
-      ) : null}
 
       {loadError ? (
         <Alert
@@ -480,10 +437,7 @@ export function MoneyTransactionsPage({
           />
         </section>
       ) : showStats ? (
-        <AnalyticsStatsSkeleton
-          showPeriodLine={false}
-          showSavings={showDetails}
-        />
+        <MoneyHairlineSummaryStripSkeleton />
       ) : null}
 
       {!isSection && preset?.chart && lookupsReady && activeWorkspaceId ? (
@@ -499,31 +453,41 @@ export function MoneyTransactionsPage({
       ) : null}
 
       {lookupsReady && activeWorkspaceId ? (
-        use2036Stream ? (
-          <MoneyTransactionStream
-            filterQuery={filterQuery}
-            activeWorkspaceId={activeWorkspaceId}
-            accounts={accounts}
-            categories={categories}
-            currency={defaultCurrency}
-            deferFetchUntilVisible={deferFetchUntilVisible}
-            emptyState={preset?.emptyState}
-          />
-        ) : (
-          <AnalyticsTransactionsTableLazy
-            filterQuery={filterQuery}
-            activeWorkspaceId={activeWorkspaceId}
-            accounts={accounts}
-            categories={categories}
-            tags={tags}
-            currency={defaultCurrency}
-            deferFetchUntilVisible={deferFetchUntilVisible}
-            variant="standalone"
-            emptyState={preset?.emptyState}
-          />
-        )
+        <MoneyTransactionStream
+          compact={isSection}
+          filterQuery={filterQuery}
+          activeWorkspaceId={activeWorkspaceId}
+          accounts={accounts}
+          categories={categories}
+          tags={tags}
+          currency={defaultCurrency}
+          deferFetchUntilVisible={deferFetchUntilVisible}
+          emptyState={preset?.emptyState}
+          onExportCsv={!isSection ? handleExportCsv : undefined}
+          filters={
+            !isSection
+              ? {
+                  viewFilter,
+                  value: draft,
+                  onChange: setDraft,
+                  onApply: handleApply,
+                  onReset: handleReset,
+                  applying: isFilterPending,
+                  dirty,
+                  activeCount: activeFilters.length,
+                  merchants,
+                  recurrenceTemplates,
+                  workspaces,
+                  onWorkspaceChange: handleWorkspaceChange,
+                  switchingWorkspace: workspaceSyncPending,
+                  userSub,
+                  onAdvancedFiltersNeeded: () => setAdvancedFilterLookups(true),
+                }
+              : undefined
+          }
+        />
       ) : (
-        <MoneyAnalyticsTransactionsTableSkeleton selectable />
+        <MoneyTransactionStreamSkeleton compact={isSection} />
       )}
     </div>
   );

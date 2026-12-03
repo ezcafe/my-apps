@@ -1,16 +1,29 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { AnalyticsLookupAccount } from "@/components/analytics-filters";
+import type {
+  AnalyticsFiltersValue,
+  AnalyticsFilterViewConfig,
+  AnalyticsLookupAccount,
+  AnalyticsLookupMerchant,
+  AnalyticsLookupRecurrence,
+  AnalyticsWorkspaceRow,
+} from "@/components/analytics-filters";
 import { AnalyticsEmptyState } from "@/components/analytics-empty-state";
+import { MoneyTransactionStreamSkeleton } from "@/components/money-analytics-skeleton";
 import { useNotify } from "@/components/notification-provider";
 import { useTheme } from "@/components/theme-provider";
+import { TransactionSelectionBar } from "@/components/transaction-selection-bar";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/cn";
 import { formatMinor } from "@/lib/format-money";
 import { moneyGraphQLRequest } from "@/lib/gql-client";
@@ -41,6 +54,45 @@ import { colorByIndex } from "@/lib/theme-chart-palette";
 import { useInViewOnce } from "@/lib/use-in-view-once";
 import { queryErrorMessage, toUserFacingMessage } from "@/lib/user-facing-error";
 
+const AnalyticsFiltersBar = dynamic(
+  () =>
+    import("@/components/analytics-filters").then((m) => ({
+      default: m.AnalyticsFiltersBar,
+    })),
+  { ssr: false },
+);
+
+const TransactionBulkEditModal = dynamic(
+  () =>
+    import("@/components/transaction-bulk-edit-modal").then((m) => ({
+      default: m.TransactionBulkEditModal,
+    })),
+  { ssr: false },
+);
+
+export type MoneyStreamFiltersProps = {
+  viewFilter?: AnalyticsFilterViewConfig;
+  value: AnalyticsFiltersValue;
+  onChange: (next: AnalyticsFiltersValue) => void;
+  onApply: () => void;
+  onReset: () => void;
+  applying: boolean;
+  dirty: boolean;
+  activeCount: number;
+  merchants: AnalyticsLookupMerchant[];
+  recurrenceTemplates: AnalyticsLookupRecurrence[];
+  workspaces: AnalyticsWorkspaceRow[];
+  onWorkspaceChange: (workspaceId: string) => void;
+  switchingWorkspace: boolean;
+  userSub?: string;
+  onAdvancedFiltersNeeded?: () => void;
+};
+
+type DeleteConfirmState =
+  | { mode: "single"; rowId: string; label: string }
+  | { mode: "bulk"; ids: string[] }
+  | null;
+
 const STREAM_MODES: ReadonlyArray<{ id: StreamFilterMode; label: string }> = [
   { id: "all", label: "All" },
   { id: "needs_review", label: "Needs Review" },
@@ -52,18 +104,27 @@ export function MoneyTransactionStream({
   activeWorkspaceId,
   accounts,
   categories,
+  tags = [],
   currency,
   deferFetchUntilVisible = false,
+  compact = false,
   emptyState,
+  filters,
+  onExportCsv,
 }: {
   filterQuery: string;
   activeWorkspaceId: string;
   accounts: AnalyticsLookupAccount[];
   categories: MoneyCategoryRow[];
+  tags?: { id: string; name: string }[];
   currency: string;
   deferFetchUntilVisible?: boolean;
+  compact?: boolean;
   emptyState?: MoneyLedgerEmptyState;
+  filters?: MoneyStreamFiltersProps;
+  onExportCsv?: () => void;
 }) {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const notify = useNotify();
   const { resolved, style } = useTheme();
@@ -74,6 +135,12 @@ export function MoneyTransactionStream({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [bulkEditOpen, setBulkEditOpen] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState>(null);
 
   const transactionsQuery = useQuery({
     ...moneyTransactionsQueryOptions(
@@ -119,10 +186,25 @@ export function MoneyTransactionStream({
     [filteredRows, todayKey],
   );
 
-  const handleQuickCategory = async (
-    rowId: string,
-    categoryId: string,
-  ) => {
+  const selectedRows = useMemo(
+    () => enrichedRows.filter((row) => selectedIds.has(row.id)),
+    [enrichedRows, selectedIds],
+  );
+
+  const clearSelection = useCallback(() => {
+    setSelectedIds(new Set());
+  }, []);
+
+  const toggleRowSelection = useCallback((rowId: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(rowId)) next.delete(rowId);
+      else next.add(rowId);
+      return next;
+    });
+  }, []);
+
+  const handleQuickCategory = async (rowId: string, categoryId: string) => {
     try {
       setBusyId(rowId);
       await moneyGraphQLRequest(MONEY_TRANSACTION_UPDATE_MUTATION, {
@@ -163,33 +245,88 @@ export function MoneyTransactionStream({
     }
   };
 
-  const handleDelete = async (rowId: string) => {
+  const confirmDelete = async () => {
+    if (!deleteConfirm) return;
+    if (deleteConfirm.mode === "single") {
+      const { rowId } = deleteConfirm;
+      try {
+        setBusyId(rowId);
+        await moneyGraphQLRequest(MONEY_TRANSACTION_DELETE_MUTATION, {
+          id: rowId,
+        });
+        await invalidateMoneyWorkspaceQueries(queryClient);
+        setExpandedId((cur) => (cur === rowId ? null : cur));
+        setSelectedIds((prev) => {
+          if (!prev.has(rowId)) return prev;
+          const next = new Set(prev);
+          next.delete(rowId);
+          return next;
+        });
+        setDeleteConfirm(null);
+        notify.success("Deleted", "Transaction removed.");
+      } catch (err: unknown) {
+        notify.error("Delete failed", toUserFacingMessage(err, "Try again."));
+      } finally {
+        setBusyId(null);
+      }
+      return;
+    }
+
+    const ids = deleteConfirm.ids;
     try {
-      setBusyId(rowId);
-      await moneyGraphQLRequest(MONEY_TRANSACTION_DELETE_MUTATION, { id: rowId });
+      setBulkBusy(true);
+      const results = await Promise.allSettled(
+        ids.map((id) =>
+          moneyGraphQLRequest(MONEY_TRANSACTION_DELETE_MUTATION, { id }),
+        ),
+      );
+      const failed = results.filter((r) => r.status === "rejected").length;
       await invalidateMoneyWorkspaceQueries(queryClient);
-      setExpandedId((cur) => (cur === rowId ? null : cur));
-      notify.success("Deleted", "Transaction removed.");
+      clearSelection();
+      setDeleteConfirm(null);
+      if (failed === 0) {
+        notify.success(
+          "Deleted",
+          `Removed ${ids.length} transaction${ids.length === 1 ? "" : "s"}.`,
+        );
+      } else {
+        notify.error(
+          "Partial delete",
+          `Deleted ${ids.length - failed} of ${ids.length}; ${failed} failed.`,
+        );
+      }
     } catch (err: unknown) {
       notify.error("Delete failed", toUserFacingMessage(err, "Try again."));
     } finally {
-      setBusyId(null);
+      setBulkBusy(false);
     }
   };
 
+  const handleBulkEditTrigger = useCallback(() => {
+    if (selectedIds.size === 1) {
+      const id = [...selectedIds][0];
+      if (id) router.push(`/money/transactions/${id}`);
+      return;
+    }
+    if (selectedIds.size > 1) {
+      setBulkEditOpen(true);
+    }
+  }, [router, selectedIds]);
+
   const loadErr = queryErrorMessage(transactionsQuery.error);
+  const disclosureBadgeCount =
+    (filters?.activeCount ?? 0) + (selectedIds.size > 0 ? selectedIds.size : 0);
 
   return (
     <div ref={viewportRef} className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-[min(100%,14rem)] flex-1">
-          <input
+          <Input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search merchant, note, or account…"
             aria-label="Search transactions"
-            className="h-9 w-full rounded-full border border-border bg-surface px-4 text-sm text-foreground placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/30"
           />
         </div>
         <div
@@ -215,28 +352,116 @@ export function MoneyTransactionStream({
         </div>
       </div>
 
+      {!compact ? (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              aria-expanded={actionsOpen}
+              onClick={() => setActionsOpen((o) => !o)}
+              className="inline-flex min-h-9 items-center gap-2 rounded-[var(--radius-sm)] border border-border bg-surface px-3 py-1.5 text-sm font-medium text-foreground transition-colors duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span>Filters &amp; actions</span>
+              {disclosureBadgeCount > 0 ? (
+                <span className="rounded-[var(--radius-sm)] bg-accent/15 px-1.5 py-0.5 text-sm font-medium text-accent tabular-nums">
+                  {disclosureBadgeCount}
+                </span>
+              ) : null}
+            </button>
+          </div>
+
+          {actionsOpen ? (
+            <div className="space-y-4 rounded-[var(--radius-md)] border border-border bg-surface p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={selectionMode ? "secondary" : "ghost"}
+                    onClick={() => {
+                      setSelectionMode((prev) => {
+                        if (prev) clearSelection();
+                        return !prev;
+                      });
+                    }}
+                  >
+                    {selectionMode ? "Done selecting" : "Select"}
+                  </Button>
+                  {onExportCsv ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={onExportCsv}
+                    >
+                      Export CSV
+                    </Button>
+                  ) : null}
+                </div>
+                {selectionMode && selectedIds.size > 0 ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={clearSelection}
+                  >
+                    Clear selection ({selectedIds.size})
+                  </Button>
+                ) : null}
+              </div>
+
+              {filters ? (
+                <AnalyticsFiltersBar
+                  viewFilter={filters.viewFilter}
+                  value={filters.value}
+                  onChange={filters.onChange}
+                  onApply={filters.onApply}
+                  onReset={filters.onReset}
+                  applying={filters.applying}
+                  dirty={filters.dirty}
+                  accounts={accounts}
+                  categories={categories}
+                  merchants={filters.merchants}
+                  tags={tags}
+                  recurrenceTemplates={filters.recurrenceTemplates}
+                  workspaces={filters.workspaces}
+                  activeWorkspaceId={activeWorkspaceId}
+                  onWorkspaceChange={filters.onWorkspaceChange}
+                  switchingWorkspace={filters.switchingWorkspace}
+                  userSub={filters.userSub}
+                  onAdvancedFiltersNeeded={filters.onAdvancedFiltersNeeded}
+                />
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
       {loadErr ? (
         <Alert variant="error" title="Couldn’t load stream" description={loadErr} />
       ) : null}
 
       {transactionsQuery.isLoading ? (
-        <div className="space-y-3" role="status" aria-busy="true">
-          <Skeleton className="h-7 w-40 rounded-[var(--radius-sm)]" />
-          <Skeleton className="h-14 w-full rounded-[var(--radius-md)]" />
-          <Skeleton className="h-14 w-full rounded-[var(--radius-md)]" />
-          <Skeleton className="h-14 w-full rounded-[var(--radius-md)]" />
-        </div>
+        <MoneyTransactionStreamSkeleton compact={compact} />
       ) : groups.length === 0 ? (
         <AnalyticsEmptyState
           title={emptyState?.title ?? MONEY_COLD_INSIGHTS_TRANSACTIONS_EMPTY.title}
-          description={emptyState?.description ?? MONEY_COLD_INSIGHTS_TRANSACTIONS_EMPTY.description}
-          action={emptyState?.primaryAction ?? { href: "/money/new", label: "New transaction" }}
+          description={
+            emptyState?.description ??
+            MONEY_COLD_INSIGHTS_TRANSACTIONS_EMPTY.description
+          }
+          action={
+            emptyState?.primaryAction ?? {
+              href: "/money/new",
+              label: "New transaction",
+            }
+          }
         />
       ) : (
         <div className="divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface">
           {groups.map((group) => (
             <section key={group.dateKey} aria-label={group.label}>
-              <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-surface/95 px-4 py-2 text-xs font-medium backdrop-blur-sm">
+              <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-surface/95 px-4 py-2 text-sm font-medium backdrop-blur-sm">
                 <span className="text-muted">{group.label}</span>
                 <span
                   className={cn(
@@ -270,6 +495,7 @@ export function MoneyTransactionStream({
                   const title = row.notes?.trim() || catLabel;
                   const isExpanded = expandedId === row.id;
                   const isBusy = busyId === row.id;
+                  const isSelected = selectedIds.has(row.id);
                   const kindCategories =
                     row.kind === "transfer"
                       ? []
@@ -277,46 +503,57 @@ export function MoneyTransactionStream({
 
                   return (
                     <li key={row.id} className="px-4 py-3">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setExpandedId((cur) => (cur === row.id ? null : row.id))
-                        }
-                        aria-expanded={isExpanded}
-                        className="flex w-full items-center justify-between gap-3 text-left transition-colors duration-150 hover:opacity-90 focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <div className="flex min-w-0 flex-1 items-center gap-3">
-                          <span
-                            className="h-2.5 w-2.5 shrink-0 rounded-full"
-                            style={{ backgroundColor: dotColor }}
-                            aria-hidden
+                      <div className="flex items-center gap-3">
+                        {!compact && selectionMode ? (
+                          <Checkbox
+                            checked={isSelected}
+                            onChange={() => toggleRowSelection(row.id)}
+                            ariaLabel={`Select ${title}`}
                           />
-                          <span className="truncate text-sm font-medium text-foreground">
-                            {title}
-                          </span>
-                          {row.accountName ? (
-                            <span className="hidden shrink-0 rounded-[var(--radius-sm)] bg-muted-surface px-2 py-0.5 text-xs text-muted sm:inline-block">
-                              {row.accountName}
-                            </span>
-                          ) : null}
-                        </div>
-                        <span
-                          className={cn(
-                            "shrink-0 text-sm font-medium tabular-nums",
-                            row.kind === "income"
-                              ? "text-signal-surplus"
-                              : row.kind === "transfer"
-                                ? "text-muted"
-                                : "text-foreground",
-                          )}
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedId((cur) =>
+                              cur === row.id ? null : row.id,
+                            )
+                          }
+                          aria-expanded={isExpanded}
+                          className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left transition-[color,opacity] duration-150 hover:opacity-90 focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                          {row.kind === "income"
-                            ? `+${formatMinor(row.amountMinor, currency)}`
-                            : row.kind === "expense"
-                              ? `-${formatMinor(row.amountMinor, currency)}`
-                              : formatMinor(row.amountMinor, currency)}
-                        </span>
-                      </button>
+                          <div className="flex min-w-0 flex-1 items-center gap-3">
+                            <span
+                              className="h-2.5 w-2.5 shrink-0 rounded-full"
+                              style={{ backgroundColor: dotColor }}
+                              aria-hidden
+                            />
+                            <span className="truncate text-sm font-medium text-foreground">
+                              {title}
+                            </span>
+                            {row.accountName ? (
+                              <span className="hidden shrink-0 rounded-[var(--radius-sm)] bg-muted-surface px-2 py-0.5 text-sm text-muted sm:inline-block">
+                                {row.accountName}
+                              </span>
+                            ) : null}
+                          </div>
+                          <span
+                            className={cn(
+                              "shrink-0 text-sm font-medium tabular-nums",
+                              row.kind === "income"
+                                ? "text-signal-surplus"
+                                : row.kind === "transfer"
+                                  ? "text-muted"
+                                  : "text-foreground",
+                            )}
+                          >
+                            {row.kind === "income"
+                              ? `+${formatMinor(row.amountMinor, currency)}`
+                              : row.kind === "expense"
+                                ? `-${formatMinor(row.amountMinor, currency)}`
+                                : formatMinor(row.amountMinor, currency)}
+                          </span>
+                        </button>
+                      </div>
 
                       <div
                         className={cn(
@@ -327,7 +564,7 @@ export function MoneyTransactionStream({
                         )}
                       >
                         <div className="overflow-hidden">
-                          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-sm">
                             <div className="flex flex-wrap items-center gap-2">
                               {kindCategories.length > 0 ? (
                                 <Select
@@ -335,9 +572,12 @@ export function MoneyTransactionStream({
                                   value={row.categoryId ?? ""}
                                   disabled={isBusy}
                                   onChange={(e) =>
-                                    void handleQuickCategory(row.id, e.target.value)
+                                    void handleQuickCategory(
+                                      row.id,
+                                      e.target.value,
+                                    )
                                   }
-                                  className="h-8 text-xs"
+                                  className="h-9 text-sm"
                                 >
                                   <option value="">Uncategorized</option>
                                   {kindCategories.map((c) => (
@@ -361,7 +601,13 @@ export function MoneyTransactionStream({
                                 size="sm"
                                 variant="ghost"
                                 disabled={isBusy}
-                                onClick={() => void handleDelete(row.id)}
+                                onClick={() =>
+                                  setDeleteConfirm({
+                                    mode: "single",
+                                    rowId: row.id,
+                                    label: title,
+                                  })
+                                }
                                 className="text-signal-debt hover:text-signal-debt"
                               >
                                 Delete
@@ -369,7 +615,7 @@ export function MoneyTransactionStream({
                             </div>
                             <Link
                               href={`/money/transactions/${row.id}`}
-                              className="text-xs font-medium text-accent underline-offset-2 hover:underline"
+                              className="text-sm font-medium text-accent underline-offset-2 hover:underline"
                             >
                               Full edit
                             </Link>
@@ -385,7 +631,7 @@ export function MoneyTransactionStream({
         </div>
       )}
 
-      {transactionsQuery.data?.hasMore || page > 1 ? (
+      {!compact && (transactionsQuery.data?.hasMore || page > 1) ? (
         <div className="flex items-center justify-between gap-2 pt-2">
           <Button
             type="button"
@@ -396,7 +642,7 @@ export function MoneyTransactionStream({
           >
             Newer
           </Button>
-          <span className="text-xs text-muted tabular-nums">Page {page}</span>
+          <span className="text-sm text-muted tabular-nums">Page {page}</span>
           <Button
             type="button"
             variant="ghost"
@@ -408,6 +654,73 @@ export function MoneyTransactionStream({
           </Button>
         </div>
       ) : null}
+
+      {!compact ? (
+        <TransactionSelectionBar
+          selectedCount={selectedIds.size}
+          busy={bulkBusy}
+          onEdit={handleBulkEditTrigger}
+          onDelete={() =>
+            setDeleteConfirm({ mode: "bulk", ids: [...selectedIds] })
+          }
+          onClear={clearSelection}
+        />
+      ) : null}
+
+      {!compact && bulkEditOpen ? (
+        <TransactionBulkEditModal
+          open={bulkEditOpen}
+          activeWorkspaceId={activeWorkspaceId}
+          selectedRows={selectedRows}
+          accounts={accounts}
+          categories={categories}
+          tags={tags}
+          onClose={() => setBulkEditOpen(false)}
+          onSuccess={() => {
+            clearSelection();
+            setBulkEditOpen(false);
+          }}
+        />
+      ) : null}
+
+      <Modal
+        open={deleteConfirm != null}
+        onClose={() => setDeleteConfirm(null)}
+        title={
+          deleteConfirm?.mode === "bulk"
+            ? `Delete ${deleteConfirm.ids.length} transaction${deleteConfirm.ids.length === 1 ? "" : "s"}?`
+            : "Delete transaction?"
+        }
+        closeDisabled={busyId != null || bulkBusy}
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-muted">
+            {deleteConfirm?.mode === "bulk"
+              ? `Remove ${deleteConfirm.ids.length} selected transaction${deleteConfirm.ids.length === 1 ? "" : "s"}? This cannot be undone.`
+              : `Remove "${deleteConfirm?.label ?? "this transaction"}"? This cannot be undone.`}
+          </p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={busyId != null || bulkBusy}
+              onClick={() => setDeleteConfirm(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              disabled={busyId != null || bulkBusy}
+              onClick={() => void confirmDelete()}
+            >
+              Delete
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

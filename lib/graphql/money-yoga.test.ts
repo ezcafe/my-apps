@@ -36,6 +36,56 @@ describe("responseCacheSessionKey", () => {
     const request = new Request("http://localhost/api/graphql");
     assert.equal(responseCacheSessionKey(request), null);
   });
+
+  it("handleMoneyGraphQL executes query through response-cache and armor pipeline", async () => {
+    const { handleMoneyGraphQL } = await import("@/lib/graphql/money-yoga");
+    const anonPreResolvedAuth = {
+      method: null,
+      userSub: null,
+      workspaceId: null,
+      apiTokenId: null,
+      apiTokenAppKey: null,
+      apiTokenApps: null,
+      scopes: null,
+    } as const;
+
+    const okHeaders = new Headers();
+    const okReq = new Request("http://localhost/api/graphql", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ query: "{ __typename }" }),
+    });
+    const okRes = await handleMoneyGraphQL(okReq, okHeaders, anonPreResolvedAuth);
+    assert.equal(okRes.status, 200);
+    const okRequestId = okHeaders.get("x-request-id");
+    assert.ok(okRequestId && okRequestId.length > 0);
+    const okJson = (await okRes.json()) as {
+      data?: { __typename?: string };
+      errors?: Array<{ extensions?: { code?: string; requestId?: string } }>;
+    };
+    assert.equal(okJson.data?.__typename, "Query");
+    assert.equal(okJson.errors, undefined);
+
+    const authHeaders = new Headers();
+    const authReq = new Request("http://localhost/api/graphql", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ query: "{ moneyAccounts }" }),
+    });
+    const authRes = await handleMoneyGraphQL(
+      authReq,
+      authHeaders,
+      anonPreResolvedAuth,
+    );
+    assert.equal(authRes.status, 200);
+    const authRequestId = authHeaders.get("x-request-id");
+    assert.ok(authRequestId && authRequestId.length > 0);
+    const authJson = (await authRes.json()) as {
+      errors?: Array<{ extensions?: { code?: string; requestId?: string } }>;
+    };
+    assert.equal(authJson.errors?.[0]?.extensions?.code, "UNAUTHORIZED");
+    assert.equal(authJson.errors?.[0]?.extensions?.requestId, authRequestId);
+  });
 });
 
 describe("workspace RLS context", () => {

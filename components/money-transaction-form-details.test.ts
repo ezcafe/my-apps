@@ -105,3 +105,47 @@ describe("/money/new skeleton details-off parity", () => {
     assert.doesNotMatch(dashFn, /Repeat this transaction/);
   });
 });
+
+describe("MoneyTransactionForm recurrence 2036 & TransactionEditForm hairline sheet", () => {
+  const editFormSrc = readFileSync(
+    resolve("components/transaction-edit-form.tsx"),
+    "utf8",
+  );
+  const editLazySrc = readFileSync(
+    resolve("components/transaction-edit-form-lazy.tsx"),
+    "utf8",
+  );
+  const editModalSrc = readFileSync(
+    resolve("components/transaction-edit-modal.tsx"),
+    "utf8",
+  );
+
+  it("enables 2036 max-w-2xl form in recurrence mode and opens allFieldsOpen by default", () => {
+    assert.doesNotMatch(formSrc, /style === "2036" && !isRecurrenceMode/);
+    assert.match(formSrc, /isRecurrenceMode\s*\|\|[\s\S]*Boolean\(instrumentPrefillId\)/);
+  });
+
+  it("restyles TransactionEditForm onto max-w-2xl hairline sheet with rounded-[var(--radius-sm)] pills", () => {
+    assert.match(editFormSrc, /max-w-2xl/);
+    assert.doesNotMatch(editFormSrc, /max-w-4xl/);
+    assert.match(
+      editFormSrc,
+      /divide-y divide-border rounded-\[var\(--radius-md\)\] border border-border bg-surface/,
+    );
+    assert.doesNotMatch(editFormSrc, /bg-surface-raised/);
+  });
+
+  it("updates TransactionEditFormLazy and TransactionEditModal skeletons to max-w-2xl hairline sheet", () => {
+    assert.match(editLazySrc, /max-w-2xl/);
+    assert.doesNotMatch(editLazySrc, /max-w-4xl/);
+    assert.match(
+      editLazySrc,
+      /divide-y divide-border rounded-\[var\(--radius-md\)\] border border-border bg-surface/,
+    );
+    assert.match(editModalSrc, /42rem/);
+    assert.match(
+      editModalSrc,
+      /divide-y divide-border rounded-\[var\(--radius-md\)\] border border-border bg-surface/,
+    );
+  });
+});

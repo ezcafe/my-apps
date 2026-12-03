@@ -7,7 +7,6 @@ import { MoneyUsageQuickPick } from "@/components/money-usage-quick-pick";
 import { useNotify } from "@/components/notification-provider";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -923,7 +922,7 @@ export function MoneyCsvImportWizard({
   }, [headers, parsedRows, preview]);
 
   return (
-    <div className={cn(SHELL_FULL_SPAN, "min-w-0")}>
+    <div className={cn(SHELL_FULL_SPAN, "mx-auto w-full max-w-3xl min-w-0")}>
       <ImportProgress current={step} onStepClick={goToStep} />
 
       {step === "type" ? (
@@ -934,7 +933,7 @@ export function MoneyCsvImportWizard({
           </p>
           <ul
             role="list"
-            className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-px overflow-hidden rounded-[var(--radius-md)] bg-border shadow-[var(--shadow-sm)]"
+            className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-px overflow-hidden rounded-[var(--radius-md)] border border-border bg-border"
             aria-label="Import types"
           >
             {KINDS_ORDER.map((k) => (
@@ -1569,24 +1568,24 @@ export function MoneyCsvImportWizard({
             </p>
           </div>
 
-          <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3">
-            <Card className="px-4 py-4">
+          <div className="grid min-w-0 grid-cols-1 divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface sm:grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] sm:divide-x sm:divide-y-0">
+            <div className="px-4 py-3">
               <p className="text-sm font-medium text-muted">Ready to import</p>
-              <p className="mt-2 font-display text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              <p className="mt-1 font-display text-2xl font-semibold tracking-tight tabular-nums text-foreground">
                 {preview.rows.length}
               </p>
-            </Card>
-            <Card className="px-4 py-4">
+            </div>
+            <div className="px-4 py-3">
               <p className="text-sm font-medium text-muted">Rows with issues</p>
               <p
                 className={cn(
-                  "mt-2 font-display text-2xl font-semibold tracking-tight tabular-nums",
+                  "mt-1 font-display text-2xl font-semibold tracking-tight tabular-nums",
                   preview.errors.length > 0 ? "text-destructive" : "text-foreground",
                 )}
               >
                 {preview.errors.length}
               </p>
-            </Card>
+            </div>
           </div>
 
           {reviewPreviewColumns.length > 0 && reviewSampleRows.length > 0 ? (

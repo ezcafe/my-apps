@@ -179,7 +179,7 @@ export function MoneySettingsAccountsSection() {
   }
 
   return (
-    <div className={SHELL_FULL_SPAN}>
+    <div className={`${SHELL_FULL_SPAN} mx-auto w-full max-w-3xl`}>
       {bootstrapErr ? (
         <Alert
           variant="error"
@@ -203,6 +203,7 @@ export function MoneySettingsAccountsSection() {
           <span className="mx-2 text-border">·</span>
           <a
             href="/api/money/export/accounts"
+            download
             className="font-medium text-accent underline-offset-2 hover:underline"
           >
             Export
@@ -212,7 +213,7 @@ export function MoneySettingsAccountsSection() {
         {visibleAccounts.length > 0 ? (
           <>
             <h3 className="text-sm font-medium text-foreground">Existing accounts</h3>
-            <ul className="mt-3 divide-y divide-border rounded-[var(--radius-sm)] bg-background text-sm">
+            <ul className="mt-3 divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface text-sm">
               {visibleAccounts.map((a) => (
                 <li key={a.id} className="px-3 py-2.5">
                   {editingId === a.id ? (

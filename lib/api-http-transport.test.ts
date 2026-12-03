@@ -85,4 +85,26 @@ describe("tokens/timezone GraphQL transport JSON errors", () => {
     const body = (await res.json()) as { error: string; code: string };
     assert.equal(body.code, "forbidden");
   });
+
+  it("GraphQL HTTP path: non-POST QUERY method → 405 Allow: POST", async () => {
+    rateLimitAllowed = false;
+    try {
+      const res = await handleMoneyGraphQLHttp(
+        new Request("http://localhost/api/graphql", {
+          method: "QUERY",
+          headers: {
+            "content-type": "application/json",
+            cookie: "session=test",
+          },
+          body: JSON.stringify({ query: "{ __typename }" }),
+        }),
+        "graphql-money-query-method",
+      );
+
+      assert.equal(res.status, 405);
+      assert.equal(res.headers.get("allow"), "POST");
+    } finally {
+      rateLimitAllowed = true;
+    }
+  });
 });

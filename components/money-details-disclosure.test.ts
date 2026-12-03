@@ -50,64 +50,44 @@ describe("MoneyDetailsToggle a11y", () => {
   });
 });
 
-describe("/money transactions details wiring", () => {
+describe("/money transactions single Filters & actions disclosure (2036 unified)", () => {
   const pageSrc = readFileSync(
     resolve("components/money-transactions-page.tsx"),
+    "utf8",
+  );
+  const streamSrc = readFileSync(
+    resolve("components/money-transaction-stream.tsx"),
     "utf8",
   );
   const skeletonSrc = readFileSync(
     resolve("components/money-analytics-skeleton.tsx"),
     "utf8",
   );
-  const disclosureSrc = readFileSync(
-    resolve("components/money-details-disclosure.tsx"),
-    "utf8",
-  );
 
-  it("defaults showDetails off and registers toggle into header actions", () => {
-    assert.match(pageSrc, /useMoneyDetailsDisclosure\(false\)/);
-    assert.match(
-      pageSrc,
-      /useHeaderActionsSetter|useMoneyDetailsHeaderActions/,
-    );
-    // Body must not host the toggle after the period chip.
+  it("removes competing header Details toggle from MoneyTransactionsPage", () => {
+    assert.doesNotMatch(pageSrc, /useMoneyDetailsDisclosure/);
+    assert.doesNotMatch(pageSrc, /useMoneyDetailsHeaderActions/);
     const periodIdx = pageSrc.indexOf("<AnalyticsPeriodChip");
     assert.ok(periodIdx >= 0, "period chip present");
     const afterPeriod = pageSrc.slice(periodIdx);
     assert.doesNotMatch(afterPeriod, /<MoneyDetailsToggle/);
   });
 
-  it("clears header actions on unmount", () => {
-    const registerSrc = /useMoneyDetailsHeaderActions/.test(pageSrc)
-      ? disclosureSrc
-      : pageSrc;
-    assert.match(
-      registerSrc,
-      /return\s*\(\)\s*=>\s*set(?:Header)?Actions\(null\)|return\s*\(\)\s*=>\s*\{\s*set(?:Header)?Actions\(null\)/,
-    );
+  it("houses AnalyticsFiltersBar inside collapsed Filters & actions disclosure in MoneyTransactionStream", () => {
+    assert.match(streamSrc, /Filters &(?:amp;)? actions/);
+    assert.match(streamSrc, /useState\(false\)[\s\S]*actionsOpen|actionsOpen,\s*setActionsOpen\]\s*=\s*useState\(false\)/);
+    assert.match(streamSrc, /actionsOpen\s*\?\s*\([\s\S]*<AnalyticsFiltersBar/);
   });
 
-  it("omits filter bar when details off; restores when on", () => {
-    assert.match(
-      pageSrc,
-      /showDetails\s*\?\s*\([\s\S]*<AnalyticsFiltersBar|showDetails\s*&&\s*\([\s\S]*<AnalyticsFiltersBar|\{showDetails\s*\?\s*<AnalyticsFiltersBar/,
-    );
-  });
-
-  it("hides savings KPI when details off via moneyDetailsStatCardOrder", () => {
-    assert.match(pageSrc, /moneyDetailsStatCardOrder/);
-  });
-
-  it("does not clear applied filters when the bar is hidden", () => {
-    // Applied state stays; hide only gates the bar mount.
+  it("does not clear applied filters when the disclosure is closed", () => {
     assert.match(pageSrc, /setApplied/);
     assert.doesNotMatch(
       pageSrc,
-      /showDetails[\s\S]{0,80}setApplied\(pageDefaultFilters|!showDetails[\s\S]{0,120}setApplied\(/,
+      /actionsOpen[\s\S]{0,80}setApplied\(/,
     );
   });
 
-  it("ledger skeleton defaults to details-off (no filter bar; no savings slot)", () => {
+  it("ledger skeleton defaults to details-off (no filter bar; hairline summary strip + stream)", () => {
     assert.match(skeletonSrc, /MoneyLedgerPageSkeleton/);
     const ledgerFn = skeletonSrc.slice(
       skeletonSrc.indexOf("export function MoneyLedgerPageSkeleton"),
@@ -115,7 +95,8 @@ describe("/money transactions details wiring", () => {
     );
     assert.match(ledgerFn, /showFilters\s*=\s*false/);
     assert.match(ledgerFn, /showFilters\s*\?\s*<MoneyAnalyticsFiltersBarSkeleton/);
-    assert.match(ledgerFn, /showSavings=\{false\}/);
+    assert.match(ledgerFn, /MoneyHairlineSummaryStripSkeleton/);
+    assert.match(ledgerFn, /MoneyTransactionStreamSkeleton/);
   });
 
   it("ledger skeleton omits body Show more information ghost", () => {

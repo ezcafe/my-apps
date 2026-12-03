@@ -232,7 +232,7 @@ export function MoneySettingsRecurrenceSection() {
   }
 
   return (
-    <div className={SHELL_FULL_SPAN}>
+    <div className={`${SHELL_FULL_SPAN} mx-auto w-full max-w-3xl`}>
       {bootstrapErr ? (
         <Alert
           variant="error"
@@ -281,7 +281,7 @@ export function MoneySettingsRecurrenceSection() {
           {recurrent.length === 0 ? (
             null
           ) : (
-            <ul className="mt-5 divide-y divide-border rounded-[var(--radius-sm)] bg-background text-sm">
+            <ul className="mt-5 divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface text-sm">
               {recurrent.map((r) => (
                 <li key={r.id} className="px-3 py-2.5">
                   {editingId === r.id ? (

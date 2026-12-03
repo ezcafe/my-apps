@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBabyLocale } from "@/components/baby-locale-provider";
@@ -289,14 +290,15 @@ export function BabySettingsPage({
             >
               <span className="font-medium text-foreground">All kinds</span>
               <span className="flex flex-wrap gap-3">
-                <a
+                <Link
                   href="/baby/import/all"
                   className="font-medium text-accent underline-offset-2 hover:underline"
                 >
                   Import all
-                </a>
+                </Link>
                 <a
                   href="/api/baby/export/all"
+                  download
                   className="font-medium text-accent underline-offset-2 hover:underline"
                 >
                   Export all

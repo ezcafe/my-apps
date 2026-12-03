@@ -4,9 +4,9 @@
 - **Mode:** full
 - **Review profile:** lite
 - **Has UI / API / DB / auth/PII/schema:** yes | no | no | no
-- **Status:** running
-- **Last stage:** gate-c
-- **Next:** merge
+- **Status:** paused
+- **Last stage:** merge
+- **Next:** gate-c
 - **Gate B settle gen:** 0
 - **Gate B approved:** yes — gen:0
 - **Build armed:** none
@@ -37,3 +37,4 @@
 - **13:09** · code-review-phase · clean · Adv clean, Quality clean; Next test-lite
 - **13:12** · test-lite · success · typecheck + 1628 unit tests + 23 module-mock tests pass; Playwright E2E blocked in sandbox; Next gate-c
 - **13:18** · gate-c · approved · Gate C approved: commit, push; clarity-check ok — merge; Next merge
+- **13:20** · merge · success · committed ccd733a on main and pushed to origin/main (commit+push subset); Status paused

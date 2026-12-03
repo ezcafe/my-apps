@@ -15,7 +15,7 @@ export function MoneyCsvImportWizardSkeleton({
 }) {
   return (
     <div
-      className={cn(SHELL_FULL_SPAN, "min-w-0", className)}
+      className={cn(SHELL_FULL_SPAN, "mx-auto w-full max-w-3xl min-w-0", className)}
       aria-busy="true"
       aria-live="polite"
       aria-label="Loading import wizard"
@@ -25,7 +25,7 @@ export function MoneyCsvImportWizardSkeleton({
           <Skeleton className="h-4 w-24 rounded-[var(--radius-sm)]" />
           <Skeleton className="h-4 w-20 rounded-[var(--radius-sm)]" />
         </div>
-        <Skeleton className="h-2 w-full rounded-full" />
+        <Skeleton className="h-2 w-full rounded-[var(--radius-sm)]" />
         <MoneyQuickPickGroupSkeleton widths={[...IMPORT_STEP_WIDTHS]} />
       </nav>
 
@@ -36,7 +36,7 @@ export function MoneyCsvImportWizardSkeleton({
         <Skeleton className="h-4 w-40 rounded-[var(--radius-sm)]" />
         <Skeleton className="mt-2 h-4 w-72 max-w-full rounded-[var(--radius-sm)]" />
         <ul
-          className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-px overflow-hidden rounded-[var(--radius-md)] bg-border shadow-[var(--shadow-sm)]"
+          className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-px overflow-hidden rounded-[var(--radius-md)] border border-border bg-border"
           aria-hidden
         >
           {Array.from({ length: IMPORT_KIND_COUNT }, (_, i) => (
