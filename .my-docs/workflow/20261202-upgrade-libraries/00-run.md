@@ -5,19 +5,19 @@
 - **Review profile:** lite
 - **Has UI / API / DB / auth/PII/schema:** yes | yes | no | no
 - **Status:** running
-- **Last stage:** test-lite
-- **Next:** gate-c
+- **Last stage:** gate-c
+- **Next:** merge
 - **Gate B settle gen:** 0
 - **Gate B approved:** yes (gen:0)
 - **Build armed:** none
-- **Gate C approved:** none
+- **Gate C approved:** commit, push
 - **Last Verify:** verify-pass
 - **Last verify-pass at:** 2026-12-02T23:20Z
 - **Last verify settle-gen:** 0
 - **Lens plan:** api
 - **Pending parallel:** none
 - **Notes:** ideation-confirmed; gate-c-test-override
-- **Provenance:** ideation-confirmed: user:"Include web-push 4.0.0 + all 13 patch/minor upgrades, verify with full suite"; gate-b-approved: user:"Approve Gate B and start TDD Build"; gate-c-test-override: user:"Proceed to Gate C with gate-c-test-override (2 pre-existing ccd733a E2E failures out of scope)"
+- **Provenance:** ideation-confirmed: user:"Include web-push 4.0.0 + all 13 patch/minor upgrades, verify with full suite"; gate-b-approved: user:"Approve Gate B and start TDD Build"; gate-c-test-override: user:"Proceed to Gate C with gate-c-test-override (2 pre-existing ccd733a E2E failures out of scope)"; gate-c-approved: user:"Commit and push (commit, push)"
 - **Test path last run:** lite
 
 ## Run log
@@ -38,3 +38,4 @@
 - **23:24** · lens-api · clean · code-review-phase (Adversarial/Quality clean) + lens-api clean; copied to Merged; Next=test-lite
 - **23:44** · test-lite · fail (pre-existing E2E) · typecheck/lint/test/module-mocks/build + 102 E2E pass; 2 pre-existing ccd733a E2E fails; hitl:decision-n
 - **07:15** · gate-c-test-override · approved · user selected gate-c-test-override for 2 pre-existing E2E fails; Next=gate-c
+- **07:35** · gate-c · approved · Gate C approved: commit, push; clarity-check ok — merge
