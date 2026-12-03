@@ -1,0 +1,100 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, it } from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MoneyNLInputBar } from "@/components/money-nl-input-bar";
+import { formatDateDDMMYYYY } from "@/lib/money-date-calendar";
+import type { ParsedTransactionNL } from "@/lib/money-nl-parser";
+
+const barSrc = readFileSync(
+  resolve("components/money-nl-input-bar.tsx"),
+  "utf8",
+);
+
+const EMPTY_PARSED: ParsedTransactionNL = {
+  kind: "expense",
+  amountMajor: "",
+  categoryId: "",
+  categoryName: "",
+  accountId: "",
+  accountName: "",
+  merchantName: "",
+  splitHint: null,
+};
+
+describe("formatDateDDMMYYYY", () => {
+  it("formats YYYY-MM-DD as DD/MM/YYYY", () => {
+    assert.equal(formatDateDDMMYYYY("2026-12-03"), "03/12/2026");
+    assert.equal(formatDateDDMMYYYY("2025-01-09"), "09/01/2025");
+  });
+
+  it("falls back to original string for non-ISO input", () => {
+    assert.equal(formatDateDDMMYYYY("Today"), "Today");
+    assert.equal(formatDateDDMMYYYY(""), "");
+  });
+});
+
+describe("MoneyNLInputBar pill labels & inline pickers", () => {
+  it("renders pill labels without Category:/Account:/Date: prefixes and formats Date as DD/MM/YYYY", () => {
+    const html = renderToStaticMarkup(
+      createElement(MoneyNLInputBar, {
+        value: "",
+        onChange: () => {},
+        parsed: EMPTY_PARSED,
+        kind: "expense",
+        onSelectKind: () => {},
+        amountMajor: "",
+        onChangeAmount: () => {},
+        currency: "USD",
+        categoryLabel: "Dining",
+        accountLabel: "Checking",
+        dateLabel: "2026-12-03",
+        categories: [{ id: "c1", name: "Dining", budgetPct: 45 }],
+        selectedCategoryId: "c1",
+        onSelectCategory: () => {},
+        accounts: [{ id: "a1", name: "Checking", balanceLabel: "$1,200" }],
+        selectedAccountId: "a1",
+        onSelectAccount: () => {},
+        dateValue: "2026-12-03",
+        onChangeDate: () => {},
+        onSubmitShortcut: () => {},
+        showAllFields: false,
+        onToggleAllFields: () => {},
+        submitting: false,
+        submitDisabled: false,
+      }),
+    );
+
+    assert.doesNotMatch(html, />Category:</);
+    assert.doesNotMatch(html, />Account:</);
+    assert.doesNotMatch(html, />Date:</);
+    assert.match(html, />Dining</);
+    assert.match(html, />Checking</);
+    assert.match(html, />03\/12\/2026</);
+    assert.match(html, /aria-label="Category: Dining"/);
+    assert.match(html, /aria-label="Account: Checking"/);
+    assert.match(html, /aria-label="Date: 03\/12\/2026"/);
+    assert.match(html, /<button[^>]*aria-expanded="false"[^>]*aria-label="Date: 03\/12\/2026"/);
+  });
+
+  it("uses mutually-exclusive activePanel state and aria-expanded on all 4 picker pills", () => {
+    assert.match(
+      barSrc,
+      /type ActivePanel = "keypad" \| "category" \| "account" \| "date" \| null/,
+    );
+    assert.match(barSrc, /const \[activePanel, setActivePanel\] = useState<ActivePanel>\(null\)/);
+    assert.doesNotMatch(barSrc, /keypadOpen/);
+
+    assert.match(barSrc, /aria-expanded=\{activePanel === "keypad"\}/);
+    assert.match(barSrc, /aria-expanded=\{activePanel === "category"\}/);
+    assert.match(barSrc, /aria-expanded=\{activePanel === "account"\}/);
+    assert.match(barSrc, /aria-expanded=\{activePanel === "date"\}/);
+
+    assert.match(barSrc, /aria-label="Tactile numeric keypad"/);
+    assert.match(barSrc, /aria-label="Category picker"/);
+    assert.match(barSrc, /aria-label="Account picker"/);
+    assert.match(barSrc, /aria-label="Date picker"/);
+  });
+});

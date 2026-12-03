@@ -26,8 +26,8 @@ import {
 import { MoneyAmountField } from "@/components/money-amount-field";
 import { MoneyCategoryField } from "@/components/money-category-field";
 import {
+  MoneyDetailsToggle,
   useMoneyDetailsDisclosure,
-  useMoneyDetailsHeaderActions,
 } from "@/components/money-details-disclosure";
 import { useNotify } from "@/components/notification-provider";
 import { MoneyNLInputBar } from "@/components/money-nl-input-bar";
@@ -377,7 +377,6 @@ export function MoneyTransactionForm({
     useState<RecurrenceFormCadence>("monthly");
   const [showDetails, setShowDetails] =
     useMoneyDetailsDisclosure(isRecurrenceMode);
-  useMoneyDetailsHeaderActions(showDetails, setShowDetails);
   const quickPickN = showDetails ? QUICK_PICK_N : 2;
   const use2036Form = true;
   const formRef = useRef<HTMLFormElement>(null);
@@ -1156,6 +1155,28 @@ export function MoneyTransactionForm({
                   : (parsedNl.accountName ?? "")
               }
               dateLabel={splitDateTimeLocal(occurredAt).date}
+              categories={visibleCategories.map((c) => ({
+                id: c.id,
+                name: c.name,
+                budgetPct: categoryChipBudgetProgressPct(c.id),
+              }))}
+              selectedCategoryId={categoryId}
+              onSelectCategory={(id) => {
+                setSelectedCategoryId(id);
+                setCategoryEmptyOnOther(id === "");
+              }}
+              accounts={accounts.map((a) => ({
+                id: a.id,
+                name: a.name,
+                balanceLabel: formatMinor(a.balanceMinor, a.currency),
+              }))}
+              selectedAccountId={accountId}
+              onSelectAccount={setSelectedAccountId}
+              dateValue={splitDateTimeLocal(occurredAt).date}
+              onChangeDate={(date) => {
+                const { time } = splitDateTimeLocal(occurredAt);
+                setOccurredAt(joinDateTimeLocal(date, time));
+              }}
               categoryBudgetPct={categoryChipBudgetProgressPct(selectedCategoryId)}
               onSubmitShortcut={() => formRef.current?.requestSubmit()}
               showAllFields={allFieldsOpen}
@@ -1810,6 +1831,10 @@ export function MoneyTransactionForm({
             >
               {submitLabel}
             </Button>
+            <MoneyDetailsToggle
+              showDetails={showDetails}
+              onToggle={() => setShowDetails((v) => !v)}
+            />
             <span aria-live="polite" className="text-sm text-muted">
               {kind === "transfer"
                 ? "Transfers do not affect totals — only balances."

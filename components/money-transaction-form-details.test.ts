@@ -19,12 +19,15 @@ describe("/money/new form details merge", () => {
     assert.doesNotMatch(formSrc, /Notes & extras/);
   });
 
-  it("registers details toggle into header actions; form grid has no in-grid toggle", () => {
-    assert.match(
+  it("places MoneyDetailsToggle next to Save transaction and does not register header actions", () => {
+    assert.doesNotMatch(
       formSrc,
       /useHeaderActionsSetter|useMoneyDetailsHeaderActions/,
     );
-    assert.doesNotMatch(formSrc, /<MoneyDetailsToggle/);
+    assert.match(
+      formSrc,
+      /\{submitLabel\}[\s\S]{0,200}<MoneyDetailsToggle|<MoneyDetailsToggle[\s\S]{0,200}\{submitLabel\}/,
+    );
   });
 
   it("defaults transaction mode details off; recurrence may start on", () => {

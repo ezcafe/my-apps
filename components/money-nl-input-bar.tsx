@@ -1,9 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { formatMinor, getCurrencySymbol, parseMajorToMinor } from "@/lib/format-money";
+import {
+  addCalendarMonths,
+  CALENDAR_WEEKDAY_LABELS,
+  calendarMonthCells,
+  formatDateDDMMYYYY,
+  parseLocalDateString,
+  toLocalDateString,
+} from "@/lib/money-date-calendar";
 import type { MoneyFormKind } from "@/lib/money-form-kind-defaults";
 import type { ParsedTransactionNL } from "@/lib/money-nl-parser";
 
@@ -24,6 +32,33 @@ const KEYPAD_KEYS = [
 
 const KIND_CYCLE: readonly MoneyFormKind[] = ["expense", "income", "transfer"];
 
+type ActivePanel = "keypad" | "category" | "account" | "date" | null;
+
+function monthTitle(year: number, monthIndex: number): string {
+  return new Intl.DateTimeFormat(undefined, {
+    month: "long",
+    year: "numeric",
+  }).format(new Date(year, monthIndex, 1));
+}
+
+function yesterdayIsoDate(): string {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return toLocalDateString(d);
+}
+
+export type MoneyNLInputBarCategoryOption = {
+  id: string;
+  name: string;
+  budgetPct?: number;
+};
+
+export type MoneyNLInputBarAccountOption = {
+  id: string;
+  name: string;
+  balanceLabel?: string;
+};
+
 export type MoneyNLInputBarProps = {
   value: string;
   onChange: (next: string) => void;
@@ -36,6 +71,14 @@ export type MoneyNLInputBarProps = {
   categoryLabel: string;
   accountLabel: string;
   dateLabel: string;
+  categories: ReadonlyArray<MoneyNLInputBarCategoryOption>;
+  selectedCategoryId: string;
+  onSelectCategory: (id: string) => void;
+  accounts: ReadonlyArray<MoneyNLInputBarAccountOption>;
+  selectedAccountId: string;
+  onSelectAccount: (id: string) => void;
+  dateValue: string;
+  onChangeDate: (date: string) => void;
   categoryBudgetPct?: number;
   onSubmitShortcut: () => void;
   showAllFields: boolean;
@@ -56,6 +99,14 @@ export function MoneyNLInputBar({
   categoryLabel,
   accountLabel,
   dateLabel,
+  categories,
+  selectedCategoryId,
+  onSelectCategory,
+  accounts,
+  selectedAccountId,
+  onSelectAccount,
+  dateValue,
+  onChangeDate,
   categoryBudgetPct,
   onSubmitShortcut,
   showAllFields,
@@ -64,7 +115,22 @@ export function MoneyNLInputBar({
   submitDisabled,
 }: MoneyNLInputBarProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [keypadOpen, setKeypadOpen] = useState(false);
+  const [activePanel, setActivePanel] = useState<ActivePanel>(null);
+  const togglePanel = (panel: Exclude<ActivePanel, null>) =>
+    setActivePanel((prev) => (prev === panel ? null : panel));
+
+  const effectiveDate = dateValue || dateLabel;
+  const formattedDate = formatDateDDMMYYYY(effectiveDate);
+  const parsedDate = parseLocalDateString(effectiveDate) ?? new Date();
+  const [calendarView, setCalendarView] = useState(() => ({
+    year: parsedDate.getFullYear(),
+    monthIndex: parsedDate.getMonth(),
+  }));
+
+  const calendarCells = useMemo(
+    () => calendarMonthCells(calendarView.year, calendarView.monthIndex),
+    [calendarView.year, calendarView.monthIndex],
+  );
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -160,12 +226,12 @@ export function MoneyNLInputBar({
 
         <button
           type="button"
-          onClick={() => setKeypadOpen((v) => !v)}
-          aria-expanded={keypadOpen}
+          onClick={() => togglePanel("keypad")}
+          aria-expanded={activePanel === "keypad"}
           className={cn(
             pillCls,
             "tabular-nums",
-            keypadOpen && "border-accent bg-accent/10 text-accent",
+            activePanel === "keypad" && "border-accent bg-accent/10 text-accent",
           )}
         >
           <span>{hasAmount ? formattedAmount : `${symbol} Amount`}</span>
@@ -173,26 +239,49 @@ export function MoneyNLInputBar({
 
         <button
           type="button"
-          onClick={onToggleAllFields}
-          className={pillCls}
+          onClick={() => togglePanel("category")}
+          aria-expanded={activePanel === "category"}
+          aria-label={`Category: ${categoryLabel || "Auto"}`}
+          className={cn(
+            pillCls,
+            activePanel === "category" && "border-accent bg-accent/10 text-accent",
+          )}
         >
-          <span className="text-muted">Category:</span>
           <span>{categoryLabel || "Auto"}</span>
         </button>
 
         <button
           type="button"
-          onClick={onToggleAllFields}
-          className={pillCls}
+          onClick={() => togglePanel("account")}
+          aria-expanded={activePanel === "account"}
+          aria-label={`Account: ${accountLabel || "Default"}`}
+          className={cn(
+            pillCls,
+            activePanel === "account" && "border-accent bg-accent/10 text-accent",
+          )}
         >
-          <span className="text-muted">Account:</span>
           <span>{accountLabel || "Default"}</span>
         </button>
 
-        <span className={cn(pillCls, "cursor-default hover:bg-surface")}>
-          <span className="text-muted">Date:</span>
-          <span>{dateLabel}</span>
-        </span>
+        <button
+          type="button"
+          onClick={() => {
+            if (activePanel !== "date") {
+              const d = parseLocalDateString(effectiveDate) ?? new Date();
+              setCalendarView({ year: d.getFullYear(), monthIndex: d.getMonth() });
+            }
+            togglePanel("date");
+          }}
+          aria-expanded={activePanel === "date"}
+          aria-label={`Date: ${formattedDate}`}
+          className={cn(
+            pillCls,
+            "tabular-nums",
+            activePanel === "date" && "border-accent bg-accent/10 text-accent",
+          )}
+        >
+          <span>{formattedDate}</span>
+        </button>
 
         {parsed.splitHint ? (
           <span className="inline-flex min-h-8 items-center rounded-[var(--radius-sm)] border border-accent/30 bg-accent/10 px-2.5 py-1 text-xs font-medium text-accent">
@@ -201,7 +290,7 @@ export function MoneyNLInputBar({
         ) : null}
       </div>
 
-      {keypadOpen ? (
+      {activePanel === "keypad" ? (
         <div
           className="rounded-[var(--radius-sm)] border border-border bg-muted-surface/50 p-3"
           role="group"
@@ -240,6 +329,201 @@ export function MoneyNLInputBar({
                 {k}
               </button>
             ))}
+          </div>
+        </div>
+      ) : null}
+
+      {activePanel === "category" ? (
+        <div
+          className="rounded-[var(--radius-sm)] border border-border bg-muted-surface/50 p-3"
+          role="group"
+          aria-label="Category picker"
+        >
+          {categories.length === 0 ? (
+            <p className="text-xs text-muted">No categories available</p>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectCategory("");
+                  setActivePanel(null);
+                }}
+                className={cn(
+                  pillCls,
+                  selectedCategoryId === "" &&
+                    "border-accent bg-accent/10 text-accent",
+                )}
+              >
+                <span>Auto</span>
+              </button>
+              {categories.map((item) => {
+                const selected = item.id === selectedCategoryId;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectCategory(item.id);
+                      setActivePanel(null);
+                    }}
+                    className={cn(
+                      pillCls,
+                      selected && "border-accent bg-accent/10 text-accent",
+                    )}
+                  >
+                    <span>{item.name}</span>
+                    {item.budgetPct != null ? (
+                      <span className="tabular-nums text-muted">
+                        {Math.round(item.budgetPct)}%
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {activePanel === "account" ? (
+        <div
+          className="rounded-[var(--radius-sm)] border border-border bg-muted-surface/50 p-3"
+          role="group"
+          aria-label="Account picker"
+        >
+          {accounts.length === 0 ? (
+            <p className="text-xs text-muted">No accounts available</p>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              {accounts.map((item) => {
+                const selected = item.id === selectedAccountId;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectAccount(item.id);
+                      setActivePanel(null);
+                    }}
+                    className={cn(
+                      pillCls,
+                      selected && "border-accent bg-accent/10 text-accent",
+                    )}
+                  >
+                    <span>{item.name}</span>
+                    {item.balanceLabel ? (
+                      <span className="tabular-nums text-muted">
+                        {item.balanceLabel}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {activePanel === "date" ? (
+        <div
+          className="space-y-2.5 rounded-[var(--radius-sm)] border border-border bg-muted-surface/50 p-3"
+          role="group"
+          aria-label="Date picker"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  onChangeDate(toLocalDateString(new Date()));
+                  setActivePanel(null);
+                }}
+                className={cn(
+                  pillCls,
+                  effectiveDate === toLocalDateString(new Date()) &&
+                    "border-accent bg-accent/10 text-accent",
+                )}
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onChangeDate(yesterdayIsoDate());
+                  setActivePanel(null);
+                }}
+                className={cn(
+                  pillCls,
+                  effectiveDate === yesterdayIsoDate() &&
+                    "border-accent bg-accent/10 text-accent",
+                )}
+              >
+                Yesterday
+              </button>
+            </div>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() =>
+                  setCalendarView((v) =>
+                    addCalendarMonths(v.year, v.monthIndex, -1),
+                  )
+                }
+                aria-label="Previous month"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] border border-border bg-surface text-xs font-medium text-foreground transition-[background-color,border-color,transform] duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring fx-press fx-hit-40"
+              >
+                ‹
+              </button>
+              <span className="min-w-28 text-center text-xs font-medium text-foreground">
+                {monthTitle(calendarView.year, calendarView.monthIndex)}
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setCalendarView((v) =>
+                    addCalendarMonths(v.year, v.monthIndex, 1),
+                  )
+                }
+                aria-label="Next month"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] border border-border bg-surface text-xs font-medium text-foreground transition-[background-color,border-color,transform] duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring fx-press fx-hit-40"
+              >
+                ›
+              </button>
+            </div>
+          </div>
+          <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-muted">
+            {CALENDAR_WEEKDAY_LABELS.map((wd) => (
+              <span key={wd} className="py-0.5">
+                {wd}
+              </span>
+            ))}
+          </div>
+          <div className="grid grid-cols-7 gap-1">
+            {calendarCells.map((cell) => {
+              const selected = cell.date === effectiveDate;
+              const dayNum = Number(cell.date.slice(8, 10));
+              return (
+                <button
+                  key={cell.date}
+                  type="button"
+                  onClick={() => {
+                    onChangeDate(cell.date);
+                    setActivePanel(null);
+                  }}
+                  aria-label={formatDateDDMMYYYY(cell.date)}
+                  aria-pressed={selected}
+                  className={cn(
+                    "min-h-8 rounded-[var(--radius-sm)] border border-transparent text-xs tabular-nums transition-[background-color,border-color,transform] duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring fx-press",
+                    cell.inMonth ? "text-foreground" : "text-muted/50",
+                    selected &&
+                      "border-accent bg-accent/10 font-medium text-accent",
+                  )}
+                >
+                  {dayNum}
+                </button>
+              );
+            })}
           </div>
         </div>
       ) : null}
