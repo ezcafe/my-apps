@@ -136,7 +136,7 @@ export function AnalyticsChartDrilldownModal({
       className="w-[min(100vw-2rem,42rem)] max-h-[min(100dvh-2rem,36rem)] overflow-hidden p-0"
     >
       <div className="flex h-full max-h-[min(100dvh-2rem,36rem)] min-h-0 flex-col">
-        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-4 py-3">
+        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-border/70 px-4 py-3">
           <div className="min-w-0">
             <h2 id={modalTitleId} className="font-display text-lg font-medium">
               {title}
@@ -223,7 +223,7 @@ export function AnalyticsChartDrilldownModal({
         </div>
 
         {totalPages > 1 ? (
-          <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-border px-4 py-2">
+          <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-border/70 px-4 py-2">
             <Button
               type="button"
               variant="secondary"

@@ -14,14 +14,18 @@ const barSrc = readFileSync(
 );
 
 const EMPTY_PARSED: ParsedTransactionNL = {
+  amountMajor: null,
+  amountInput: "",
   kind: "expense",
-  amountMajor: "",
-  categoryId: "",
-  categoryName: "",
-  accountId: "",
-  accountName: "",
-  merchantName: "",
+  categoryId: null,
+  categoryName: null,
+  accountId: null,
+  accountName: null,
+  toAccountId: null,
+  toAccountName: null,
+  title: "",
   splitHint: null,
+  currencyHint: null,
 };
 
 describe("formatDateDDMMYYYY", () => {
@@ -96,5 +100,50 @@ describe("MoneyNLInputBar pill labels & inline pickers", () => {
     assert.match(barSrc, /aria-label="Category picker"/);
     assert.match(barSrc, /aria-label="Account picker"/);
     assert.match(barSrc, /aria-label="Date picker"/);
+  });
+
+  it("renders inline Account and Category suggestion chips when typing partial text", () => {
+    const html = renderToStaticMarkup(
+      createElement(MoneyNLInputBar, {
+        value: "groc tech",
+        onChange: () => {},
+        parsed: EMPTY_PARSED,
+        kind: "expense",
+        onSelectKind: () => {},
+        amountMajor: "",
+        onChangeAmount: () => {},
+        currency: "USD",
+        categoryLabel: "Auto",
+        accountLabel: "Default",
+        dateLabel: "2026-12-03",
+        categories: [
+          { id: "c1", name: "Groceries" },
+          { id: "c2", name: "Dining" },
+        ],
+        selectedCategoryId: "",
+        onSelectCategory: () => {},
+        accounts: [
+          { id: "a1", name: "Techcombank" },
+          { id: "a2", name: "Checking" },
+        ],
+        selectedAccountId: "",
+        onSelectAccount: () => {},
+        dateValue: "2026-12-03",
+        onChangeDate: () => {},
+        onSubmitShortcut: () => {},
+        showAllFields: false,
+        onToggleAllFields: () => {},
+        submitting: false,
+        submitDisabled: false,
+      }),
+    );
+
+    assert.match(html, /aria-label="Suggested matches"/);
+    assert.match(html, /aria-label="Suggest category: Groceries"/);
+    assert.match(html, /aria-label="Suggest account: Techcombank"/);
+    assert.doesNotMatch(html, /Suggest category: Dining/);
+    assert.doesNotMatch(html, /Suggest account: Checking/);
+    assert.match(barSrc, /onSelectCategory\(cat\.id\)/);
+    assert.match(barSrc, /onSelectAccount\(acc\.id\)/);
   });
 });

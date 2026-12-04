@@ -1,7 +1,6 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Card } from "@/components/ui/card";
 import { AboutDisclosure } from "@/components/ui/about-disclosure";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import {
@@ -92,11 +91,11 @@ export function AnalyticsStats({
 
   const cards: Record<AnalyticsStatCardId, ReactNode> = {
     income: (
-      <Card key="income" className="min-w-0 px-4 py-4">
+      <div key="income" className="min-w-0 px-4 py-3.5">
         <p className="truncate text-sm font-medium text-muted">Income</p>
         <p
           title={formatMinor(stats.incomeMinor, currency)}
-          className="mt-2 min-w-0 truncate font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
+          className="mt-1.5 min-w-0 truncate font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
         >
           <AnimatedNumber
             value={stats.incomeMinor}
@@ -105,14 +104,14 @@ export function AnalyticsStats({
             animationKey={animationKey}
           />
         </p>
-      </Card>
+      </div>
     ),
     expense: (
-      <Card key="expense" className="min-w-0 px-4 py-4">
+      <div key="expense" className="min-w-0 px-4 py-3.5">
         <p className="truncate text-sm font-medium text-muted">Expenses</p>
         <p
           title={formatMinor(stats.expenseMinor, currency)}
-          className="mt-2 min-w-0 truncate font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
+          className="mt-1.5 min-w-0 truncate font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
         >
           <AnimatedNumber
             value={stats.expenseMinor}
@@ -142,14 +141,14 @@ export function AnalyticsStats({
             </span>
           </p>
         ) : null}
-      </Card>
+      </div>
     ),
     net: (
-      <Card key="net" className="min-w-0 px-4 py-4">
+      <div key="net" className="min-w-0 px-4 py-3.5">
         <p className="truncate text-sm font-medium text-muted">Net</p>
         <p
           title={formatMinor(stats.netMinor, currency)}
-          className="mt-2 min-w-0 truncate font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
+          className="mt-1.5 min-w-0 truncate font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
         >
           <AnimatedNumber
             value={stats.netMinor}
@@ -158,10 +157,10 @@ export function AnalyticsStats({
             animationKey={animationKey}
           />
         </p>
-      </Card>
+      </div>
     ),
     savings: (
-      <Card key="savings" className="min-w-0 px-4 py-4">
+      <div key="savings" className="min-w-0 px-4 py-3.5">
         <p className="flex items-center justify-between gap-1 text-sm font-medium text-muted">
           <span className="truncate">Savings rate</span>
           <AboutDisclosure compact label="About savings rate">
@@ -176,7 +175,7 @@ export function AnalyticsStats({
               : `${stats.savingsRatePct.toFixed(1)}%`
           }
           className={cn(
-            "mt-2 min-w-0 truncate font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl",
+            "mt-1.5 min-w-0 truncate font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl",
             stats.savingsRatePct == null
               ? "text-muted"
               : savingsPositive
@@ -194,7 +193,7 @@ export function AnalyticsStats({
             />
           )}
         </p>
-      </Card>
+      </div>
     ),
   };
 
@@ -206,7 +205,7 @@ export function AnalyticsStats({
         </p>
       ) : null}
       <div
-        className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3"
+        className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] divide-y divide-border/70 overflow-hidden rounded-[var(--radius-md)] border border-border bg-surface sm:divide-x sm:divide-y-0"
         aria-label="Summary metrics"
       >
         {cardOrder.map((id) => cards[id])}

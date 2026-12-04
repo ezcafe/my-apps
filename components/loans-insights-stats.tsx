@@ -1,6 +1,5 @@
 "use client";
 
-import { Card } from "@/components/ui/card";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { AboutDisclosure } from "@/components/ui/about-disclosure";
 import { useTheme } from "@/components/theme-provider";
@@ -75,15 +74,15 @@ export function LoansInsightsStats({
         </p>
       ) : null}
       <div
-        className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3"
+        className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] divide-y divide-border/70 overflow-hidden rounded-[var(--radius-md)] border border-border bg-surface sm:divide-x sm:divide-y-0"
         aria-label="Summary metrics"
       >
         {showRemaining ? (
-          <Card className="px-4 py-4">
+          <div className="min-w-0 px-4 py-3.5">
             <p className="text-sm font-medium text-muted">Remaining</p>
             <p
               title={formatMinor(atf.summary.remainingMinor, currency)}
-              className="mt-2 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
+              className="mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
             >
               <AnimatedNumber
                 value={atf.summary.remainingMinor}
@@ -92,25 +91,25 @@ export function LoansInsightsStats({
                 animationKey={animationKey}
               />
             </p>
-          </Card>
+          </div>
         ) : null}
         {overviewMode ? (
-          <Card className="px-4 py-4">
+          <div className="min-w-0 px-4 py-3.5">
             <p className="text-sm font-medium text-muted">Overdue</p>
-            <p className="mt-2 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
+            <p className="mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
               <AnimatedNumber
                 value={overdueCount}
                 format={(n) => String(Math.round(n))}
                 animationKey={animationKey}
               />
             </p>
-          </Card>
+          </div>
         ) : showObligation ? (
-          <Card className="px-4 py-4">
+          <div className="min-w-0 px-4 py-3.5">
             <p className="text-sm font-medium text-muted">Monthly obligation</p>
             <p
               title={formatMinor(atf.summary.monthlyObligationMinor, currency)}
-              className="mt-2 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
+              className="mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
             >
               <AnimatedNumber
                 value={atf.summary.monthlyObligationMinor}
@@ -119,30 +118,30 @@ export function LoansInsightsStats({
                 animationKey={animationKey}
               />
             </p>
-          </Card>
+          </div>
         ) : null}
         {showApr ? (
-          <Card className="px-4 py-4">
+          <div className="min-w-0 px-4 py-3.5">
             <p className="flex items-center gap-1 text-sm font-medium text-muted">
               Weighted APR
               <AboutDisclosure compact label="About weighted APR">
                 Remaining-balance-weighted average of each active loan&apos;s APR.
               </AboutDisclosure>
             </p>
-            <p className="mt-2 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
+            <p className="mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
               {aprLabel}
             </p>
-          </Card>
+          </div>
         ) : null}
         {showNextPayment ? (
-          <Card className="px-4 py-4">
+          <div className="min-w-0 px-4 py-3.5">
             <p className="text-sm font-medium text-muted">Next due</p>
-            <p className="mt-2 font-display text-2xl font-semibold tracking-tight sm:text-3xl">
+            <p className="mt-1.5 font-display text-2xl font-semibold tracking-tight sm:text-3xl">
               {atf.summary.nextDueDate
                 ? formatDate(atf.summary.nextDueDate, { omitYearIfCurrent: true })
                 : "—"}
             </p>
-          </Card>
+          </div>
         ) : null}
       </div>
     </div>

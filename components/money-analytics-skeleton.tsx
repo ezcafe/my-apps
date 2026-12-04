@@ -68,20 +68,21 @@ export function MoneyAnalyticsFiltersBarSkeleton({
 } = {}) {
   return (
     <section className="@container" aria-hidden>
-      <div className="w-full @md:hidden">
-        <Skeleton className="h-12 w-full rounded-[var(--radius-md)]" />
+      <div className="flex flex-wrap items-center gap-2 @md:hidden">
+        <Skeleton className="h-9 w-36 rounded-[var(--radius-sm)]" />
       </div>
 
-      <MoneyFilterToolbar className="mt-3 hidden @md:flex">
+      <MoneyFilterToolbar className="hidden @md:flex">
         {Array.from({ length: triggerCount }, (_, index) => (
           <Skeleton
             key={`analytics-filter-trigger-${index}`}
-            className="mx-1 h-11 w-20 shrink-0 self-center rounded-[var(--radius-sm)]"
+            className="h-9 w-24 shrink-0 rounded-[var(--radius-sm)]"
           />
         ))}
-        <div className="ms-2 flex shrink-0 items-center gap-2 border-s border-border ps-3">
-          <Skeleton className="h-9 w-16 rounded-[var(--radius-md)]" />
-          <Skeleton className="h-9 w-16 rounded-[var(--radius-md)]" />
+        <div className="flex shrink-0 items-center gap-2">
+          <Skeleton className="h-9 w-16 rounded-[var(--radius-sm)]" />
+          <Skeleton className="h-9 w-16 rounded-[var(--radius-sm)]" />
+          <Skeleton className="h-9 w-16 rounded-[var(--radius-sm)]" />
         </div>
       </MoneyFilterToolbar>
     </section>
@@ -119,14 +120,14 @@ export function AnalyticsStatsSkeleton({
         <Skeleton className="h-4 w-52 max-w-full rounded-[var(--radius-sm)]" />
       ) : null}
       <div
-        className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3"
+        className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] divide-y divide-border/70 overflow-hidden rounded-[var(--radius-md)] border border-border bg-surface sm:divide-x sm:divide-y-0"
         aria-hidden
       >
         {Array.from({ length: slots }, (_, index) => (
-          <Card key={`analytics-stat-${index}`} className="px-4 py-4">
+          <div key={`analytics-stat-${index}`} className="px-4 py-3.5">
             <Skeleton className="h-4 w-20 rounded-[var(--radius-sm)]" />
-            <Skeleton className="mt-2 h-8 w-32 max-w-full rounded-[var(--radius-sm)] sm:h-9" />
-          </Card>
+            <Skeleton className="mt-1.5 h-8 w-32 max-w-full rounded-[var(--radius-sm)] sm:h-9" />
+          </div>
         ))}
       </div>
     </div>
@@ -147,7 +148,14 @@ function AnalyticsChartCardSkeleton({
   showLegend?: boolean;
 }) {
   return (
-    <Card className={cn("min-w-0 p-4", CHART_CARD_LAYOUT, heightClass, className)}>
+    <div
+      className={cn(
+        "min-w-0 rounded-[var(--radius-md)] border border-border bg-surface p-4",
+        CHART_CARD_LAYOUT,
+        heightClass,
+        className,
+      )}
+    >
       <Skeleton className={cn("mb-2 h-6 rounded-[var(--radius-sm)]", titleWidthClass)} />
       <Skeleton
         className={cn("mb-2 h-4 rounded-[var(--radius-sm)]", descriptionWidthClass)}
@@ -163,7 +171,7 @@ function AnalyticsChartCardSkeleton({
           )}
         />
       </div>
-    </Card>
+    </div>
   );
 }
 
@@ -524,8 +532,10 @@ export function MoneyHairlineSummaryStripSkeleton({
 /** Stream skeleton matching MoneyTransactionStream (2036 hairline stream). */
 export function MoneyTransactionStreamSkeleton({
   compact = false,
+  showFilters = !compact,
 }: {
   compact?: boolean;
+  showFilters?: boolean;
 } = {}) {
   return (
     <div
@@ -535,21 +545,13 @@ export function MoneyTransactionStreamSkeleton({
       aria-live="polite"
       aria-label="Loading transactions"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3" aria-hidden>
-        <Skeleton className="h-12 min-w-[min(100%,14rem)] flex-1 rounded-[var(--radius-md)]" />
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Skeleton className="h-8 w-14 rounded-[var(--radius-sm)]" />
-          <Skeleton className="h-8 w-28 rounded-[var(--radius-sm)]" />
-          <Skeleton className="h-8 w-24 rounded-[var(--radius-sm)]" />
-        </div>
-      </div>
-      {!compact ? (
+      {showFilters ? (
         <div aria-hidden>
           <Skeleton className="h-9 w-36 rounded-[var(--radius-sm)]" />
         </div>
       ) : null}
       <div
-        className="divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface"
+        className="divide-y divide-border overflow-clip rounded-[var(--radius-md)] border border-border bg-surface"
         aria-hidden
       >
         {[0, 1].map((g) => (
@@ -638,6 +640,37 @@ export function MoneyAnalyticsChartsSkeleton({
       ) : (
         <AnalyticsCollapsedGridContent heroVariant={heroVariant} />
       )}
+    </div>
+  );
+}
+
+/** Centered 2036 command-center skeleton matching `MoneyCommandCenter`. */
+export function MoneyCommandCenterSkeleton() {
+  return (
+    <div
+      className={cn(SHELL_FULL_SPAN, SHELL_DASHBOARD_STACK)}
+      role="status"
+      aria-busy="true"
+      aria-live="polite"
+      aria-label="Loading Money command center"
+    >
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+        <div
+          className="rounded-[var(--radius-md)] border border-border bg-surface p-3 sm:p-4"
+          aria-hidden
+        >
+          <Skeleton className="h-12 w-full rounded-[var(--radius-md)]" />
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Skeleton className="h-9 w-24 rounded-[var(--radius-sm)]" />
+            <Skeleton className="h-9 w-24 rounded-[var(--radius-sm)]" />
+            <Skeleton className="h-9 w-28 rounded-[var(--radius-sm)]" />
+            <Skeleton className="h-9 w-24 rounded-[var(--radius-sm)]" />
+            <Skeleton className="h-9 w-24 rounded-[var(--radius-sm)]" />
+          </div>
+        </div>
+        <MoneyHairlineSummaryStripSkeleton slots={3} />
+        <MoneyTransactionStreamSkeleton compact showFilters />
+      </div>
     </div>
   );
 }

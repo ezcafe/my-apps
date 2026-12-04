@@ -47,9 +47,10 @@ export function moneySectionPrimaryCta(
   if (pathname === "/money/savings" || pathname.startsWith("/money/savings/")) {
     return MONEY_LEDGER_SAVINGS.emptyState.primaryAction ?? DEFAULT_CTA;
   }
+  if (pathname === "/money" || pathname === "/money/") {
+    return null;
+  }
   if (
-    pathname === "/money" ||
-    pathname === "/money/" ||
     pathname === "/money/spending" ||
     pathname.startsWith("/money/spending/")
   ) {

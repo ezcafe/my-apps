@@ -33,6 +33,10 @@ import { useNotify } from "@/components/notification-provider";
 import { MoneyNLInputBar } from "@/components/money-nl-input-bar";
 import { useWorkspaceCurrency } from "@/components/money-workspace-provider";
 import { parseTransactionNL } from "@/lib/money-nl-parser";
+import {
+  syncNLFormSelections,
+  type NLAutoMatchState,
+} from "@/lib/money-nl-form-sync";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -380,6 +384,11 @@ export function MoneyTransactionForm({
   const quickPickN = showDetails ? QUICK_PICK_N : 2;
   const use2036Form = true;
   const formRef = useRef<HTMLFormElement>(null);
+  const autoMatchedRef = useRef<NLAutoMatchState>({
+    categoryId: null,
+    accountId: null,
+    toAccountId: null,
+  });
   const [nlInput, setNlInput] = useState("");
   const [allFieldsOpen, setAllFieldsOpen] = useState(
     () =>
@@ -1084,6 +1093,22 @@ export function MoneyTransactionForm({
     [nlInput, loadedCategories, loadedAccounts, defaultCurrency],
   );
 
+  const handleManualCategorySelect = useCallback((id: string) => {
+    autoMatchedRef.current = { ...autoMatchedRef.current, categoryId: null };
+    setSelectedCategoryId(id);
+    setCategoryEmptyOnOther(id === "");
+  }, []);
+
+  const handleManualAccountSelect = useCallback((id: string) => {
+    autoMatchedRef.current = { ...autoMatchedRef.current, accountId: null };
+    setSelectedAccountId(id);
+  }, []);
+
+  const handleManualToAccountSelect = useCallback((id: string) => {
+    autoMatchedRef.current = { ...autoMatchedRef.current, toAccountId: null };
+    setToAccountId(id);
+  }, []);
+
   const handleNlChange = useCallback(
     (next: string) => {
       setNlInput(next);
@@ -1098,18 +1123,37 @@ export function MoneyTransactionForm({
       if (kind !== "investment" && kind !== "loan") {
         setKind(parsed.kind);
       }
-      if (parsed.categoryId) {
-        setSelectedCategoryId(parsed.categoryId);
+      const synced = syncNLFormSelections({
+        parsed,
+        autoMatched: autoMatchedRef.current,
+        currentCategoryId: selectedCategoryId,
+        currentAccountId: selectedAccountId,
+        currentToAccountId: toAccountId,
+      });
+      autoMatchedRef.current = synced.nextAutoMatched;
+      if (synced.nextCategoryId !== selectedCategoryId) {
+        setSelectedCategoryId(synced.nextCategoryId);
         setCategoryEmptyOnOther(false);
       }
-      if (parsed.accountId) {
-        setSelectedAccountId(parsed.accountId);
+      if (synced.nextAccountId !== selectedAccountId) {
+        setSelectedAccountId(synced.nextAccountId);
+      }
+      if (synced.nextToAccountId !== toAccountId) {
+        setToAccountId(synced.nextToAccountId);
       }
       if (parsed.title) {
         setNotes(parsed.title);
       }
     },
-    [loadedCategories, loadedAccounts, defaultCurrency, kind],
+    [
+      loadedCategories,
+      loadedAccounts,
+      defaultCurrency,
+      kind,
+      selectedCategoryId,
+      selectedAccountId,
+      toAccountId,
+    ],
   );
 
   return (
@@ -1161,17 +1205,14 @@ export function MoneyTransactionForm({
                 budgetPct: categoryChipBudgetProgressPct(c.id),
               }))}
               selectedCategoryId={categoryId}
-              onSelectCategory={(id) => {
-                setSelectedCategoryId(id);
-                setCategoryEmptyOnOther(id === "");
-              }}
+              onSelectCategory={handleManualCategorySelect}
               accounts={accounts.map((a) => ({
                 id: a.id,
                 name: a.name,
                 balanceLabel: formatMinor(a.balanceMinor, a.currency),
               }))}
               selectedAccountId={accountId}
-              onSelectAccount={setSelectedAccountId}
+              onSelectAccount={handleManualAccountSelect}
               dateValue={splitDateTimeLocal(occurredAt).date}
               onChangeDate={(date) => {
                 const { time } = splitDateTimeLocal(occurredAt);
@@ -1403,10 +1444,7 @@ export function MoneyTransactionForm({
                 items={categoryQuickItems}
                 pickerItems={categoryPickerItems}
                 selectedId={categoryId}
-                onSelect={(id) => {
-                  setSelectedCategoryId(id);
-                  setCategoryEmptyOnOther(id === "");
-                }}
+                onSelect={handleManualCategorySelect}
                 otherLabel="Select other category"
                 emptyCountsAsOther
                 emptySelectedOnOther={categoryOtherSelected}
@@ -1434,7 +1472,7 @@ export function MoneyTransactionForm({
               className="[grid-column:1/-1]"
               items={accountQuickItems}
               selectedId={accountId}
-              onSelect={setSelectedAccountId}
+              onSelect={handleManualAccountSelect}
               otherLabel="Other account"
               searchPlaceholder="Search accounts…"
               emptyMessage={accountEmptyMessage}
@@ -1480,7 +1518,7 @@ export function MoneyTransactionForm({
                   usageCount: a.usageCount,
                 }))}
                 selectedId={effectiveToAccountId}
-                onSelect={setToAccountId}
+                onSelect={handleManualToAccountSelect}
                 otherLabel="Other account"
                 searchPlaceholder="Search accounts…"
                 emptyMessage="Add another account to create transfers."
@@ -1556,10 +1594,7 @@ export function MoneyTransactionForm({
                 items={categoryQuickItems}
                 pickerItems={categoryPickerItems}
                 selectedId={categoryId}
-                onSelect={(id) => {
-                  setSelectedCategoryId(id);
-                  setCategoryEmptyOnOther(id === "");
-                }}
+                onSelect={handleManualCategorySelect}
                 otherLabel="Select other category"
                 emptyCountsAsOther
                 emptySelectedOnOther={categoryOtherSelected}

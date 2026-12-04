@@ -4,9 +4,9 @@
 - **Mode:** full
 - **Review profile:** lite
 - **Has UI / API / DB / auth/PII/schema:** yes | yes | no | no
-- **Status:** running
-- **Last stage:** gate-c
-- **Next:** merge
+- **Status:** paused
+- **Last stage:** merge
+- **Next:** gate-c
 - **Gate B settle gen:** 0
 - **Gate B approved:** yes (gen:0)
 - **Build armed:** none
@@ -39,3 +39,4 @@
 - **23:44** · test-lite · fail (pre-existing E2E) · typecheck/lint/test/module-mocks/build + 102 E2E pass; 2 pre-existing ccd733a E2E fails; hitl:decision-n
 - **07:15** · gate-c-test-override · approved · user selected gate-c-test-override for 2 pre-existing E2E fails; Next=gate-c
 - **07:35** · gate-c · approved · Gate C approved: commit, push; clarity-check ok — merge
+- **07:37** · merge · paused · committed and pushed to origin/main (a166b62); PR/merge skipped per Gate C subset

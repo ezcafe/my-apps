@@ -363,7 +363,7 @@ export function TransactionBulkEditModal({
                         />
                         <span
                           className={cn(
-                            "inline-flex items-center rounded-[var(--radius-md)] border px-3 py-1.5 text-sm font-medium transition-[background-color,border-color,box-shadow] duration-150 fx-press",
+                            "inline-flex items-center rounded-[var(--radius-sm)] border px-3 py-1.5 text-sm font-medium transition-[background-color,border-color,box-shadow] duration-150 fx-press",
                             checked
                               ? "border-accent bg-[color-mix(in_oklab,var(--accent)_14%,transparent)] text-accent"
                               : "border-border bg-background text-foreground hover:border-foreground/40",

@@ -44,8 +44,8 @@ describe("BabyGrowthPageSkeleton", () => {
 });
 
 function countFilterTriggerPlaceholders(html: string): number {
-  // MoneyAnalyticsFiltersBarSkeleton uses h-11 w-20 for each filter trigger.
-  return (html.match(/h-11 w-20 shrink-0/g) ?? []).length;
+  // MoneyAnalyticsFiltersBarSkeleton uses h-9 w-24 for each filter trigger.
+  return (html.match(/h-9 w-24 shrink-0/g) ?? []).length;
 }
 
 describe("BabyInsightsPageSkeleton Care + Growth filters", () => {

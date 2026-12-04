@@ -10,7 +10,6 @@ import {
   useTransition,
 } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Card } from "@/components/ui/card";
 import { AboutDisclosure } from "@/components/ui/about-disclosure";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import {
@@ -325,8 +324,8 @@ function InvestmentMoreInsights({
         </div>
       ) : null}
 
-      <Card
-        className={`col-span-2 w-full min-w-0 p-4 md:col-span-6 lg:col-span-12 ${CHART_CARD_LAYOUT} ${CHART_CARD_HEIGHT_HALF}`}
+      <section
+        className={`col-span-2 w-full min-w-0 rounded-[var(--radius-md)] border border-border bg-surface p-4 md:col-span-6 lg:col-span-12 ${CHART_CARD_LAYOUT} ${CHART_CARD_HEIGHT_HALF}`}
       >
         <h2 className="mb-2 font-display text-lg font-medium">
           Realized vs unrealized
@@ -355,11 +354,11 @@ function InvestmentMoreInsights({
             />
           )}
         </AnalyticsChartContainer>
-      </Card>
+      </section>
 
-      <Card
+      <section
         ref={pnlRef}
-        className={`col-span-2 w-full min-w-0 p-4 md:col-span-6 lg:col-span-12 ${CHART_CARD_LAYOUT} ${CHART_CARD_HEIGHT_FULL}`}
+        className={`col-span-2 w-full min-w-0 rounded-[var(--radius-md)] border border-border bg-surface p-4 md:col-span-6 lg:col-span-12 ${CHART_CARD_LAYOUT} ${CHART_CARD_HEIGHT_FULL}`}
       >
         <h2 className="mb-2 font-display text-lg font-medium">P&amp;L by symbol</h2>
         <AnalyticsChartContainer>
@@ -385,14 +384,14 @@ function InvestmentMoreInsights({
             />
           )}
         </AnalyticsChartContainer>
-      </Card>
+      </section>
 
-      <div className="col-span-2 grid gap-3 md:col-span-6 lg:col-span-12 md:grid-cols-2">
-        <Card className="px-4 py-4">
+      <div className="col-span-2 grid divide-y divide-border/70 overflow-hidden rounded-[var(--radius-md)] border border-border bg-surface md:col-span-6 md:grid-cols-2 md:divide-x md:divide-y-0 lg:col-span-12">
+        <div className="px-4 py-3.5">
           <p className="text-sm font-medium text-muted">Max drawdown</p>
           <p
             title={more ? formatMinor(more.maxDrawdownMinor, currency) : undefined}
-            className="mt-2 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
+            className="mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
           >
             {more ? (
               <AnimatedNumber
@@ -403,15 +402,15 @@ function InvestmentMoreInsights({
               "—"
             )}
           </p>
-        </Card>
-        <Card className="px-4 py-4">
+        </div>
+        <div className="px-4 py-3.5">
           <p className="flex items-center gap-1 text-sm font-medium text-muted">
             Hit rate
             <AboutDisclosure label="About hit rate">
               Share of closed lots with positive realized P&amp;L.
             </AboutDisclosure>
           </p>
-          <p className="mt-2 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
+          <p className="mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
             {hitRate}
           </p>
           {more && more.closedCount > 0 ? (
@@ -419,7 +418,7 @@ function InvestmentMoreInsights({
               {more.winningClosedCount} of {more.closedCount} closed lots
             </p>
           ) : null}
-        </Card>
+        </div>
       </div>
     </>
   );

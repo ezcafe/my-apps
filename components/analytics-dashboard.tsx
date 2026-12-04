@@ -34,7 +34,6 @@ import {
   MoneyAnalyticsPageSkeleton,
   ANALYTICS_GRID_CLASS,
 } from "@/components/money-analytics-skeleton";
-import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useWorkspaceCurrency } from "@/components/money-workspace-provider";
 import { AnalyticsStats } from "@/components/analytics-stats";
@@ -126,13 +125,13 @@ function setMoneyInsightsMoreExpanded(next: boolean): void {
 }
 
 const chartCardLoading = () => (
-  <Card
-    className={`col-span-2 w-full min-w-0 p-4 md:col-span-6 lg:col-span-12 ${CHART_CARD_LAYOUT} ${CHART_CARD_HEIGHT_FULL}`}
+  <div
+    className={`col-span-2 w-full min-w-0 rounded-[var(--radius-md)] border border-border bg-surface p-4 md:col-span-6 lg:col-span-12 ${CHART_CARD_LAYOUT} ${CHART_CARD_HEIGHT_FULL}`}
   >
     <Skeleton className="mb-2 h-6 w-40 rounded-[var(--radius-sm)]" />
     <Skeleton className="mb-2 h-4 w-56 max-w-full rounded-[var(--radius-sm)]" />
     <Skeleton className="min-h-0 w-full flex-1 rounded-[var(--radius-sm)]" />
-  </Card>
+  </div>
 );
 
 const NetCumulativeFlowCard = dynamic(
@@ -145,15 +144,15 @@ const BudgetVsActualCard = dynamic(
     ssr: false,
     // Heading must show as soon as More expands — do not wait on the chart chunk.
     loading: () => (
-      <Card
-        className={`min-w-0 p-4 ${CHART_CARD_LAYOUT} ${CHART_CARD_HEIGHT_HALF}`}
+      <div
+        className={`min-w-0 rounded-[var(--radius-md)] border border-border bg-surface p-4 ${CHART_CARD_LAYOUT} ${CHART_CARD_HEIGHT_HALF}`}
       >
         <h2 className="mb-2 font-display text-lg font-medium">
           Budget vs actual
         </h2>
         <Skeleton className="mb-2 h-4 w-56 max-w-full rounded-[var(--radius-sm)]" />
         <Skeleton className="min-h-0 w-full flex-1 rounded-[var(--radius-sm)]" />
-      </Card>
+      </div>
     ),
   },
 );
@@ -1097,61 +1096,13 @@ export function AnalyticsDashboard({
         />
       ) : null}
 
-      {style === "2036" ? (
-        <Analytics2036Horizon
-          summary={atfSummary}
-          column={overviewColumn}
-          currency={defaultCurrency}
-          breakdownsExpanded={breakdownsExpanded}
-          onToggleBreakdowns={() => setBreakdownsExpanded((v) => !v)}
-        >
-          <>
-            {atfSummary ? (
-              <section aria-label="Summary metrics">
-                <AnalyticsStats
-                  stats={atfSummary.stats}
-                  column={overviewColumn}
-                  range={atfSummary.range}
-                  currency={defaultCurrency}
-                  showPeriodCaption={false}
-                  cardOrder={statsCardOrder}
-                />
-              </section>
-            ) : activeWorkspaceId && !workspaceSyncPending ? (
-              <AnalyticsStatsSkeleton
-                showPeriodLine={false}
-                showSavings={showDetails}
-              />
-            ) : null}
-
-            {activeWorkspaceId && !workspaceSyncPending ? (
-              <section aria-label="Insights dashboard" className={ANALYTICS_GRID_CLASS}>
-                <AnalyticsInsightsBody
-                  filterQuery={analyticsFilterQuery}
-                  workspaceKey={activeWorkspaceId}
-                  defaultCurrency={defaultCurrency}
-                  moreInsights={moreInsights}
-                  showDetails={showDetails}
-                  onExpandMoreInsights={expandMoreInsights}
-                  resolved={resolved}
-                  style={style}
-                  lookupsReady={lookupsReady}
-                  categories={categories}
-                  accounts={accounts}
-                  tags={tags}
-                  onChartDrilldown={handleChartDrilldown}
-                  summary={atfSummary}
-                  atfPieSpend={atfPieSpend}
-                />
-              </section>
-            ) : (
-              <MoneyAnalyticsChartsSkeleton
-                heroVariant={showDetails ? "triad" : "spend-only"}
-              />
-            )}
-          </>
-        </Analytics2036Horizon>
-      ) : (
+      <Analytics2036Horizon
+        summary={atfSummary}
+        column={overviewColumn}
+        currency={defaultCurrency}
+        breakdownsExpanded={breakdownsExpanded}
+        onToggleBreakdowns={() => setBreakdownsExpanded((v) => !v)}
+      >
         <>
           {atfSummary ? (
             <section aria-label="Summary metrics">
@@ -1197,7 +1148,7 @@ export function AnalyticsDashboard({
             />
           )}
         </>
-      )}
+      </Analytics2036Horizon>
 
       {chartDrilldown != null ? (
         <AnalyticsChartDrilldownModal

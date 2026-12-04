@@ -51,6 +51,8 @@ export const SpendByCategoryCard = memo(function SpendByCategoryCard({
   onDrilldown,
   className,
   heightClass,
+  variant = "card",
+  legendPosition = "side",
 }: {
   cardRef?: Ref<HTMLDivElement | null>;
   inView: boolean;
@@ -64,6 +66,8 @@ export const SpendByCategoryCard = memo(function SpendByCategoryCard({
   onDrilldown?: ChartDrilldownHandler;
   className?: string;
   heightClass?: string;
+  variant?: "card" | "stream";
+  legendPosition?: "side" | "bottom";
 }) {
   const { resolved, style } = theme;
   const [hiddenCategories, setHiddenCategories] = useState(() => new Set<string>());
@@ -95,6 +99,76 @@ export const SpendByCategoryCard = memo(function SpendByCategoryCard({
     };
   }, [baseFilterQuery, onDrilldown]);
 
+  const chartContent = (
+    <AnalyticsChartContainer
+      legendPosition={legendPosition}
+      legend={
+        inView && pieSpendHasData ? (
+          <ChartLegendList
+            items={legendItems}
+            hiddenKeys={hiddenCategories}
+            onToggle={(key) => setHiddenCategories((s) => toggleSetKey(s, key))}
+            hoveredKey={hoveredCategory}
+            onHover={setHoveredCategory}
+            showValues={false}
+            orientation={legendPosition === "bottom" ? "horizontal" : "vertical"}
+          />
+        ) : undefined
+      }
+    >
+      {inView ? (
+        !distribution ? (
+          <DeferredChartLoading ariaLabel="Loading spend by category chart" />
+        ) : pieSpendHasData ? (
+          <PieByCategoryChart
+            data={distribution.pieSpend}
+            hiddenLabels={hiddenCategories}
+            hoveredLabel={hoveredCategory}
+            animate={inView}
+            formatValue={formatChartValue}
+            centerTotalMinor={pieSpendTotal}
+            centerLabel="Spent"
+            onItemClick={handlePieClick}
+          />
+        ) : (
+          <AnalyticsEmptyState
+            title={MONEY_COLD_INSIGHTS_SPEND_EMPTY.title}
+            description={MONEY_COLD_INSIGHTS_SPEND_EMPTY.description}
+            minHeightClass="min-h-0"
+            className={CHART_SLOT_CLASS}
+            {...CHART_EMPTY_TRANSACTION_ACTIONS}
+          />
+        )
+      ) : (
+        <ChartViewportFallback ariaLabel="Spend by category chart loads when this section is visible" />
+      )}
+    </AnalyticsChartContainer>
+  );
+
+  if (variant === "stream") {
+    return (
+      <section
+        ref={cardRef}
+        aria-label="Spend by category"
+        className={cn(
+          "flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-md)] border border-border bg-surface",
+          heightClass ?? CHART_CARD_HEIGHT_TALL,
+          className,
+        )}
+      >
+        <header className="flex items-center justify-between border-b border-border bg-surface/95 px-4 py-2 text-sm font-medium backdrop-blur-sm">
+          <span className="text-muted">Spend by category</span>
+          {pieSpendHasData ? (
+            <span className="tabular-nums text-foreground">
+              {formatChartValue(pieSpendTotal)}
+            </span>
+          ) : null}
+        </header>
+        <div className="flex min-h-0 flex-1 flex-col p-4">{chartContent}</div>
+      </section>
+    );
+  }
+
   return (
     <Card
       className={cn(
@@ -106,47 +180,7 @@ export const SpendByCategoryCard = memo(function SpendByCategoryCard({
       ref={cardRef}
     >
       <h2 className="mb-2 font-display text-lg font-medium">Spend by category</h2>
-      <AnalyticsChartContainer
-        legend={
-          inView && pieSpendHasData ? (
-            <ChartLegendList
-              items={legendItems}
-              hiddenKeys={hiddenCategories}
-              onToggle={(key) => setHiddenCategories((s) => toggleSetKey(s, key))}
-              hoveredKey={hoveredCategory}
-              onHover={setHoveredCategory}
-              showValues={false}
-            />
-          ) : undefined
-        }
-      >
-        {inView ? (
-          !distribution ? (
-            <DeferredChartLoading ariaLabel="Loading spend by category chart" />
-          ) : pieSpendHasData ? (
-            <PieByCategoryChart
-              data={distribution.pieSpend}
-              hiddenLabels={hiddenCategories}
-              hoveredLabel={hoveredCategory}
-              animate={inView}
-              formatValue={formatChartValue}
-              centerTotalMinor={pieSpendTotal}
-              centerLabel="Spent"
-              onItemClick={handlePieClick}
-            />
-          ) : (
-            <AnalyticsEmptyState
-              title={MONEY_COLD_INSIGHTS_SPEND_EMPTY.title}
-              description={MONEY_COLD_INSIGHTS_SPEND_EMPTY.description}
-              minHeightClass="min-h-0"
-              className={CHART_SLOT_CLASS}
-              {...CHART_EMPTY_TRANSACTION_ACTIONS}
-            />
-          )
-        ) : (
-          <ChartViewportFallback ariaLabel="Spend by category chart loads when this section is visible" />
-        )}
-      </AnalyticsChartContainer>
+      {chartContent}
     </Card>
   );
 });

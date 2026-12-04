@@ -22,7 +22,6 @@ import { MoneyDateQuickPick } from "@/components/money-date-quick-pick";
 import { MoneyUsageMultiQuickPick } from "@/components/money-usage-multi-quick-pick";
 import { MoneyFilterToolbar } from "@/components/money-page-header";
 import { cn } from "@/lib/cn";
-import { moneyQuickPickChipCls, moneyQuickPickGroupCls } from "@/lib/money-quick-pick-chip-cls";
 import {
   moneyCategoryById,
   moneyCategoryLabel,
@@ -128,6 +127,44 @@ function ChevronDown({
   );
 }
 
+function FilterPillTrigger({
+  id,
+  label,
+  activeCount,
+  isActive,
+  openMenu,
+  onOpenMenu,
+}: {
+  id: string;
+  label: string;
+  activeCount?: number;
+  isActive?: boolean;
+  openMenu: string | null;
+  onOpenMenu: (id: string | null) => void;
+}) {
+  const open = openMenu === id;
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-controls={open ? `analytics-filter-tray-${id}` : undefined}
+      onClick={() => onOpenMenu(open ? null : id)}
+      className={cn(
+        "fx-press inline-flex min-h-9 max-w-[14rem] shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] border px-3 py-1.5 text-sm font-medium transition-[border-color,background-color,color] duration-150 focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring",
+        open || isActive
+          ? "border-accent bg-[color-mix(in_oklab,var(--accent)_16%,var(--surface))] text-foreground"
+          : "border-border bg-surface text-muted hover:border-foreground/30 hover:text-foreground",
+      )}
+    >
+      <span className="truncate">{label}</span>
+      {activeCount != null && activeCount > 0 ? (
+        <span className="shrink-0 tabular-nums text-muted">({activeCount})</span>
+      ) : null}
+      <ChevronDown open={open} className="text-muted" />
+    </button>
+  );
+}
+
 function FilterMenu({
   id,
   label,
@@ -217,11 +254,14 @@ function FilterMenu({
           minWidth: panelPos.minWidth,
         }}
         className={cn(
-          "z-[100] max-w-[min(100vw-2rem,24rem)] rounded-[var(--radius-md)] border border-border bg-surface p-3 shadow-[var(--shadow-md)] fx-fade-in",
+          "z-[100] max-w-[min(100vw-2rem,24rem)] overflow-clip rounded-[var(--radius-md)] border border-border bg-surface fx-fade-in",
           panelClassName,
         )}
       >
-        {children}
+        <div className="border-b border-border bg-surface/95 px-3 py-2 text-sm font-medium text-muted">
+          {label}
+        </div>
+        <div className="p-3">{children}</div>
       </div>
     ) : null;
 
@@ -234,10 +274,10 @@ function FilterMenu({
         aria-controls={panelId}
         onClick={() => onOpenMenu(open ? null : id)}
         className={cn(
-          "inline-flex max-w-[14rem] items-center gap-1 border-b-2 px-2.5 py-3 text-sm font-medium transition-colors duration-200 fx-press",
+          "fx-press inline-flex min-h-9 max-w-[14rem] items-center gap-1.5 rounded-[var(--radius-sm)] border px-3 py-1.5 text-sm font-medium transition-[border-color,background-color,color] duration-150 focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring",
           open || isActive
-            ? "border-foreground text-foreground"
-            : "border-transparent text-muted hover:text-foreground",
+            ? "border-accent bg-[color-mix(in_oklab,var(--accent)_16%,var(--surface))] text-foreground"
+            : "border-border bg-surface text-muted hover:border-foreground/30 hover:text-foreground",
         )}
       >
         <span className="truncate">{label}</span>
@@ -288,7 +328,7 @@ function FilterCheckboxList({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={searchPlaceholder}
-          className="mb-2 w-full min-w-0 rounded-[var(--radius-sm)] border border-border bg-background px-2.5 py-1.5 text-sm text-foreground antialiased outline-none transition-[border-color,box-shadow] duration-200 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+          className="mb-2 h-9 w-full min-w-0 rounded-[var(--radius-sm)] border border-border bg-background px-3 py-1.5 text-sm text-foreground antialiased outline-none transition-[border-color,box-shadow] duration-200 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
         />
       ) : null}
       <div className="max-h-64 overflow-auto">
@@ -305,7 +345,7 @@ function FilterCheckboxList({
                 role="option"
                 aria-selected={checked}
                 className={cn(
-                  "flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-sm text-foreground transition-colors duration-150 hover:bg-muted-surface",
+                  "flex min-h-9 w-full items-center gap-2 rounded-[var(--radius-sm)] px-2.5 py-1.5 text-sm text-foreground transition-colors duration-150 hover:bg-muted-surface",
                   checked && "bg-muted-surface",
                 )}
               >
@@ -346,6 +386,17 @@ export type AnalyticsFilterViewConfig = {
   defaultValue?: string;
 };
 
+const FILTER_PILL_GROUP_CLS = "flex flex-wrap items-center gap-1.5";
+
+function filterPillChipCls(selected: boolean): string {
+  return cn(
+    "fx-press inline-flex min-h-9 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] border px-3 py-1.5 text-sm font-medium transition-[border-color,background-color,color] duration-150 focus-within:outline focus-within:ring-2 focus-within:ring-ring",
+    selected
+      ? "border-accent bg-[color-mix(in_oklab,var(--accent)_16%,var(--surface))] text-foreground"
+      : "border-border bg-background text-muted hover:border-foreground/30 hover:text-foreground",
+  );
+}
+
 function FilterViewRadios({
   menuLabel,
   value,
@@ -359,19 +410,19 @@ function FilterViewRadios({
 }) {
   const name = useId();
   return (
-    <fieldset className="grid gap-1.5 text-sm">
-      <legend className="text-muted">{menuLabel}</legend>
+    <fieldset className="grid gap-2 text-sm">
+      <legend className="text-sm font-medium text-muted">{menuLabel}</legend>
       <div
         role="radiogroup"
         aria-label={menuLabel}
-        className={moneyQuickPickGroupCls}
+        className={FILTER_PILL_GROUP_CLS}
       >
         {options.map((opt) => {
           const selected = value === opt.id;
           return (
             <label
               key={opt.id}
-              className={moneyQuickPickChipCls(selected)}
+              className={filterPillChipCls(selected)}
             >
               <input
                 type="radio"
@@ -410,19 +461,19 @@ function DirectionRadios({
   onSelect: (next: DirectionKey) => void;
 }) {
   return (
-    <fieldset className="grid gap-1.5 text-sm">
-      <legend className="text-muted">Direction</legend>
+    <fieldset className="grid gap-2 text-sm">
+      <legend className="text-sm font-medium text-muted">Direction</legend>
       <div
         role="radiogroup"
         aria-label="Direction"
-        className={moneyQuickPickGroupCls}
+        className={FILTER_PILL_GROUP_CLS}
       >
         {DIRECTION_OPTIONS.map((opt) => {
           const selected = direction === opt.value;
           return (
             <label
               key={opt.value}
-              className={moneyQuickPickChipCls(selected)}
+              className={filterPillChipCls(selected)}
             >
               <input
                 type="radio"
@@ -448,19 +499,19 @@ function RecurrenceRadios({
   onSelect: (next: AnalyticsRecurrence) => void;
 }) {
   return (
-    <fieldset className="grid gap-1.5 text-sm">
-      <legend className="text-muted">Recurrence</legend>
+    <fieldset className="grid gap-2 text-sm">
+      <legend className="text-sm font-medium text-muted">Recurrence</legend>
       <div
         role="radiogroup"
         aria-label="Recurrence"
-        className={moneyQuickPickGroupCls}
+        className={FILTER_PILL_GROUP_CLS}
       >
         {RECURRENCE_OPTIONS.map((opt) => {
           const selected = recurrence === opt.value;
           return (
             <label
               key={opt.value}
-              className={moneyQuickPickChipCls(selected)}
+              className={filterPillChipCls(selected)}
             >
               <input
                 type="radio"
@@ -515,6 +566,13 @@ function dateFiltersActive(value: AnalyticsFiltersValue): boolean {
   );
 }
 
+function toLocalIsoDate(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 function AnalyticsFiltersDateFields({
   value,
   onChange,
@@ -524,15 +582,97 @@ function AnalyticsFiltersDateFields({
   onChange: (next: AnalyticsFiltersValue) => void;
   compact?: boolean;
 }) {
+  if (compact) {
+    const today = toLocalIsoDate(new Date());
+    const last7Start = (() => {
+      const d = new Date();
+      d.setDate(d.getDate() - 6);
+      return toLocalIsoDate(d);
+    })();
+    const last30Start = (() => {
+      const d = new Date();
+      d.setDate(d.getDate() - 29);
+      return toLocalIsoDate(d);
+    })();
+    const thisMonthStart = (() => {
+      const d = new Date();
+      return toLocalIsoDate(new Date(d.getFullYear(), d.getMonth(), 1));
+    })();
+    const thisMonthEnd = (() => {
+      const d = new Date();
+      return toLocalIsoDate(new Date(d.getFullYear(), d.getMonth() + 1, 0));
+    })();
+
+    const presets = [
+      { id: "today", label: "Today", fromDate: today, toDate: today },
+      { id: "7d", label: "Last 7d", fromDate: last7Start, toDate: today },
+      {
+        id: "month",
+        label: "This month",
+        fromDate: thisMonthStart,
+        toDate: thisMonthEnd,
+      },
+      { id: "30d", label: "Last 30d", fromDate: last30Start, toDate: today },
+    ] as const;
+
+    return (
+      <div className="space-y-3">
+        <div
+          role="group"
+          aria-label="Quick date presets"
+          className={FILTER_PILL_GROUP_CLS}
+        >
+          {presets.map((preset) => {
+            const active =
+              value.fromDate === preset.fromDate &&
+              value.toDate === preset.toDate;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() =>
+                  onChange({
+                    ...value,
+                    fromDate: preset.fromDate,
+                    toDate: preset.toDate,
+                  })
+                }
+                className={filterPillChipCls(active)}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field label="From">
+            <input
+              type="date"
+              aria-label="From date"
+              value={value.fromDate}
+              onChange={(e) =>
+                onChange({ ...value, fromDate: e.target.value })
+              }
+              className="h-9 w-full min-w-0 rounded-[var(--radius-sm)] border border-border bg-background px-3 py-1.5 text-sm tabular-nums text-foreground outline-none transition-[border-color,box-shadow] duration-150 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+            />
+          </Field>
+          <Field label="To">
+            <input
+              type="date"
+              aria-label="To date"
+              value={value.toDate}
+              onChange={(e) => onChange({ ...value, toDate: e.target.value })}
+              className="h-9 w-full min-w-0 rounded-[var(--radius-sm)] border border-border bg-background px-3 py-1.5 text-sm tabular-nums text-foreground outline-none transition-[border-color,box-shadow] duration-150 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+            />
+          </Field>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div
-      className={cn(
-        "grid gap-4",
-        compact
-          ? "gap-3"
-          : "[grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))]",
-      )}
-    >
+    <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))]">
       <MoneyDateQuickPick
         legend="From"
         ariaLabel="From date"
@@ -546,101 +686,6 @@ function AnalyticsFiltersDateFields({
         value={value.toDate}
         onChange={(toDate) => onChange({ ...value, toDate })}
       />
-    </div>
-  );
-}
-
-function AnalyticsFiltersPrimaryFields({
-  value,
-  onChange,
-  workspaces,
-  activeWorkspaceId,
-  onWorkspaceChange,
-  switchingWorkspace,
-  userSub,
-  accountItems,
-  categoryItems,
-  direction,
-  setDirection,
-  viewFilter,
-}: Omit<
-  AnalyticsFiltersFieldsProps,
-  "merchantItems" | "tagItems" | "recurrenceItems" | "setRecurrence"
->) {
-  return (
-    <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))]">
-      {viewFilter ? (
-        <div className="col-span-full">
-          <FilterViewRadios
-            menuLabel={viewFilter.menuLabel}
-            value={viewFilter.value}
-            options={viewFilter.options}
-            onSelect={viewFilter.onChange}
-          />
-        </div>
-      ) : null}
-
-      {workspaces.length > 1 ? (
-        <Field label="Workspace">
-          <Select
-            value={activeWorkspaceId}
-            disabled={workspaces.length === 0 || switchingWorkspace}
-            onChange={(e) => {
-              const next = e.target.value;
-              if (!next || next === activeWorkspaceId) return;
-              onWorkspaceChange(next);
-            }}
-          >
-            {workspaces.map((w) => (
-              <option key={w.id} value={w.id}>
-                {workspaceOptionLabel(w, userSub)}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      ) : null}
-
-      <div className="col-span-full">
-        <DirectionRadios direction={direction} onSelect={setDirection} />
-      </div>
-
-      <MoneyUsageMultiQuickPick
-        legend="Accounts"
-        ariaLabel="Filter by accounts"
-        items={accountItems.map(
-          (i): UsageRankedItem => ({
-            id: i.id,
-            label: i.label,
-            usageCount: 0,
-          }),
-        )}
-        value={value.accountIds}
-        onChange={(next) => onChange({ ...value, accountIds: next })}
-        otherLabel="Other accounts"
-        emptyMessage="No accounts"
-      />
-
-      {direction === "transfer" ? null : (
-        <MoneyUsageMultiQuickPick
-          legend="Categories"
-          ariaLabel="Filter by categories"
-          items={categoryItems.map(
-            (i): UsageRankedItem => ({
-              id: i.id,
-              label: i.label,
-              usageCount: 0,
-            }),
-          )}
-          value={value.categoryIds}
-          onChange={(next) => onChange({ ...value, categoryIds: next })}
-          otherLabel="Other categories"
-          emptyMessage="No categories"
-        />
-      )}
-
-      <div className="col-span-full">
-        <AnalyticsFiltersDateFields value={value} onChange={onChange} />
-      </div>
     </div>
   );
 }
@@ -669,25 +714,37 @@ function AnalyticsFiltersSecondaryFields({
       className={cn(
         "grid gap-4",
         compact
-          ? "gap-3"
+          ? "grid-cols-1 sm:grid-cols-2"
           : "[grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))]",
       )}
     >
-      <MoneyUsageMultiQuickPick
-        legend="Merchants"
-        ariaLabel="Filter by merchants"
-        items={merchantItems.map(
-          (i): UsageRankedItem => ({
-            id: i.id,
-            label: i.label,
-            usageCount: 0,
-          }),
-        )}
-        value={value.merchantIds}
-        onChange={(next) => onChange({ ...value, merchantIds: next })}
-        otherLabel="Other merchants"
-        emptyMessage="No merchants"
-      />
+      {compact ? (
+        <Field label="Merchants">
+          <FilterCheckboxList
+            items={merchantItems}
+            value={value.merchantIds}
+            onChange={(next) => onChange({ ...value, merchantIds: next })}
+            emptyHint="No merchants"
+            aria-label="Filter by merchants"
+          />
+        </Field>
+      ) : (
+        <MoneyUsageMultiQuickPick
+          legend="Merchants"
+          ariaLabel="Filter by merchants"
+          items={merchantItems.map(
+            (i): UsageRankedItem => ({
+              id: i.id,
+              label: i.label,
+              usageCount: 0,
+            }),
+          )}
+          value={value.merchantIds}
+          onChange={(next) => onChange({ ...value, merchantIds: next })}
+          otherLabel="Other merchants"
+          emptyMessage="No merchants"
+        />
+      )}
 
       <Field label="Tags" hint="Must have all selected">
         <FilterCheckboxList
@@ -706,23 +763,43 @@ function AnalyticsFiltersSecondaryFields({
           </div>
           {value.recurrence !== "one-time" ? (
             <Field label="Recurrence templates">
-              <MultiSelect
-                items={recurrenceItems}
-                value={value.recurrenceSourceIds}
-                onChange={(next) =>
-                  onChange({
-                    ...value,
-                    recurrenceSourceIds: next,
-                    recurrence:
-                      next.length > 0 && value.recurrence === "all"
-                        ? "recurring"
-                        : value.recurrence,
-                  })
-                }
-                placeholder="All recurring"
-                aria-label="Filter by recurrence templates"
-                disablePortal={compact}
-              />
+              {compact ? (
+                <FilterCheckboxList
+                  items={recurrenceItems}
+                  value={value.recurrenceSourceIds}
+                  onChange={(next) =>
+                    onChange({
+                      ...value,
+                      recurrenceSourceIds: next,
+                      recurrence:
+                        next.length > 0 && value.recurrence === "all"
+                          ? "recurring"
+                          : value.recurrence,
+                    })
+                  }
+                  emptyHint="No recurring templates"
+                  searchPlaceholder="Search templates…"
+                  aria-label="Filter by recurrence templates"
+                />
+              ) : (
+                <MultiSelect
+                  items={recurrenceItems}
+                  value={value.recurrenceSourceIds}
+                  onChange={(next) =>
+                    onChange({
+                      ...value,
+                      recurrenceSourceIds: next,
+                      recurrence:
+                        next.length > 0 && value.recurrence === "all"
+                          ? "recurring"
+                          : value.recurrence,
+                    })
+                  }
+                  placeholder="All recurring"
+                  aria-label="Filter by recurrence templates"
+                  disablePortal={compact}
+                />
+              )}
             </Field>
           ) : null}
         </>
@@ -750,6 +827,7 @@ export function AnalyticsFiltersBar({
   switchingWorkspace,
   userSub,
   onAdvancedFiltersNeeded,
+  extraActions,
 }: {
   /** Immediate-apply view switch (ledger scope, Activity/Portfolio, …). */
   viewFilter?: AnalyticsFilterViewConfig;
@@ -771,11 +849,11 @@ export function AnalyticsFiltersBar({
   userSub: string | undefined;
   /** Fires once when Date/Merchants/Tags/Recurrence (More) is opened. */
   onAdvancedFiltersNeeded?: () => void;
+  /** Optional actions rendered right after Reset (e.g. Select, Export CSV). */
+  extraActions?: ReactNode;
 }) {
   const { formatDate } = useFormatDate();
   const [openMenu, setOpenMenu] = useState<string | null>(null);
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [morePanelMounted, setMorePanelMounted] = useState(false);
   const advancedFiltersSignaled = useRef(false);
   const categoryById = useMemo(() => moneyCategoryById(categories), [categories]);
@@ -787,10 +865,10 @@ export function AnalyticsFiltersBar({
 
   useEffect(() => {
     if (advancedFiltersSignaled.current) return;
-    if (!morePanelMounted && !mobileMoreOpen) return;
+    if (!morePanelMounted) return;
     advancedFiltersSignaled.current = true;
     onAdvancedFiltersNeeded?.();
-  }, [mobileMoreOpen, morePanelMounted, onAdvancedFiltersNeeded]);
+  }, [morePanelMounted, onAdvancedFiltersNeeded]);
 
   const accountItems = useMemo<MultiSelectItem[]>(
     () => accounts.map((a) => ({ id: a.id, label: a.name })),
@@ -852,7 +930,6 @@ export function AnalyticsFiltersBar({
 
   const secondaryActive = secondaryFiltersActive(value);
   const datesActive = dateFiltersActive(value);
-  const showMobileMore = mobileMoreOpen || secondaryActive;
   const showDesktopMorePanel = openMenu === "more" || morePanelMounted;
 
   const setDirection = (next: DirectionKey) => {
@@ -888,21 +965,6 @@ export function AnalyticsFiltersBar({
     });
   };
 
-  const primaryFieldsProps = {
-    value,
-    onChange,
-    workspaces,
-    activeWorkspaceId,
-    onWorkspaceChange,
-    switchingWorkspace,
-    userSub,
-    accountItems,
-    categoryItems,
-    direction,
-    setDirection,
-    viewFilter,
-  };
-
   const secondaryFieldsProps = {
     value,
     onChange,
@@ -914,130 +976,144 @@ export function AnalyticsFiltersBar({
   };
 
   const onOpenMenu = (id: string | null) => {
-    if (id === "more") setMorePanelMounted(true);
+    if (id === "more") {
+      setMorePanelMounted(true);
+      if (!advancedFiltersSignaled.current) {
+        advancedFiltersSignaled.current = true;
+        onAdvancedFiltersNeeded?.();
+      }
+    }
     setOpenMenu(id);
   };
 
+  const activeTrayTitle =
+    openMenu === "view"
+      ? (viewFilter?.menuLabel ?? "View")
+      : openMenu === "workspace"
+        ? "Workspace"
+        : openMenu === "direction"
+          ? "Direction"
+          : openMenu === "accounts"
+            ? "Accounts"
+            : openMenu === "categories"
+              ? "Categories"
+              : openMenu === "dates"
+                ? "Date range"
+                : openMenu === "more"
+                  ? "More filters"
+                  : "";
+
   return (
     <section
-      className={cn("@container fx-fade-in")}
+      className={cn("@container min-w-0 fx-fade-in")}
       aria-label="Analytics filters"
     >
-      <div className="w-full @md:hidden">
-        <Button
-          type="button"
-          variant="secondary"
-          className="w-full justify-between"
-          onClick={() => setMobileFiltersOpen(true)}
-          trailing={
-            dirty || secondaryActive || datesActive ? (
-              <span className="size-1.5 rounded-full bg-accent/70" aria-hidden />
-            ) : null
-          }
-        >
-          Filter · {dateLabel}
-          {dirty ? (
-            <span className="sr-only">Unapplied filter changes</span>
-          ) : null}
-        </Button>
-      </div>
+      <MoneyFilterToolbar>
+        {viewFilter ? (
+          <FilterPillTrigger
+            id="view"
+            label={viewFilterTriggerLabel(viewFilter)}
+            isActive={viewFilterIsActive(viewFilter)}
+            openMenu={openMenu}
+            onOpenMenu={onOpenMenu}
+          />
+        ) : null}
+        {workspaces.length > 1 ? (
+          <FilterPillTrigger
+            id="workspace"
+            label={workspaceLabel}
+            openMenu={openMenu}
+            onOpenMenu={onOpenMenu}
+          />
+        ) : null}
 
-      {mobileFiltersOpen ? (
-        <Modal
-          open
-          onClose={() => setMobileFiltersOpen(false)}
-          bare
-          labelledBy="analytics-filters-modal-heading"
-        >
-          <div className="fx-fade-in min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-4 sm:p-6">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0 flex-1">
-                <h3
-                  id="analytics-filters-modal-heading"
-                  className="font-display text-lg font-medium tracking-tight"
-                >
-                  Filters
-                </h3>
-                <p className="mt-1 text-sm text-muted">
-                  Workspace switches immediately. Tap Apply to update totals and table.
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setMobileFiltersOpen(false)}
-                aria-label="Close filters"
-              >
-                ✕
-              </Button>
-            </div>
-            <div className="mt-4">
-              <AnalyticsFiltersPrimaryFields {...primaryFieldsProps} />
-            </div>
-            <div className="mt-4 border-t border-border pt-4">
-              <button
-                type="button"
-                className="flex w-full items-center justify-between gap-2 text-sm font-medium text-foreground fx-press"
-                aria-expanded={showMobileMore}
-                onClick={() => setMobileMoreOpen((o) => !o)}
-              >
-                <span className="inline-flex items-center gap-2">
-                  More
-                  {secondaryActive ? (
-                    <span
-                      className="size-1.5 rounded-full bg-accent"
-                      aria-hidden
-                    />
-                  ) : null}
-                </span>
-                <ChevronDown open={showMobileMore} className="text-muted" />
-              </button>
-              {showMobileMore ? (
-                <div className="mt-3 fx-fade-in">
-                  <AnalyticsFiltersSecondaryFields {...secondaryFieldsProps} />
-                </div>
-              ) : null}
-            </div>
-            <div className="mt-5 flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="primary"
-                onClick={() => {
-                  onApply();
-                  setMobileFiltersOpen(false);
-                }}
-                disabled={applying || !dirty}
-              >
-                {applying ? "Loading…" : "Apply filters"}
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={onReset}
-                disabled={applying}
-              >
-                Reset
-              </Button>
-              {dirty ? (
-                <span className="text-sm text-muted fx-fade-in">
-                  Unapplied changes — tap Apply to update totals and table.
-                </span>
-              ) : null}
-            </div>
-          </div>
-        </Modal>
-      ) : null}
+        <FilterPillTrigger
+          id="direction"
+          label={directionLabel}
+          isActive={direction !== "all"}
+          openMenu={openMenu}
+          onOpenMenu={onOpenMenu}
+        />
 
-      <MoneyFilterToolbar className="mt-3 hidden @md:flex">
-          {viewFilter ? (
-            <FilterMenu
-              id="view"
-              label={viewFilterTriggerLabel(viewFilter)}
-              isActive={viewFilterIsActive(viewFilter)}
-              openMenu={openMenu}
-              onOpenMenu={onOpenMenu}
+        <FilterPillTrigger
+          id="accounts"
+          label="Accounts"
+          activeCount={value.accountIds.length}
+          openMenu={openMenu}
+          onOpenMenu={onOpenMenu}
+        />
+
+        {direction === "transfer" ? null : (
+          <FilterPillTrigger
+            id="categories"
+            label="Categories"
+            activeCount={value.categoryIds.length}
+            openMenu={openMenu}
+            onOpenMenu={onOpenMenu}
+          />
+        )}
+
+        <FilterPillTrigger
+          id="dates"
+          label={dateLabel}
+          isActive={datesActive}
+          openMenu={openMenu}
+          onOpenMenu={onOpenMenu}
+        />
+
+        <FilterPillTrigger
+          id="more"
+          label="More"
+          isActive={secondaryActive}
+          openMenu={openMenu}
+          onOpenMenu={onOpenMenu}
+        />
+
+        <div className="ms-auto flex flex-wrap items-center gap-1 border-s border-border ps-2">
+          {dirty || applying ? (
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              className="min-h-9"
+              onClick={() => {
+                onApply();
+                setOpenMenu(null);
+              }}
+              disabled={applying}
             >
+              {applying ? "Loading…" : "Apply"}
+            </Button>
+          ) : null}
+          <button
+            type="button"
+            onClick={onReset}
+            disabled={applying}
+            className="fx-press inline-flex min-h-9 items-center rounded-[var(--radius-sm)] px-2.5 text-sm font-medium text-muted transition-colors hover:text-foreground disabled:opacity-50"
+          >
+            Reset
+          </button>
+          {extraActions}
+        </div>
+      </MoneyFilterToolbar>
+
+      {openMenu ? (
+        <div
+          id={`analytics-filter-tray-${openMenu}`}
+          className="mt-3 overflow-clip rounded-[var(--radius-md)] border border-border bg-background/60 fx-fade-in"
+        >
+          <div className="flex items-center justify-between border-b border-border bg-surface/95 px-3 py-2 text-sm font-medium">
+            <span className="text-muted">{activeTrayTitle}</span>
+            <button
+              type="button"
+              onClick={() => setOpenMenu(null)}
+              className="fx-press text-sm font-medium text-muted transition-colors hover:text-foreground"
+            >
+              Done
+            </button>
+          </div>
+          <div className="p-3">
+            {openMenu === "view" && viewFilter ? (
               <FilterViewRadios
                 menuLabel={viewFilter.menuLabel}
                 value={viewFilter.value}
@@ -1047,159 +1123,78 @@ export function AnalyticsFiltersBar({
                   setOpenMenu(null);
                 }}
               />
-            </FilterMenu>
-          ) : null}
-          {workspaces.length > 1 ? (
-            <FilterMenu
-              id="workspace"
-              label={workspaceLabel}
-              openMenu={openMenu}
-              onOpenMenu={onOpenMenu}
-              panelClassName="min-w-[min(100vw-2rem,18rem)]"
-            >
-              <Field label="Workspace">
-                <Select
-                  value={activeWorkspaceId}
-                  disabled={workspaces.length === 0 || switchingWorkspace}
-                  onChange={(e) => {
-                    const next = e.target.value;
-                    if (!next || next === activeWorkspaceId) return;
-                    onWorkspaceChange(next);
-                    setOpenMenu(null);
-                  }}
-                >
-                  {workspaces.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {workspaceOptionLabel(w, userSub)}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <p className="mt-2 text-sm text-muted">
-                Workspace switches immediately.
-              </p>
-            </FilterMenu>
-          ) : null}
+            ) : null}
 
-          <FilterMenu
-            id="direction"
-            label={directionLabel}
-            isActive={direction !== "all"}
-            openMenu={openMenu}
-            onOpenMenu={onOpenMenu}
-          >
-            <DirectionRadios direction={direction} onSelect={setDirection} />
-          </FilterMenu>
-
-          <FilterMenu
-            id="accounts"
-            label="Accounts"
-            activeCount={value.accountIds.length}
-            openMenu={openMenu}
-            onOpenMenu={onOpenMenu}
-            panelClassName="min-w-[min(100vw-2rem,22rem)]"
-          >
-            <MoneyUsageMultiQuickPick
-              legend="Accounts"
-              ariaLabel="Filter by accounts"
-              items={accountItems.map(
-                (i): UsageRankedItem => ({
-                  id: i.id,
-                  label: i.label,
-                  usageCount: 0,
-                }),
-              )}
-              value={value.accountIds}
-              onChange={(next) => onChange({ ...value, accountIds: next })}
-              otherLabel="Other accounts"
-              emptyMessage="No accounts"
-            />
-          </FilterMenu>
-
-          {direction === "transfer" ? null : (
-            <FilterMenu
-              id="categories"
-              label="Categories"
-              activeCount={value.categoryIds.length}
-              openMenu={openMenu}
-              onOpenMenu={onOpenMenu}
-              panelClassName="min-w-[min(100vw-2rem,22rem)]"
-            >
-              <MoneyUsageMultiQuickPick
-                legend="Categories"
-                ariaLabel="Filter by categories"
-                items={categoryItems.map(
-                  (i): UsageRankedItem => ({
-                    id: i.id,
-                    label: i.label,
-                    usageCount: 0,
-                  }),
-                )}
-                value={value.categoryIds}
-                onChange={(next) => onChange({ ...value, categoryIds: next })}
-                otherLabel="Other categories"
-                emptyMessage="No categories"
-              />
-            </FilterMenu>
-          )}
-
-          <FilterMenu
-            id="dates"
-            label={dateLabel}
-            isActive={datesActive}
-            openMenu={openMenu}
-            onOpenMenu={onOpenMenu}
-            panelClassName="min-w-[min(100vw-2rem,22rem)]"
-          >
-            <AnalyticsFiltersDateFields
-              value={value}
-              onChange={onChange}
-              compact
-            />
-          </FilterMenu>
-
-          <FilterMenu
-            id="more"
-            label="More"
-            isActive={secondaryActive}
-            openMenu={openMenu}
-            onOpenMenu={onOpenMenu}
-            panelClassName="min-w-[min(100vw-2rem,22rem)]"
-          >
-            {showDesktopMorePanel ? (
-              <div className="grid max-h-[min(70vh,32rem)] gap-3 overflow-y-auto">
-                <AnalyticsFiltersSecondaryFields
-                  {...secondaryFieldsProps}
-                  compact
-                />
+            {openMenu === "workspace" && workspaces.length > 1 ? (
+              <div className="max-w-xs space-y-2">
+                <Field label="Workspace">
+                  <Select
+                    value={activeWorkspaceId}
+                    disabled={workspaces.length === 0 || switchingWorkspace}
+                    className="h-9 rounded-[var(--radius-sm)] px-3 py-1.5 text-sm"
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      if (!next || next === activeWorkspaceId) return;
+                      onWorkspaceChange(next);
+                      setOpenMenu(null);
+                    }}
+                  >
+                    {workspaces.map((w) => (
+                      <option key={w.id} value={w.id}>
+                        {workspaceOptionLabel(w, userSub)}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <p className="text-sm text-muted">
+                  Workspace switches immediately.
+                </p>
               </div>
             ) : null}
-          </FilterMenu>
 
-          <div className="ms-2 flex shrink-0 items-center gap-2 border-s border-border ps-3">
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              onClick={() => {
-                onApply();
-                setOpenMenu(null);
-              }}
-              disabled={applying || !dirty}
-            >
-              {applying ? "Loading…" : "Apply"}
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={onReset}
-              disabled={applying}
-            >
-              Reset
-            </Button>
+            {openMenu === "direction" ? (
+              <DirectionRadios direction={direction} onSelect={setDirection} />
+            ) : null}
+
+            {openMenu === "accounts" ? (
+              <FilterCheckboxList
+                items={accountItems}
+                value={value.accountIds}
+                onChange={(next) => onChange({ ...value, accountIds: next })}
+                emptyHint="No accounts"
+                searchPlaceholder="Search accounts…"
+                aria-label="Filter by accounts"
+              />
+            ) : null}
+
+            {openMenu === "categories" && direction !== "transfer" ? (
+              <FilterCheckboxList
+                items={categoryItems}
+                value={value.categoryIds}
+                onChange={(next) => onChange({ ...value, categoryIds: next })}
+                emptyHint="No categories"
+                searchPlaceholder="Search categories…"
+                aria-label="Filter by categories"
+              />
+            ) : null}
+
+            {openMenu === "dates" ? (
+              <AnalyticsFiltersDateFields
+                value={value}
+                onChange={onChange}
+                compact
+              />
+            ) : null}
+
+            {openMenu === "more" && showDesktopMorePanel ? (
+              <AnalyticsFiltersSecondaryFields
+                {...secondaryFieldsProps}
+                compact
+              />
+            ) : null}
           </div>
-      </MoneyFilterToolbar>
+        </div>
+      ) : null}
     </section>
   );
 }

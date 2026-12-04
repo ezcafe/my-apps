@@ -17,6 +17,7 @@ export function ChartLegendList({
   onHover,
   className,
   showValues = true,
+  orientation = "vertical",
 }: {
   items: ChartLegendItem[];
   hiddenKeys: Set<string>;
@@ -26,11 +27,14 @@ export function ChartLegendList({
   className?: string;
   /** When false, render labels only (no amounts column). */
   showValues?: boolean;
+  orientation?: "vertical" | "horizontal";
 }) {
+  const isHorizontal = orientation === "horizontal";
   return (
     <ul
       className={cn(
         "analytics-chart-legend m-0 list-none p-0 text-muted",
+        isHorizontal && "flex flex-wrap items-center gap-x-4 gap-y-1.5",
         className,
       )}
     >
@@ -42,7 +46,8 @@ export function ChartLegendList({
             <button
               type="button"
               className={cn(
-                "flex w-full gap-2 rounded-[var(--radius-sm)] px-1 py-0.5 text-left transition-[opacity,background-color] duration-150 fx-press",
+                "flex gap-2 rounded-[var(--radius-sm)] px-1.5 py-0.5 text-left text-sm transition-[opacity,background-color] duration-150 fx-press",
+                isHorizontal ? "w-auto items-center" : "w-full",
                 showValues ? "justify-between" : "justify-start",
                 hidden && "opacity-40",
                 hovered && !hidden && "bg-muted-surface",

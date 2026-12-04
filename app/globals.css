@@ -573,6 +573,17 @@ dialog::backdrop {
     padding-block: 0.0625rem;
   }
 
+  .analytics-chart-legend-slot[data-legend-position="bottom"] .analytics-chart-legend {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+  }
+
+  .analytics-chart-legend-slot[data-legend-position="bottom"] .analytics-chart-legend button {
+    width: auto;
+  }
+
 
   /* Tactile press: subtle scale-down on click. Skill mandates >= 0.95 —
      0.98 is on the subtle end and chosen project-wide. CSS transition

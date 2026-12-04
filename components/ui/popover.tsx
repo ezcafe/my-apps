@@ -193,7 +193,7 @@ export function Popover({
             : undefined
         }
         className={cn(
-          "min-w-[min(100vw-2rem,18rem)] max-w-[calc(100vw-1.5rem)] rounded-[var(--radius-md)] border border-border bg-surface p-3 opacity-100 shadow-[var(--shadow-md)] translate-y-0 transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none",
+          "min-w-[min(100vw-2rem,18rem)] max-w-[calc(100vw-1.5rem)] rounded-[var(--radius-md)] border border-border bg-surface p-3 opacity-100 translate-y-0 transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none",
           inModal ? "z-[60]" : "z-[110]",
           className,
         )}
@@ -211,7 +211,7 @@ export function Popover({
         aria-controls={panelOpen ? id : undefined}
         aria-label={ariaLabel}
         className={cn(
-          "inline-flex items-center justify-center rounded-[var(--radius-md)] border border-border bg-surface px-2.5 py-2 text-sm font-medium text-foreground transition-[opacity,transform,background-color] duration-200 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background fx-press",
+          "inline-flex min-h-9 items-center justify-center rounded-[var(--radius-sm)] border border-border bg-surface px-3 py-1.5 text-sm font-medium text-foreground transition-[opacity,transform,background-color] duration-200 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background fx-press",
           triggerClassName,
         )}
         onClick={() => setOpen((o) => !o)}

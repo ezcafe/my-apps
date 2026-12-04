@@ -1,5 +1,5 @@
 import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
-import { MoneyTransactionsPage } from "@/components/money-transactions-page";
+import { MoneyCommandCenter } from "@/components/money-command-center";
 import { moneyLedgerSsrIncludeSummary } from "@/lib/money-ledger-list-options";
 import { MONEY_LEDGER_SPENDING } from "@/lib/money-ledger-presets";
 import { auth } from "@/auth";
@@ -18,12 +18,7 @@ export default async function MoneyPage() {
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <MoneyTransactionsPage
-        userSub={userSub}
-        authenticated={Boolean(userSub)}
-        preset={MONEY_LEDGER_SPENDING}
-        showSummaryStats
-      />
+      <MoneyCommandCenter userSub={userSub} authenticated={Boolean(userSub)} />
     </HydrationBoundary>
   );
 }

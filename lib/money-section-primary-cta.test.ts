@@ -3,8 +3,9 @@ import { describe, it } from "node:test";
 import { moneySectionPrimaryCta } from "@/lib/money-section-primary-cta";
 
 describe("moneySectionPrimaryCta", () => {
-  it("returns section CTAs on list routes", () => {
-    assert.deepEqual(moneySectionPrimaryCta("/money"), {
+  it("returns null on /money command hub and section CTAs on sub-ledger routes", () => {
+    assert.equal(moneySectionPrimaryCta("/money"), null);
+    assert.deepEqual(moneySectionPrimaryCta("/money/spending"), {
       href: "/money/new",
       label: "Add transaction",
     });

@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo } from "react";
-import { Card } from "@/components/ui/card";
 import { formatMinor } from "@/lib/format-money";
 import { cn } from "@/lib/cn";
 import { moneyCategoryById, type MoneyCategoryRow } from "@/lib/money-category-ui";
@@ -44,19 +43,21 @@ export function AnalyticsBudgetsSection({
   const tagById = useMemo(() => new Map(tags.map((t) => [t.id, t])), [tags]);
 
   return (
-    <Card className="col-span-2 w-full min-w-0 p-4 md:col-span-6 lg:col-span-12">
-      <h2 className="font-display text-lg font-medium">Budgets</h2>
-      <p className="mt-1 text-sm text-muted">
-        Monthly budget usage for the selected date range (limits scale when the range spans multiple
-        UTC months).
-      </p>
+    <section className="col-span-2 w-full min-w-0 overflow-hidden rounded-[var(--radius-md)] border border-border bg-surface md:col-span-6 lg:col-span-12">
+      <div className="border-b border-border/70 px-4 py-3">
+        <h2 className="font-display text-lg font-medium">Budgets</h2>
+        <p className="mt-0.5 text-sm text-muted">
+          Monthly budget usage for the selected date range (limits scale when the range spans multiple
+          UTC months).
+        </p>
+      </div>
 
       {budgets.length === 0 ? (
-        <p className="mt-4 text-sm text-muted">
+        <p className="px-4 py-4 text-sm text-muted">
           No budgets found for this workspace. Create budgets in Money settings.
         </p>
       ) : (
-        <ul className="mt-4 space-y-3">
+        <ul className="divide-y divide-border/70">
           {budgets.map((budget) => {
             const label = analyticsBudgetLabel(
               budget,
@@ -70,10 +71,9 @@ export function AnalyticsBudgetsSection({
               <li
                 key={budget.id}
                 className={cn(
-                  "rounded-[var(--radius-md)] border p-3 transition-colors duration-200 fx-fade-in",
-                  budget.overBudget
-                    ? "border-[color:var(--destructive)]/40 bg-[color-mix(in_oklab,var(--destructive)_8%,var(--background))]"
-                    : "border-border bg-background hover:border-foreground/30",
+                  "px-4 py-3 transition-colors duration-200 fx-fade-in",
+                  budget.overBudget &&
+                    "bg-[color-mix(in_oklab,var(--destructive)_6%,transparent)]",
                 )}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -118,6 +118,6 @@ export function AnalyticsBudgetsSection({
           })}
         </ul>
       )}
-    </Card>
+    </section>
   );
 }

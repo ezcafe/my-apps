@@ -2,7 +2,6 @@ import {
   CHART_CARD_HEIGHT_TALL,
   CHART_CARD_LAYOUT,
 } from "@/components/analytics-chart-layout";
-import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -29,15 +28,15 @@ function LoanDetailStatsSkeleton() {
     <div className="col-span-2 grid gap-3 md:col-span-6 lg:col-span-12 fx-fade-in">
       <Skeleton className="h-4 w-72 max-w-full rounded-[var(--radius-sm)]" />
       <div
-        className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3"
+        className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] divide-y divide-border/70 overflow-hidden rounded-[var(--radius-md)] border border-border bg-surface sm:divide-x sm:divide-y-0"
         aria-hidden
       >
         {Array.from({ length: 4 }, (_, index) => (
-          <Card key={`loan-stat-${index}`} className="px-4 py-4">
+          <div key={`loan-stat-${index}`} className="px-4 py-3.5">
             <Skeleton className="h-4 w-28 rounded-[var(--radius-sm)]" />
-            <Skeleton className="mt-2 h-8 w-32 max-w-full rounded-[var(--radius-sm)] sm:h-9" />
+            <Skeleton className="mt-1.5 h-8 w-32 max-w-full rounded-[var(--radius-sm)] sm:h-9" />
             <Skeleton className="mt-1 h-4 w-36 rounded-[var(--radius-sm)]" />
-          </Card>
+          </div>
         ))}
       </div>
     </div>
@@ -46,7 +45,7 @@ function LoanDetailStatsSkeleton() {
 
 function LoanDetailNextPaymentSkeleton() {
   return (
-    <Card className="col-span-2 w-full min-w-0 p-4 md:col-span-6 lg:col-span-12">
+    <div className="col-span-2 w-full min-w-0 rounded-[var(--radius-md)] border border-border bg-surface p-4 md:col-span-6 lg:col-span-12">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <Skeleton className="h-6 w-36 rounded-[var(--radius-sm)]" />
@@ -57,14 +56,14 @@ function LoanDetailNextPaymentSkeleton() {
       <div className="mt-4">
         <Skeleton className="h-12 w-64 max-w-full rounded-[var(--radius-md)]" />
       </div>
-    </Card>
+    </div>
   );
 }
 
 function LoanDetailChartSkeleton() {
   return (
-    <Card
-      className={`col-span-2 w-full min-w-0 p-4 md:col-span-6 lg:col-span-12 ${CHART_CARD_LAYOUT} ${CHART_CARD_HEIGHT_TALL}`}
+    <div
+      className={`col-span-2 w-full min-w-0 rounded-[var(--radius-md)] border border-border bg-surface p-4 md:col-span-6 lg:col-span-12 ${CHART_CARD_LAYOUT} ${CHART_CARD_HEIGHT_TALL}`}
     >
       <Skeleton className="mb-2 h-6 w-40 rounded-[var(--radius-sm)]" />
       <Skeleton className="mb-2 h-4 w-64 max-w-full rounded-[var(--radius-sm)]" />
@@ -72,7 +71,7 @@ function LoanDetailChartSkeleton() {
         <Skeleton className="order-2 h-12 w-full rounded-[var(--radius-sm)] md:order-1 md:h-full md:min-h-0" />
         <Skeleton className="order-1 h-full min-h-0 w-full rounded-[var(--radius-sm)] md:order-2" />
       </div>
-    </Card>
+    </div>
   );
 }
 

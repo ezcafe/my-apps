@@ -1,6 +1,5 @@
 "use client";
 
-import { Card } from "@/components/ui/card";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { useTheme } from "@/components/theme-provider";
 import { formatMinor, formatCompactMinor } from "@/lib/format-money";
@@ -80,14 +79,14 @@ export function LoanDetailStats({ loan }: { loan: LoanDetail }) {
         ) : null}
       </p>
       <div
-        className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3"
+        className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] divide-y divide-border/70 overflow-hidden rounded-[var(--radius-md)] border border-border bg-surface sm:divide-x sm:divide-y-0"
         aria-label="Loan summary"
       >
-        <Card className="px-4 py-4">
+        <div className="px-4 py-3.5">
           <p className="text-sm font-medium text-muted">Remaining balance</p>
           <p
             title={formatMinor(loan.summary.remainingMinor, loan.currency)}
-            className="mt-2 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
+            className="mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
           >
             <AnimatedNumber
               value={loan.summary.remainingMinor}
@@ -101,13 +100,13 @@ export function LoanDetailStats({ loan }: { loan: LoanDetail }) {
               ? "Loan is fully paid"
               : "Principal still owed"}
           </p>
-        </Card>
+        </div>
 
-        <Card className="px-4 py-4">
+        <div className="px-4 py-3.5">
           <p className="text-sm font-medium text-muted">Monthly payment</p>
           <p
             title={formatMinor(loan.paymentMinor, loan.currency)}
-            className="mt-2 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
+            className="mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
           >
             <AnimatedNumber
               value={loan.paymentMinor}
@@ -118,13 +117,13 @@ export function LoanDetailStats({ loan }: { loan: LoanDetail }) {
           <p className="mt-1 text-sm text-muted">
             Due on day {loan.dueDayOfMonth} each month
           </p>
-        </Card>
+        </div>
 
-        <Card className="px-4 py-4">
+        <div className="px-4 py-3.5">
           <p className="text-sm font-medium text-muted">Total paid</p>
           <p
             title={formatMinor(loan.summary.totalPaidMinor, loan.currency)}
-            className="mt-2 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
+            className="mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
           >
             <AnimatedNumber
               value={loan.summary.totalPaidMinor}
@@ -136,13 +135,13 @@ export function LoanDetailStats({ loan }: { loan: LoanDetail }) {
           <p className="mt-1 text-sm text-muted">
             {paidCount} of {loan.installmentCount} installments paid
           </p>
-        </Card>
+        </div>
 
-        <Card className="px-4 py-4">
+        <div className="px-4 py-3.5">
           <p className="text-sm font-medium text-muted">Progress</p>
           <p
             className={cn(
-              "mt-2 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl",
+              "mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl",
               loan.summary.percentComplete >= 100
                 ? "text-accent"
                 : undefined,
@@ -153,7 +152,7 @@ export function LoanDetailStats({ loan }: { loan: LoanDetail }) {
           <p className={cn("mt-1 text-sm font-medium", toneClass(schedule.tone))}>
             {schedule.text}
           </p>
-        </Card>
+        </div>
       </div>
     </div>
   );

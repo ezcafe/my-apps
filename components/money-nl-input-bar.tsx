@@ -13,7 +13,10 @@ import {
   toLocalDateString,
 } from "@/lib/money-date-calendar";
 import type { MoneyFormKind } from "@/lib/money-form-kind-defaults";
-import type { ParsedTransactionNL } from "@/lib/money-nl-parser";
+import {
+  suggestMatchesByName,
+  type ParsedTransactionNL,
+} from "@/lib/money-nl-parser";
 
 const KEYPAD_KEYS = [
   "7",
@@ -147,6 +150,26 @@ export function MoneyNLInputBar({
   const parsedMinor = parseMajorToMinor(amountMajor.trim(), currency);
   const hasAmount = parsedMinor != null && parsedMinor > 0;
   const formattedAmount = hasAmount ? formatMinor(parsedMinor, currency) : "Amount";
+
+  const trimmedValue = value.trim();
+  const suggestedCategories = useMemo(
+    () =>
+      trimmedValue
+        ? suggestMatchesByName(trimmedValue, categories, 3).filter(
+            (c) => c.id !== selectedCategoryId,
+          )
+        : [],
+    [trimmedValue, categories, selectedCategoryId],
+  );
+  const suggestedAccounts = useMemo(
+    () =>
+      trimmedValue
+        ? suggestMatchesByName(trimmedValue, accounts, 3).filter(
+            (a) => a.id !== selectedAccountId,
+          )
+        : [],
+    [trimmedValue, accounts, selectedAccountId],
+  );
 
   const cycleKind = () => {
     const idx = KIND_CYCLE.indexOf(kind);
@@ -289,6 +312,39 @@ export function MoneyNLInputBar({
           </span>
         ) : null}
       </div>
+
+      {suggestedCategories.length > 0 || suggestedAccounts.length > 0 ? (
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          aria-label="Suggested matches"
+        >
+          <span className="text-[11px] font-medium text-muted">Matches:</span>
+          {suggestedCategories.map((cat) => (
+            <button
+              key={`suggest-cat-${cat.id}`}
+              type="button"
+              onClick={() => onSelectCategory(cat.id)}
+              aria-label={`Suggest category: ${cat.name}`}
+              className="inline-flex min-h-7 items-center gap-1 rounded-[var(--radius-sm)] border border-border bg-muted-surface/60 px-2 py-0.5 text-xs font-medium text-foreground transition-[background-color,border-color,transform] duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring fx-press"
+            >
+              <span className="text-muted">Cat</span>
+              <span>{cat.name}</span>
+            </button>
+          ))}
+          {suggestedAccounts.map((acc) => (
+            <button
+              key={`suggest-acc-${acc.id}`}
+              type="button"
+              onClick={() => onSelectAccount(acc.id)}
+              aria-label={`Suggest account: ${acc.name}`}
+              className="inline-flex min-h-7 items-center gap-1 rounded-[var(--radius-sm)] border border-border bg-muted-surface/60 px-2 py-0.5 text-xs font-medium text-foreground transition-[background-color,border-color,transform] duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring fx-press"
+            >
+              <span className="text-muted">Acct</span>
+              <span>{acc.name}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       {activePanel === "keypad" ? (
         <div

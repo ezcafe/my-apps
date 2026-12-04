@@ -315,51 +315,23 @@ export function MoneyTransactionStream({
 
   const loadErr = queryErrorMessage(transactionsQuery.error);
   const disclosureBadgeCount =
-    (filters?.activeCount ?? 0) + (selectedIds.size > 0 ? selectedIds.size : 0);
+    (filters?.activeCount ?? 0) +
+    (selectedIds.size > 0 ? selectedIds.size : 0) +
+    (search.trim() ? 1 : 0) +
+    (mode !== "all" ? 1 : 0);
+
+  const showFiltersDisclosure = !compact || Boolean(filters);
 
   return (
     <div ref={viewportRef} className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-[min(100%,14rem)] flex-1">
-          <Input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search merchant, note, or account…"
-            aria-label="Search transactions"
-          />
-        </div>
-        <div
-          role="radiogroup"
-          aria-label="Stream filter mode"
-          className="flex flex-wrap items-center gap-1.5"
-        >
-          {STREAM_MODES.map((m) => {
-            const active = mode === m.id;
-            return (
-              <button
-                key={m.id}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                onClick={() => setMode(m.id)}
-                className={moneyQuickPickChipCls(active)}
-              >
-                {m.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {!compact ? (
+      {showFiltersDisclosure ? (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               aria-expanded={actionsOpen}
               onClick={() => setActionsOpen((o) => !o)}
-              className="inline-flex min-h-9 items-center gap-2 rounded-[var(--radius-sm)] border border-border bg-surface px-3 py-1.5 text-sm font-medium text-foreground transition-colors duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring"
+              className="fx-press inline-flex min-h-9 items-center gap-2 rounded-[var(--radius-sm)] border border-border bg-surface px-3 py-1.5 text-sm font-medium text-foreground transition-colors duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span>Filters &amp; actions</span>
               {disclosureBadgeCount > 0 ? (
@@ -371,43 +343,44 @@ export function MoneyTransactionStream({
           </div>
 
           {actionsOpen ? (
-            <div className="space-y-4 rounded-[var(--radius-md)] border border-border bg-surface p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={selectionMode ? "secondary" : "ghost"}
-                    onClick={() => {
-                      setSelectionMode((prev) => {
-                        if (prev) clearSelection();
-                        return !prev;
-                      });
-                    }}
-                  >
-                    {selectionMode ? "Done selecting" : "Select"}
-                  </Button>
-                  {onExportCsv ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onClick={onExportCsv}
-                    >
-                      Export CSV
-                    </Button>
-                  ) : null}
+            <div className="space-y-3 rounded-[var(--radius-md)] border border-border bg-surface p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-[min(100%,14rem)] flex-1">
+                  <Input
+                    type="search"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Search merchant, note, or account…"
+                    aria-label="Search transactions"
+                    className="h-9 rounded-[var(--radius-sm)] px-3 py-1.5 text-sm"
+                  />
                 </div>
-                {selectionMode && selectedIds.size > 0 ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={clearSelection}
-                  >
-                    Clear selection ({selectedIds.size})
-                  </Button>
-                ) : null}
+                <div
+                  role="radiogroup"
+                  aria-label="Stream filter mode"
+                  className="inline-flex h-9 items-center gap-0.5 rounded-[var(--radius-sm)] border border-border bg-background p-0.5"
+                >
+                  {STREAM_MODES.map((m) => {
+                    const active = mode === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => setMode(m.id)}
+                        className={cn(
+                          "fx-press inline-flex h-7.5 items-center justify-center rounded-[var(--radius-sm)] px-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring",
+                          active
+                            ? "bg-surface text-foreground shadow-[var(--shadow-sm)]"
+                            : "text-muted hover:text-foreground",
+                        )}
+                      >
+                        {m.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               {filters ? (
@@ -430,8 +403,75 @@ export function MoneyTransactionStream({
                   switchingWorkspace={filters.switchingWorkspace}
                   userSub={filters.userSub}
                   onAdvancedFiltersNeeded={filters.onAdvancedFiltersNeeded}
+                  extraActions={
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectionMode((prev) => {
+                            if (prev) clearSelection();
+                            return !prev;
+                          });
+                        }}
+                        className={cn(
+                          "fx-press inline-flex min-h-9 items-center rounded-[var(--radius-sm)] px-2.5 text-sm font-medium transition-colors",
+                          selectionMode
+                            ? "bg-muted-surface text-foreground"
+                            : "text-muted hover:text-foreground",
+                        )}
+                      >
+                        {selectionMode ? "Done" : "Select"}
+                      </button>
+                      {selectionMode && selectedIds.size > 0 ? (
+                        <button
+                          type="button"
+                          onClick={clearSelection}
+                          className="fx-press inline-flex min-h-9 items-center rounded-[var(--radius-sm)] px-2.5 text-sm font-medium text-muted transition-colors hover:text-foreground"
+                        >
+                          Clear ({selectedIds.size})
+                        </button>
+                      ) : null}
+                      {onExportCsv ? (
+                        <button
+                          type="button"
+                          onClick={onExportCsv}
+                          className="fx-press inline-flex min-h-9 items-center rounded-[var(--radius-sm)] px-2.5 text-sm font-medium text-muted transition-colors hover:text-foreground"
+                        >
+                          Export
+                        </button>
+                      ) : null}
+                    </>
+                  }
                 />
-              ) : null}
+              ) : (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={selectionMode ? "secondary" : "ghost"}
+                    className="min-h-9"
+                    onClick={() => {
+                      setSelectionMode((prev) => {
+                        if (prev) clearSelection();
+                        return !prev;
+                      });
+                    }}
+                  >
+                    {selectionMode ? "Done selecting" : "Select"}
+                  </Button>
+                  {onExportCsv ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="min-h-9"
+                      onClick={onExportCsv}
+                    >
+                      Export CSV
+                    </Button>
+                  ) : null}
+                </div>
+              )}
             </div>
           ) : null}
         </div>
@@ -458,7 +498,7 @@ export function MoneyTransactionStream({
           }
         />
       ) : (
-        <div className="divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface">
+        <div className="divide-y divide-border overflow-clip rounded-[var(--radius-md)] border border-border bg-surface">
           {groups.map((group) => (
             <section key={group.dateKey} aria-label={group.label}>
               <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-surface/95 px-4 py-2 text-sm font-medium backdrop-blur-sm">
@@ -504,7 +544,7 @@ export function MoneyTransactionStream({
                   return (
                     <li key={row.id} className="px-4 py-3">
                       <div className="flex items-center gap-3">
-                        {!compact && selectionMode ? (
+                        {selectionMode ? (
                           <Checkbox
                             checked={isSelected}
                             onChange={() => toggleRowSelection(row.id)}
@@ -655,7 +695,7 @@ export function MoneyTransactionStream({
         </div>
       ) : null}
 
-      {!compact ? (
+      {showFiltersDisclosure ? (
         <TransactionSelectionBar
           selectedCount={selectedIds.size}
           busy={bulkBusy}
@@ -667,7 +707,7 @@ export function MoneyTransactionStream({
         />
       ) : null}
 
-      {!compact && bulkEditOpen ? (
+      {showFiltersDisclosure && bulkEditOpen ? (
         <TransactionBulkEditModal
           open={bulkEditOpen}
           activeWorkspaceId={activeWorkspaceId}

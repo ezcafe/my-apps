@@ -1,6 +1,6 @@
-import { MoneyLedgerPageSkeleton } from "@/components/money-analytics-skeleton";
+import { MoneyCommandCenterSkeleton } from "@/components/money-analytics-skeleton";
 
-/** Money home resolves to Spending; match that layout while the tab segment loads. */
+/** Money home resolves to the unified 2036 command center; match that layout while loading. */
 export default function MoneyTabsLoading() {
-  return <MoneyLedgerPageSkeleton showChart={false} showSummaryStats />;
+  return <MoneyCommandCenterSkeleton />;
 }

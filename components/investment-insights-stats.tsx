@@ -1,6 +1,5 @@
 "use client";
 
-import { Card } from "@/components/ui/card";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { AboutDisclosure } from "@/components/ui/about-disclosure";
 import { useTheme } from "@/components/theme-provider";
@@ -52,10 +51,10 @@ export function InvestmentInsightsStats({
         </p>
       ) : null}
       <div
-        className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3"
+        className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] divide-y divide-border/70 overflow-hidden rounded-[var(--radius-md)] border border-border bg-surface sm:divide-x sm:divide-y-0"
         aria-label="Summary metrics"
       >
-        <Card className="px-4 py-4">
+        <div className="px-4 py-3.5">
           <p className="flex items-center gap-1 text-sm font-medium text-muted">
             Results
             <AboutDisclosure compact label="About results">
@@ -65,7 +64,7 @@ export function InvestmentInsightsStats({
           </p>
           <p
             title={formatMinor(atf.summary.resultsMinor, currency)}
-            className="mt-2 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
+            className="mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
           >
             <AnimatedNumber
               value={atf.summary.resultsMinor}
@@ -74,8 +73,8 @@ export function InvestmentInsightsStats({
               animationKey={animationKey}
             />
           </p>
-        </Card>
-        <Card className="px-4 py-4">
+        </div>
+        <div className="px-4 py-3.5">
           <p className="flex items-center gap-1 text-sm font-medium text-muted">
             Open notional
             <AboutDisclosure compact label="About open notional">
@@ -84,7 +83,7 @@ export function InvestmentInsightsStats({
           </p>
           <p
             title={formatMinor(atf.summary.openNotionalMinor, currency)}
-            className="mt-2 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
+            className="mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
           >
             <AnimatedNumber
               value={atf.summary.openNotionalMinor}
@@ -92,12 +91,12 @@ export function InvestmentInsightsStats({
               animationKey={animationKey}
             />
           </p>
-        </Card>
-        <Card className="px-4 py-4">
+        </div>
+        <div className="px-4 py-3.5">
           <p className="text-sm font-medium text-muted">Realized P&amp;L</p>
           <p
             title={formatMinor(atf.summary.realizedPnlMinor, currency)}
-            className="mt-2 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
+            className="mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
           >
             <AnimatedNumber
               value={atf.summary.realizedPnlMinor}
@@ -106,14 +105,14 @@ export function InvestmentInsightsStats({
               animationKey={animationKey}
             />
           </p>
-        </Card>
-        <Card className="px-4 py-4">
+        </div>
+        <div className="px-4 py-3.5">
           <p className="text-sm font-medium text-muted">
             Open lots
           </p>
           <p
             className={cn(
-              "mt-2 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl",
+              "mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl",
             )}
           >
             <AnimatedNumber
@@ -122,7 +121,7 @@ export function InvestmentInsightsStats({
               animationKey={animationKey}
             />
           </p>
-        </Card>
+        </div>
       </div>
     </div>
   );

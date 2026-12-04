@@ -4,7 +4,6 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useMemo, useState, useTransition } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Card } from "@/components/ui/card";
 import { AboutDisclosure } from "@/components/ui/about-disclosure";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import {
@@ -342,9 +341,9 @@ function LoansMoreInsights({
         </div>
       ) : null}
 
-      <Card
+      <section
         ref={chartRef}
-        className={`col-span-2 w-full min-w-0 p-4 md:col-span-6 lg:col-span-12 ${CHART_CARD_LAYOUT} ${CHART_CARD_HEIGHT_TALL}`}
+        className={`col-span-2 w-full min-w-0 rounded-[var(--radius-md)] border border-border bg-surface p-4 md:col-span-6 lg:col-span-12 ${CHART_CARD_LAYOUT} ${CHART_CARD_HEIGHT_TALL}`}
       >
         <h2 className="mb-2 font-display text-lg font-medium">
           Combined payoff progress
@@ -397,14 +396,14 @@ function LoansMoreInsights({
             />
           )}
         </AnalyticsChartContainer>
-      </Card>
+      </section>
 
-      <div className="col-span-2 grid gap-3 md:col-span-6 lg:col-span-12 md:grid-cols-2">
-        <Card className="px-4 py-4">
+      <div className="col-span-2 grid divide-y divide-border/70 overflow-hidden rounded-[var(--radius-md)] border border-border bg-surface md:col-span-6 md:grid-cols-2 md:divide-x md:divide-y-0 lg:col-span-12">
+        <div className="px-4 py-3.5">
           <p className="text-sm font-medium text-muted">Interest still scheduled</p>
           <p
             title={more ? formatMinor(more.remainingInterestMinor, currency) : undefined}
-            className="mt-2 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
+            className="mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
           >
             {more ? (
               <AnimatedNumber
@@ -415,9 +414,9 @@ function LoansMoreInsights({
               "—"
             )}
           </p>
-        </Card>
+        </div>
         {more?.ltvPct != null ? (
-          <Card className="px-4 py-4">
+          <div className="px-4 py-3.5">
             <p className="flex items-center gap-1 text-sm font-medium text-muted">
               Collateral LTV
               <AboutDisclosure label="About LTV">
@@ -425,17 +424,17 @@ function LoansMoreInsights({
                 collateral value.
               </AboutDisclosure>
             </p>
-            <p className="mt-2 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
+            <p className="mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
               {more.ltvPct.toFixed(1)}%
             </p>
-          </Card>
+          </div>
         ) : (
-          <Card className="px-4 py-4">
+          <div className="px-4 py-3.5">
             <p className="text-sm font-medium text-muted">Collateral LTV</p>
-            <p className="mt-2 text-sm text-muted">
+            <p className="mt-1.5 text-sm text-muted">
               Add collateral on a loan to see loan-to-value.
             </p>
-          </Card>
+          </div>
         )}
       </div>
 

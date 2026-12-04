@@ -20,22 +20,26 @@ export function AnalyticsChartContainer({
   className,
   legend,
   legendLayout = "default",
+  legendPosition = "side",
   children,
 }: {
   className?: string;
   legend?: ReactNode;
   /** `compact` uses a fixed narrow legend column for short labels. */
   legendLayout?: "default" | "compact";
+  /** `bottom` places the legend beneath the chart at all breakpoints. */
+  legendPosition?: "side" | "bottom";
   children: ReactNode;
 }) {
   /* Flex + absolute fill: ParentSize measures the absolute layer. Prefer
      absolute inset over percentage-height flex children — Safari often
      reports 0 for % height inside nested flex/grid chart slots. */
+  const isBottom = legendPosition === "bottom";
   const chartSlot = (
     <div
       className={[
         "relative h-full min-h-0 min-w-0 w-full overflow-hidden place-self-stretch",
-        legend ? "order-1 md:order-2" : null,
+        legend ? (isBottom ? "order-1" : "order-1 md:order-2") : null,
       ]
         .filter(Boolean)
         .join(" ")}
@@ -63,14 +67,25 @@ export function AnalyticsChartContainer({
     <div
       className={[
         "analytics-chart-container grid min-h-0 w-full flex-1 overflow-hidden",
-        legendLayout === "compact" ? LEGEND_GRID_COMPACT : LEGEND_GRID_DEFAULT,
+        isBottom
+          ? "grid-cols-1 grid-rows-[minmax(0,1fr)_auto] gap-3"
+          : legendLayout === "compact"
+            ? LEGEND_GRID_COMPACT
+            : LEGEND_GRID_DEFAULT,
         className,
       ]
         .filter(Boolean)
         .join(" ")}
     >
       {chartSlot}
-      <div className="analytics-chart-legend-slot order-2 min-h-0 min-w-0 max-md:overflow-x-auto max-md:overscroll-x-contain border-t border-border/60 pt-2 md:order-1 md:overflow-y-auto md:overscroll-contain md:border-t-0 md:border-r md:pt-0 md:pr-2">
+      <div
+        data-legend-position={legendPosition}
+        className={
+          isBottom
+            ? "analytics-chart-legend-slot order-2 min-h-0 min-w-0 max-h-28 overflow-y-auto border-t border-border/70 pt-3"
+            : "analytics-chart-legend-slot order-2 min-h-0 min-w-0 max-md:overflow-x-auto max-md:overscroll-x-contain border-t border-border/60 pt-2 md:order-1 md:overflow-y-auto md:overscroll-contain md:border-t-0 md:border-r md:pt-0 md:pr-2"
+        }
+      >
         {legend}
       </div>
     </div>

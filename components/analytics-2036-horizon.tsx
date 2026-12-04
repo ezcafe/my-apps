@@ -32,7 +32,7 @@ export function Analytics2036Horizon({
   column: ReadonlyArray<{ month?: string; label?: string; incomeMinor: number; expenseMinor: number }>;
   currency: string;
   breakdownsExpanded: boolean;
-  onToggleBreakdowns: () => void;
+  onToggleBreakdowns?: () => void;
   children: React.ReactNode;
 }) {
   const [period, setPeriod] = useState<HorizonPeriod>("30d");
@@ -172,17 +172,19 @@ export function Analytics2036Horizon({
         </div>
       </section>
 
-      <div className="flex items-center justify-center pt-1">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={onToggleBreakdowns}
-          aria-expanded={breakdownsExpanded}
-        >
-          {breakdownsExpanded ? "Hide breakdowns" : "More breakdowns"}
-        </Button>
-      </div>
+      {onToggleBreakdowns ? (
+        <div className="flex items-center justify-center pt-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onToggleBreakdowns}
+            aria-expanded={breakdownsExpanded}
+          >
+            {breakdownsExpanded ? "Hide breakdowns" : "More breakdowns"}
+          </Button>
+        </div>
+      ) : null}
 
       {breakdownsExpanded ? children : null}
     </div>

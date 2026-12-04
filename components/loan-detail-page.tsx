@@ -27,7 +27,6 @@ import {
 } from "@/components/loans-workspace-provider";
 import { Alert } from "@/components/ui/alert";
 import { buttonClassName } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatMinor, formatCompactMinor } from "@/lib/format-money";
 import { useFormatDate } from "@/lib/format-date";
@@ -144,8 +143,8 @@ function LoanPayoffProgressCard({ loan }: { loan: LoanDetail }) {
 
   return (
     <>
-      <Card
-        className={`col-span-2 w-full min-w-0 p-4 md:col-span-6 lg:col-span-12 ${CHART_CARD_LAYOUT} ${CHART_CARD_HEIGHT_TALL}`}
+      <section
+        className={`col-span-2 w-full min-w-0 rounded-[var(--radius-md)] border border-border bg-surface p-4 md:col-span-6 lg:col-span-12 ${CHART_CARD_LAYOUT} ${CHART_CARD_HEIGHT_TALL}`}
       >
         <h2 className="mb-2 font-display text-lg font-medium">Payoff progress</h2>
         <p className="mb-2 text-sm text-muted">
@@ -182,7 +181,7 @@ function LoanPayoffProgressCard({ loan }: { loan: LoanDetail }) {
             }}
           />
         </AnalyticsChartContainer>
-      </Card>
+      </section>
       <LoansChartDrilldownModal
         open={Boolean(chartDrilldown)}
         onClose={() => setChartDrilldown(null)}
@@ -248,9 +247,9 @@ function LoanDetailInner({ loanId }: { loanId: string }) {
   const isUrgentPayment = nextOverdue || nextDueSoon;
 
   const paymentCard = nextPending ? (
-    <Card
+    <section
       className={cn(
-        "col-span-2 w-full min-w-0 p-4 md:col-span-6 lg:col-span-12",
+        "col-span-2 w-full min-w-0 rounded-[var(--radius-md)] border border-border bg-surface p-4 md:col-span-6 lg:col-span-12",
         nextOverdue && "border-[var(--alert-warning-border)]",
       )}
     >
@@ -291,16 +290,16 @@ function LoanDetailInner({ loanId }: { loanId: string }) {
           moneyCategoryId={loan.moneyCategoryId}
         />
       </div>
-    </Card>
+    </section>
   ) : loan.status === "paid_off" ? (
-    <Card className="col-span-2 w-full min-w-0 p-4 md:col-span-6 lg:col-span-12">
+    <section className="col-span-2 w-full min-w-0 rounded-[var(--radius-md)] border border-border bg-surface p-4 md:col-span-6 lg:col-span-12">
       <h2 className="font-display text-lg font-medium text-accent">
         Loan paid off
       </h2>
       <p className="mt-1 text-sm text-muted">
         All installments are complete. No further payments are due.
       </p>
-    </Card>
+    </section>
   ) : null;
 
   return (

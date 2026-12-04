@@ -4,9 +4,9 @@
 - **Mode:** simple
 - **Review profile:** lite
 - **Has UI / API / DB / auth/PII/schema:** yes | no | no | no
-- **Status:** running
-- **Last stage:** gate-c
-- **Next:** merge
+- **Status:** paused
+- **Last stage:** merge
+- **Next:** gate-c
 - **Gate B settle gen:** 0
 - **Gate B approved:** none
 - **Build armed:** none
@@ -32,3 +32,4 @@
 - **01:19** · code-review-phase · clean · Adv clean, Quality clean; Next test-lite
 - **01:20** · test-lite · success · typecheck + 1661 unit tests + 24 module-mock tests + targeted lint pass; Next gate-c
 - **01:20** · gate-c · approved · Gate C approved: commit, push; clarity-check ok — merge; Next merge
+- **01:21** · merge · success · committed c238c8c on main and pushed a166b62..c238c8c to origin/main; Status paused
