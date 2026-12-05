@@ -1,3 +1,4 @@
+import { moneyHomeUrl, type MoneyHomeView } from "@/lib/money-home-url";
 import type { BreadcrumbItem } from "@/components/ui/breadcrumb";
 import { isAppSectionNavItemActive } from "@/lib/app-section-nav";
 import {
@@ -9,8 +10,6 @@ export type MoneyAppHeaderResolved = {
   title: string;
   breadcrumbs: BreadcrumbItem[];
   cta: MoneySectionPrimaryCta | null;
-  /** Detail pages should call useSetAppHeader for dynamic title/crumbs. */
-  needsOverride?: boolean;
 };
 
 const SECTION_TABS: Array<{
@@ -18,13 +17,10 @@ const SECTION_TABS: Array<{
   label: string;
   exact: boolean;
 }> = [
-  { href: "/money/insights", label: "Insights", exact: false },
-  { href: "/money/new", label: "Add transaction", exact: true },
   { href: "/money", label: "Spending", exact: true },
   { href: "/money/bills", label: "Bills", exact: false },
   { href: "/money/savings", label: "Savings", exact: false },
   { href: "/money/import", label: "Import data", exact: false },
-  { href: "/money/settings", label: "Money settings", exact: false },
 ];
 
 const SETTINGS_CHILDREN: Array<{ segment: string; label: string }> = [
@@ -51,31 +47,31 @@ function settingsChildLabel(pathname: string): string | null {
 
 /**
  * Pathname → page heading defaults (title, breadcrumbs, primary CTA).
- * Dynamic pages (transaction edit) set `needsOverride` and
- * should refine via {@link useSetAppHeader}.
  */
 export function resolveMoneyAppHeader(
   pathname: string,
+  view?: MoneyHomeView,
 ): MoneyAppHeaderResolved {
   const settingsLabel = settingsChildLabel(pathname);
   if (settingsLabel) {
     return {
       title: settingsLabel,
       breadcrumbs: [
-        { label: "Settings", href: "/money/settings" },
+        { label: "Settings", href: moneyHomeUrl("settings") },
         { label: settingsLabel },
       ],
       cta: null,
     };
   }
 
-  if (/^\/money\/transactions\/[^/]+/.test(pathname)) {
-    return {
-      title: "Edit transaction",
-      breadcrumbs: [],
-      cta: null,
-      needsOverride: true,
+  if (pathname === "/money" && view) {
+    const titles: Record<MoneyHomeView, string> = {
+      transactions: "Transactions",
+      reports: "Reports",
+      settings: "Money settings",
+      "quick-add": "Add transaction",
     };
+    return { title: titles[view], breadcrumbs: [], cta: null };
   }
 
   const activeTab =

@@ -10,7 +10,7 @@ export type MoneySectionPrimaryCta = {
 };
 
 const DEFAULT_CTA: MoneySectionPrimaryCta = {
-  href: "/money/new",
+  href: "/money?view=quick-add",
   label: "Add transaction",
 };
 

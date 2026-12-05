@@ -54,6 +54,11 @@ describe("MoneyCommandCenterSkeleton SSR & parity", () => {
   it("is rendered by app/(shell)/money/(tabs)/loading.tsx", () => {
     assert.match(loadingSrc, /<MoneyCommandCenterSkeleton/);
   });
+
+  it("reserves matching space for the input and mode badge during loading", () => {
+    const html = renderToStaticMarkup(createElement(MoneyCommandCenterSkeleton));
+    assert.match(html, /flex-1[^\"]*\"[^>]*><\/div><div[^>]*shrink-0[^>]*><\/div>/);
+  });
 });
 
 describe("MoneyCommandCenter 2036 contract", () => {
@@ -97,7 +102,7 @@ describe("MoneyCommandCenter 2036 contract", () => {
   });
 
   it("renders MoneyCommandReportsWidget full-width for top 3 charts, 50/50 row for Monthly & Budget, and bottom horizontal legends", () => {
-    assert.match(reportsWidgetSrc, /lg:grid-cols-2/);
+    assert.match(reportsWidgetSrc, /repeat\(auto-fit,minmax\(min\(100%,24rem\),1fr\)\)/);
     assert.doesNotMatch(reportsWidgetSrc, /\btext-xs\b/);
     assert.match(reportsWidgetSrc, /h-\[28rem\]/);
     assert.match(reportsWidgetSrc, /legendPosition="bottom"/);
@@ -190,17 +195,12 @@ describe("MoneyCommandCenter 2036 device & craft upgrade", () => {
   });
 
   it("uses fixed size on Filters & actions buttons across Accounts, Categories, and Stream", () => {
-    const fixedCls =
-      /h-9 w-44 shrink-0 items-center justify-between gap-2 whitespace-nowrap/;
-    const ccMatches = commandCenterSrc.match(
-      /h-9 w-44 shrink-0 items-center justify-between gap-2 whitespace-nowrap[\s\S]{0,300}?Filters &amp; actions/g,
-    );
-    assert.equal(ccMatches?.length, 2);
-    assert.match(
-      streamSrc,
-      /h-9 w-44 shrink-0 items-center justify-between gap-2 whitespace-nowrap[\s\S]{0,300}?Filters &amp; actions/,
-    );
-    assert.match(commandCenterSrc, fixedCls);
+    const sharedSrc = readFileSync("components/money-widget-filters-button.tsx", "utf8");
+    assert.match(sharedSrc, /h-9 w-44 shrink-0 items-center justify-between gap-2 whitespace-nowrap/);
+    assert.equal(commandCenterSrc.match(/<MoneyWidgetFiltersButton/g)?.length, 2);
+    assert.match(streamSrc, /<MoneyWidgetFiltersButton/);
+    assert.match(reportsWidgetSrc, /<MoneyWidgetFiltersButton/);
+    assert.match(readFileSync("components/money-workspace-settings.tsx", "utf8"), /<MoneyWidgetFiltersButton/);
   });
 
   it("uses inline calendar directly in Date range for From and To instead of native input[type=date]", () => {
@@ -226,5 +226,25 @@ describe("MoneyCommandCenter 2036 device & craft upgrade", () => {
     );
     assert.match(commandCenterSrc, /\[contain:layout_style\]/);
     assert.match(microinteractionsSrc, /flushSync/);
+  });
+});
+
+describe("Money quick add and retired screens", () => {
+  it("associates the original command input with a single native quick-add form", () => {
+    assert.match(commandCenterSrc, /id="money-command-input"[\s\S]{0,180}form=/);
+    assert.match(commandCenterSrc, /<form[\s\S]{0,300}onSubmit=/);
+    assert.match(commandCenterSrc, /<MoneyNLInputBar[\s\S]{0,500}hideInput/);
+  });
+
+  it("puts Full edit in the expanded item and retires the exact legacy pages", () => {
+    assert.match(streamSrc, /<li key=\{row.id\}[\s\S]*<TransactionEditFormLazy/);
+    for (const path of [
+      "app/(shell)/money/(tabs)/new/page.tsx",
+      "app/(shell)/money/(tabs)/insights/page.tsx",
+      "app/(shell)/money/(tabs)/settings/page.tsx",
+      "app/(shell)/money/transactions/[id]/page.tsx",
+    ]) {
+      assert.match(readFileSync(path, "utf8"), /redirect\(/);
+    }
   });
 });

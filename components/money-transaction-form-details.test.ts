@@ -138,13 +138,9 @@ describe("MoneyTransactionForm recurrence 2036 & TransactionEditForm hairline sh
     assert.doesNotMatch(editFormSrc, /bg-surface-raised/);
   });
 
-  it("updates TransactionEditFormLazy and TransactionEditModal skeletons to max-w-2xl hairline sheet", () => {
-    assert.match(editLazySrc, /max-w-2xl/);
-    assert.doesNotMatch(editLazySrc, /max-w-4xl/);
-    assert.match(
-      editLazySrc,
-      /divide-y divide-border rounded-\[var\(--radius-md\)\] border border-border bg-surface/,
-    );
+  it("uses the inline quick-add skeleton for Full edit and keeps the modal skeleton", () => {
+    assert.match(editLazySrc, /<MoneyQuickAddSkeleton editing/);
+    assert.match(editFormSrc, /if \(inline\) return <MoneyQuickAddSkeleton editing/);
     assert.match(editModalSrc, /42rem/);
     assert.match(
       editModalSrc,

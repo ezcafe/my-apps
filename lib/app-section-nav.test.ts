@@ -86,12 +86,7 @@ describe("visibleAppSectionItems", () => {
     const items = visibleAppSectionItems("money", (key) => key == null);
     assert.deepEqual(
       items.map((item) => item.label),
-      [
-        "Spending",
-        "Insights",
-        "Add transaction",
-        "Settings",
-      ],
+      ["Spending"],
     );
   });
 
@@ -161,17 +156,14 @@ describe("appSectionItemsByGroup", () => {
     const groups = appSectionItemsByGroup(items);
     assert.deepEqual(
       groups.map(({ group }) => group),
-      ["browse", "review", "capture", "configure"],
+      ["browse"],
     );
-    assert.deepEqual(
-      groups.map(({ group, items: rows }) => [group, rows.map((r) => r.label)]),
-      [
-        ["browse", ["Spending"]],
-        ["review", ["Insights"]],
-        ["capture", ["Add transaction"]],
-        ["configure", ["Settings"]],
-      ],
-    );
+    assert.deepEqual(groups[0]?.items.map((item) => item.label), ["Spending"]);
+  });
+
+  it("keeps the optional Money ledgers without duplicate widget shortcuts", () => {
+    const items = visibleAppSectionItems("money", () => true);
+    assert.deepEqual(items.map((item) => item.label), ["Spending", "Bills", "Savings", "Import"]);
   });
 
   it("omits empty groups when a group has no items", () => {

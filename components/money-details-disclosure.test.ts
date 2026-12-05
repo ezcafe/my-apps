@@ -74,7 +74,7 @@ describe("/money transactions single Filters & actions disclosure (2036 unified)
   });
 
   it("houses AnalyticsFiltersBar inside collapsed Filters & actions disclosure in MoneyTransactionStream", () => {
-    assert.match(streamSrc, /Filters &(?:amp;)? actions/);
+    assert.match(streamSrc, /<MoneyWidgetFiltersButton[\s\S]*expanded=\{actionsOpen\}/);
     assert.match(streamSrc, /useState\(false\)[\s\S]*actionsOpen|actionsOpen,\s*setActionsOpen\]\s*=\s*useState\(false\)/);
     assert.match(streamSrc, /actionsOpen\s*\?\s*\([\s\S]*<AnalyticsFiltersBar/);
   });

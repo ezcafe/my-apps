@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 /** Square checkbox marker — `rounded-[4px]` on size-4 avoids a circular radio look. */
@@ -10,6 +10,8 @@ export function Checkbox({
   onChange,
   ariaLabel,
   className,
+  markerClassName,
+  children,
   disabled,
 }: {
   checked: boolean;
@@ -17,6 +19,8 @@ export function Checkbox({
   onChange: () => void;
   ariaLabel: string;
   className?: string;
+  markerClassName?: string;
+  children?: ReactNode;
   disabled?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -51,6 +55,7 @@ export function Checkbox({
           checked || indeterminate
             ? "border-foreground bg-foreground text-background"
             : "border-border bg-background hover:border-foreground/40",
+          markerClassName,
         )}
       >
         {checked ? (
@@ -65,6 +70,7 @@ export function Checkbox({
           <span className="block h-0.5 w-2 rounded-full bg-current" />
         ) : null}
       </span>
+      {children}
     </label>
   );
 }

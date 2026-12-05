@@ -30,6 +30,7 @@ import {
   useMoneyDetailsDisclosure,
 } from "@/components/money-details-disclosure";
 import { useNotify } from "@/components/notification-provider";
+import { moneyTransactionEditUrl } from "@/lib/money-home-url";
 import { MoneyNLInputBar } from "@/components/money-nl-input-bar";
 import { useWorkspaceCurrency } from "@/components/money-workspace-provider";
 import { parseTransactionNL } from "@/lib/money-nl-parser";
@@ -382,7 +383,10 @@ export function MoneyTransactionForm({
   const [showDetails, setShowDetails] =
     useMoneyDetailsDisclosure(isRecurrenceMode);
   const quickPickN = showDetails ? QUICK_PICK_N : 2;
-  const use2036Form = true;
+  const use2036Form = !isRecurrenceMode &&
+    !instrumentPrefillId &&
+    parseMoneyFormKind(initialKind) !== "investment" &&
+    parseMoneyFormKind(initialKind) !== "loan";
   const formRef = useRef<HTMLFormElement>(null);
   const autoMatchedRef = useRef<NLAutoMatchState>({
     categoryId: null,
@@ -1000,7 +1004,7 @@ export function MoneyTransactionForm({
       const createdId = created.moneyTransactionCreate?.id;
       const viewAction = createdId
         ? {
-            href: `/money/transactions/${createdId}`,
+            href: moneyTransactionEditUrl(createdId),
             label: "View transaction",
           }
         : undefined;
@@ -1202,6 +1206,7 @@ export function MoneyTransactionForm({
               categories={visibleCategories.map((c) => ({
                 id: c.id,
                 name: c.name,
+                kind: c.kind,
                 budgetPct: categoryChipBudgetProgressPct(c.id),
               }))}
               selectedCategoryId={categoryId}
@@ -1209,6 +1214,7 @@ export function MoneyTransactionForm({
               accounts={accounts.map((a) => ({
                 id: a.id,
                 name: a.name,
+                type: a.type,
                 balanceLabel: formatMinor(a.balanceMinor, a.currency),
               }))}
               selectedAccountId={accountId}
@@ -1282,6 +1288,7 @@ export function MoneyTransactionForm({
             </Field>
           ) : null}
 
+          {!use2036Form ? <>
           <fieldset className="grid min-w-0 gap-1.5 text-sm [grid-column:1/-1]">
             <legend className="text-muted">Type</legend>
             <div
@@ -1487,6 +1494,7 @@ export function MoneyTransactionForm({
             />
           )}
 
+          </> : null}
           {kind === "transfer" ? (
             lookupSkeletonVisible ? (
               <MoneyLookupQuickPickSkeleton
@@ -1617,7 +1625,7 @@ export function MoneyTransactionForm({
 
           {showDetails ? (
             <>
-          <MoneyDateQuickPick
+          {!use2036Form ? <MoneyDateQuickPick
             legend="Date"
             ariaLabel="Transaction date"
             className="[grid-column:1/-1]"
@@ -1626,7 +1634,7 @@ export function MoneyTransactionForm({
               const { time } = splitDateTimeLocal(occurredAt);
               setOccurredAt(joinDateTimeLocal(date, time));
             }}
-          />
+          /> : null}
 
           <Field label="Notes" className="[grid-column:1/-1]">
             <Textarea
@@ -1858,14 +1866,14 @@ export function MoneyTransactionForm({
           ) : null}
 
           <div className="flex flex-wrap items-center gap-3 [grid-column:1/-1]">
-            <Button
+            {!use2036Form ? <Button
               type="submit"
               size="sm"
               disabled={submitDisabled}
               aria-busy={submitting}
             >
               {submitLabel}
-            </Button>
+            </Button> : null}
             <MoneyDetailsToggle
               showDetails={showDetails}
               onToggle={() => setShowDetails((v) => !v)}

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
 export default function ShellRootPage() {
-  redirect("/money/new");
+  redirect("/money?view=quick-add");
 }

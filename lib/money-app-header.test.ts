@@ -9,16 +9,16 @@ describe("resolveMoneyAppHeader", () => {
       breadcrumbs: [],
       cta: null,
     });
-    assert.equal(resolveMoneyAppHeader("/money/insights").title, "Insights");
-    assert.equal(resolveMoneyAppHeader("/money/new").title, "Add transaction");
-    assert.equal(resolveMoneyAppHeader("/money/new").cta, null);
+    assert.equal(resolveMoneyAppHeader("/money", "reports").title, "Reports");
+    assert.equal(resolveMoneyAppHeader("/money", "quick-add").title, "Add transaction");
+    assert.equal(resolveMoneyAppHeader("/money", "quick-add").cta, null);
   });
 
   it("uses subsection title + Settings crumbs on money settings children", () => {
     assert.deepEqual(resolveMoneyAppHeader("/money/settings/accounts"), {
       title: "Accounts",
       breadcrumbs: [
-        { label: "Settings", href: "/money/settings" },
+        { label: "Settings", href: "/money?view=settings" },
         { label: "Accounts" },
       ],
       cta: null,
@@ -30,18 +30,17 @@ describe("resolveMoneyAppHeader", () => {
   });
 
   it("keeps Money settings hub title without crumbs", () => {
-    assert.deepEqual(resolveMoneyAppHeader("/money/settings"), {
+    assert.deepEqual(resolveMoneyAppHeader("/money", "settings"), {
       title: "Money settings",
       breadcrumbs: [],
-      cta: { href: "/money/new", label: "Add transaction" },
+      cta: null,
     });
   });
 
-  it("marks transaction edit for override", () => {
-    const header = resolveMoneyAppHeader("/money/transactions/tx-1");
-    assert.equal(header.title, "Edit transaction");
+  it("keeps the Transactions widget heading during inline edit", () => {
+    const header = resolveMoneyAppHeader("/money", "transactions");
+    assert.equal(header.title, "Transactions");
     assert.equal(header.cta, null);
     assert.deepEqual(header.breadcrumbs, []);
-    assert.equal(header.needsOverride, true);
   });
 });

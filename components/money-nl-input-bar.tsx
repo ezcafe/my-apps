@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { moneyQuickPickChipCls } from "@/lib/money-quick-pick-chip-cls";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { formatMinor, getCurrencySymbol, parseMajorToMinor } from "@/lib/format-money";
@@ -53,18 +54,24 @@ function yesterdayIsoDate(): string {
 export type MoneyNLInputBarCategoryOption = {
   id: string;
   name: string;
+  kind?: "income" | "expense";
   budgetPct?: number;
 };
 
 export type MoneyNLInputBarAccountOption = {
   id: string;
   name: string;
+  type?: string;
   balanceLabel?: string;
 };
 
 export type MoneyNLInputBarProps = {
   value: string;
   onChange: (next: string) => void;
+  hideInput?: boolean;
+  submitLabel?: string;
+  busyLabel?: string;
+  extraFieldsId?: string;
   parsed: ParsedTransactionNL;
   kind: MoneyFormKind;
   onSelectKind: (kind: MoneyFormKind) => void;
@@ -93,6 +100,10 @@ export type MoneyNLInputBarProps = {
 export function MoneyNLInputBar({
   value,
   onChange,
+  hideInput = false,
+  submitLabel = "Confirm & Route",
+  busyLabel = "Routing…",
+  extraFieldsId,
   parsed,
   kind,
   onSelectKind,
@@ -136,6 +147,7 @@ export function MoneyNLInputBar({
   );
 
   useEffect(() => {
+    if (hideInput) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -144,7 +156,7 @@ export function MoneyNLInputBar({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [hideInput]);
 
   const symbol = getCurrencySymbol(currency);
   const parsedMinor = parseMajorToMinor(amountMajor.trim(), currency);
@@ -179,8 +191,20 @@ export function MoneyNLInputBar({
 
   const pressKey = (key: string) => {
     if (key === "." && amountMajor.includes(".")) return;
-    onChangeAmount(`${amountMajor}${key}`);
+    onChangeAmount(`${amountMajor}${key === "000.000" ? "000000" : key}`);
   };
+
+  const keypadKeys = currency.toUpperCase() === "VND"
+    ? [...KEYPAD_KEYS.slice(0, 9), "000", "0", "000.000"]
+    : KEYPAD_KEYS;
+
+  const accountGroups = new Map<string, MoneyNLInputBarAccountOption[]>();
+  for (const item of accounts) {
+    const type = item.type || "other";
+    const group = accountGroups.get(type);
+    if (group) group.push(item);
+    else accountGroups.set(type, [item]);
+  }
 
   const backspace = () => {
     onChangeAmount(amountMajor.slice(0, -1));
@@ -212,13 +236,14 @@ export function MoneyNLInputBar({
 
   return (
     <div className="space-y-4 rounded-[var(--radius-md)] border border-border bg-surface p-5 [grid-column:1/-1]">
-      <div className="flex items-center gap-2 border-b border-border pb-3">
+      {!hideInput ? <div className="flex items-center gap-2 border-b border-border pb-3">
         <input
           ref={inputRef}
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
             if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
               e.preventDefault();
               onSubmitShortcut();
@@ -231,7 +256,7 @@ export function MoneyNLInputBar({
         <kbd className="hidden shrink-0 rounded-[var(--radius-sm)] border border-border bg-muted-surface px-1.5 py-0.5 font-mono text-[11px] text-muted sm:inline-block">
           ⌘K
         </kbd>
-      </div>
+      </div> : null}
 
       <div className="flex flex-wrap items-center gap-2">
         <button
@@ -251,6 +276,7 @@ export function MoneyNLInputBar({
           type="button"
           onClick={() => togglePanel("keypad")}
           aria-expanded={activePanel === "keypad"}
+          aria-label={`Amount: ${formattedAmount}`}
           className={cn(
             pillCls,
             "tabular-nums",
@@ -263,6 +289,7 @@ export function MoneyNLInputBar({
         <button
           type="button"
           onClick={() => togglePanel("category")}
+          disabled={kind === "transfer"}
           aria-expanded={activePanel === "category"}
           aria-label={`Category: ${categoryLabel || "Auto"}`}
           className={cn(
@@ -375,7 +402,7 @@ export function MoneyNLInputBar({
             </div>
           </div>
           <div className="grid grid-cols-3 gap-1.5">
-            {KEYPAD_KEYS.map((k) => (
+            {keypadKeys.map((k) => (
               <button
                 key={k}
                 type="button"
@@ -398,43 +425,50 @@ export function MoneyNLInputBar({
           {categories.length === 0 ? (
             <p className="text-xs text-muted">No categories available</p>
           ) : (
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  onSelectCategory("");
-                  setActivePanel(null);
-                }}
-                className={cn(
-                  pillCls,
-                  selectedCategoryId === "" &&
-                    "border-accent bg-accent/10 text-accent",
-                )}
-              >
-                <span>Auto</span>
-              </button>
-              {categories.map((item) => {
-                const selected = item.id === selectedCategoryId;
+            <div className="grid gap-3">
+              <div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectCategory("");
+                    setActivePanel(null);
+                  }}
+                  aria-pressed={selectedCategoryId === ""}
+                  className={moneyQuickPickChipCls(selectedCategoryId === "")}
+                >
+                  Auto
+                </button>
+              </div>
+              {(["expense", "income"] as const).map((group) => {
+                const items = categories.filter((item) => (item.kind ?? "expense") === group);
+                if (!items.length) return null;
+                const label = group === "expense" ? "Expense" : "Income";
                 return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      onSelectCategory(item.id);
-                      setActivePanel(null);
-                    }}
-                    className={cn(
-                      pillCls,
-                      selected && "border-accent bg-accent/10 text-accent",
-                    )}
-                  >
-                    <span>{item.name}</span>
-                    {item.budgetPct != null ? (
-                      <span className="tabular-nums text-muted">
-                        {Math.round(item.budgetPct)}%
-                      </span>
-                    ) : null}
-                  </button>
+                  <div key={group} role="group" aria-label={label} className="grid gap-1.5">
+                    <span className="text-sm font-medium text-muted">{label}</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {items.map((item) => {
+                        const selected = item.id === selectedCategoryId;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => {
+                              onSelectCategory(item.id);
+                              setActivePanel(null);
+                            }}
+                            aria-pressed={selected}
+                            className={moneyQuickPickChipCls(selected)}
+                          >
+                            <span>{item.name}</span>
+                            {item.budgetPct != null ? (
+                              <span className="ml-1.5 text-muted">{Math.round(item.budgetPct)}%</span>
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 );
               })}
             </div>
@@ -451,29 +485,33 @@ export function MoneyNLInputBar({
           {accounts.length === 0 ? (
             <p className="text-xs text-muted">No accounts available</p>
           ) : (
-            <div className="flex flex-wrap gap-1.5">
-              {accounts.map((item) => {
-                const selected = item.id === selectedAccountId;
+            <div className="grid gap-3">
+              {Array.from(accountGroups, ([type, items]) => {
+                const label = type[0].toUpperCase() + type.slice(1).replaceAll("_", " ");
                 return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      onSelectAccount(item.id);
-                      setActivePanel(null);
-                    }}
-                    className={cn(
-                      pillCls,
-                      selected && "border-accent bg-accent/10 text-accent",
-                    )}
-                  >
-                    <span>{item.name}</span>
-                    {item.balanceLabel ? (
-                      <span className="tabular-nums text-muted">
-                        {item.balanceLabel}
-                      </span>
-                    ) : null}
-                  </button>
+                  <div key={type} role="group" aria-label={label} className="grid gap-1.5">
+                    <span className="text-sm font-medium text-muted">{label}</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {items.map((item) => {
+                        const selected = item.id === selectedAccountId;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => {
+                              onSelectAccount(item.id);
+                              setActivePanel(null);
+                            }}
+                            aria-pressed={selected}
+                            className={moneyQuickPickChipCls(selected)}
+                          >
+                            <span>{item.name}</span>
+                            {item.balanceLabel ? <span className="ml-1.5 text-muted">{item.balanceLabel}</span> : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 );
               })}
             </div>
@@ -599,7 +637,7 @@ export function MoneyNLInputBar({
           aria-busy={submitting}
           className="flex-1 rounded-full"
         >
-          {submitting ? "Routing…" : "Confirm & Route"}
+          {submitting ? busyLabel : submitLabel}
           <kbd className="ml-2 hidden rounded bg-accent-foreground/15 px-1.5 py-0.5 font-mono text-[11px] sm:inline-block">
             ⌘↵
           </kbd>
@@ -610,6 +648,7 @@ export function MoneyNLInputBar({
           size="md"
           onClick={onToggleAllFields}
           aria-expanded={showAllFields}
+          aria-controls={extraFieldsId}
         >
           {showAllFields ? "Hide fields" : "All fields"}
         </Button>

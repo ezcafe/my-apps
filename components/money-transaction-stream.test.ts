@@ -51,7 +51,7 @@ describe("MoneyTransactionStream 2036 contract", () => {
   });
 
   it("houses Filters & actions disclosure, bulk selection, and CSV export when not compact", () => {
-    assert.match(streamSrc, /Filters &(?:amp;)? actions/);
+    assert.match(streamSrc, /<MoneyWidgetFiltersButton/);
     assert.match(streamSrc, /TransactionSelectionBar/);
     assert.match(streamSrc, /TransactionBulkEditModal/);
     assert.match(streamSrc, /AnalyticsFiltersBar/);

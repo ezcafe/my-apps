@@ -8,7 +8,7 @@ import type { StylePreset } from "@/components/theme-provider";
 
 export const CHART_EMPTY_TRANSACTION_ACTIONS = {
   action: { href: "/money", label: "View transactions" },
-  secondaryAction: { href: "/money/new", label: "Add transaction" },
+  secondaryAction: { href: "/money?view=quick-add", label: "Add transaction" },
 } as const;
 
 const LEGEND_GRID_DEFAULT =

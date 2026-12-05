@@ -103,7 +103,7 @@ export const BudgetVsActualCard = memo(function BudgetVsActualCard({
           description="Create budgets in Money settings."
           minHeightClass="min-h-0"
           className={CHART_SLOT_CLASS}
-          action={{ href: "/money/settings", label: "Money settings" }}
+          action={{ href: "/money?view=settings", label: "Money settings" }}
         />
       )}
     </AnalyticsChartContainer>

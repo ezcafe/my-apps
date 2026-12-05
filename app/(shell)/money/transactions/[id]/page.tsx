@@ -1,23 +1,13 @@
-import { SHELL_FULL_SPAN } from "@/lib/shell-layout";
-import { TransactionEditFormLazy } from "@/components/transaction-edit-form-lazy";
-import { TransactionEditHeaderSync } from "@/components/transaction-edit-header-sync";
+import { redirect } from "next/navigation";
+import { moneyHomeUrl } from "@/lib/money-home-url";
 
-export default async function MoneyTransactionEditPage({
+export default async function LegacyMoneyTransactionPage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ returnTo?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { id } = await params;
-  const { returnTo } = await searchParams;
-
-  return (
-    <>
-      <TransactionEditHeaderSync returnTo={returnTo} />
-      <div className={SHELL_FULL_SPAN}>
-        <TransactionEditFormLazy transactionId={id} returnTo={returnTo} />
-      </div>
-    </>
-  );
+  const [{ id }, search] = await Promise.all([params, searchParams]);
+  redirect(moneyHomeUrl("transactions", { edit: id, returnTo: search.returnTo }));
 }

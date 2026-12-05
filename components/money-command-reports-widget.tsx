@@ -1,5 +1,7 @@
 "use client";
 
+import { MoneyWidgetFiltersButton } from "@/components/money-widget-filters-button";
+
 import dynamic from "next/dynamic";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -10,7 +12,7 @@ import {
 } from "@/components/analytics-filters";
 import type { MoneyStreamFiltersProps } from "@/components/money-transaction-stream";
 import { useTheme } from "@/components/theme-provider";
-import { Skeleton } from "@/components/ui/skeleton";
+import { MoneyWidgetReportChartSkeleton } from "@/components/money-analytics-skeleton";
 import { buildQuery } from "@/lib/analytics-build-query";
 import { budgetRowsForChart } from "@/lib/analytics-budget-label";
 import { cn } from "@/lib/cn";
@@ -44,25 +46,12 @@ const HORIZON_PERIODS: ReadonlyArray<{ id: HorizonPeriod; label: string }> = [
   { id: "debt_free", label: "Debt-Free Horizon" },
 ];
 
-function ReportChartSkeleton() {
-  return (
-    <div className="flex h-[28rem] flex-col overflow-hidden rounded-[var(--radius-md)] border border-border bg-surface">
-      <div className="border-b border-border px-4 py-2">
-        <Skeleton className="h-5 w-44 rounded-[var(--radius-sm)]" />
-      </div>
-      <div className="flex-1 p-4">
-        <Skeleton className="h-full w-full rounded-[var(--radius-sm)]" />
-      </div>
-    </div>
-  );
-}
-
 const SpendByCategoryCard = dynamic(
   () =>
     import("@/components/analytics-chart-cards/spend-by-category-card").then(
       (m) => ({ default: m.SpendByCategoryCard }),
     ),
-  { ssr: false, loading: ReportChartSkeleton },
+  { ssr: false, loading: MoneyWidgetReportChartSkeleton },
 );
 
 const MoneyFlowSankeyCard = dynamic(
@@ -70,7 +59,7 @@ const MoneyFlowSankeyCard = dynamic(
     import("@/components/analytics-chart-cards/money-flow-sankey-card").then(
       (m) => ({ default: m.MoneyFlowSankeyCard }),
     ),
-  { ssr: false, loading: ReportChartSkeleton },
+  { ssr: false, loading: MoneyWidgetReportChartSkeleton },
 );
 
 const MonthlyColumnsCard = dynamic(
@@ -78,7 +67,7 @@ const MonthlyColumnsCard = dynamic(
     import("@/components/analytics-chart-cards/monthly-columns-card").then(
       (m) => ({ default: m.MonthlyColumnsCard }),
     ),
-  { ssr: false, loading: ReportChartSkeleton },
+  { ssr: false, loading: MoneyWidgetReportChartSkeleton },
 );
 
 const BudgetVsActualCard = dynamic(
@@ -86,7 +75,7 @@ const BudgetVsActualCard = dynamic(
     import("@/components/analytics-chart-cards/budget-vs-actual-card").then(
       (m) => ({ default: m.BudgetVsActualCard }),
     ),
-  { ssr: false, loading: ReportChartSkeleton },
+  { ssr: false, loading: MoneyWidgetReportChartSkeleton },
 );
 
 export function MoneyCommandReportsWidget({
@@ -240,19 +229,11 @@ export function MoneyCommandReportsWidget({
       {filters ? (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              aria-expanded={actionsOpen}
-              onClick={() => setActionsOpen((o) => !o)}
-              className="fx-press inline-flex min-h-9 items-center gap-2 rounded-[var(--radius-sm)] border border-border bg-surface px-3 py-1.5 text-sm font-medium text-foreground transition-colors duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span>Filters &amp; actions</span>
-              {filters.activeCount > 0 ? (
-                <span className="rounded-[var(--radius-sm)] bg-accent/15 px-1.5 py-0.5 text-sm font-medium text-accent tabular-nums">
-                  {filters.activeCount}
-                </span>
-              ) : null}
-            </button>
+            <MoneyWidgetFiltersButton
+              expanded={actionsOpen}
+              onToggle={() => setActionsOpen((open) => !open)}
+              count={filters.activeCount}
+            />
           </div>
 
           {actionsOpen ? (
@@ -287,7 +268,7 @@ export function MoneyCommandReportsWidget({
         aria-label="Projected Horizon"
         className="flex flex-col overflow-hidden rounded-[var(--radius-md)] border border-border bg-surface"
       >
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface/95 px-4 py-2 text-sm font-medium backdrop-blur-sm">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted-surface px-4 py-2 text-sm font-semibold backdrop-blur-sm">
           <span className="text-muted">Projected Horizon</span>
           <span className="tabular-nums text-foreground">
             {formatCompactMinor(projectedEndMinor, currency)}
@@ -334,7 +315,7 @@ export function MoneyCommandReportsWidget({
           <PredictiveHorizonChart series={horizonSeries} currency={currency} />
         </div>
 
-        <div className="grid min-w-0 grid-cols-1 divide-y divide-border border-t border-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] border-t border-border">
           <div className="min-w-0 px-4 py-3">
             <p className="truncate text-sm font-medium text-muted">
               Cash-Flow Guardrail
@@ -404,7 +385,7 @@ export function MoneyCommandReportsWidget({
         heightClass="h-[28rem]"
       />
 
-      <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,24rem),1fr))] gap-6">
         <MonthlyColumnsCard
           cardRef={monthlyColumnsRef}
           inView={overviewQuery.isSuccess}

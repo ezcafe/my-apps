@@ -35,15 +35,15 @@ describe("parseInstrumentId", () => {
 
 describe("moneyNewHref", () => {
   it("round-trips kind and instrumentId", () => {
-    assert.equal(moneyNewHref(), "/money/new");
+    assert.equal(moneyNewHref(), "/money?view=quick-add");
     assert.equal(
       moneyNewHref({ kind: "investment" }),
-      "/money/new?kind=investment",
+      "/money?view=quick-add&kind=investment",
     );
     const id = "11111111-1111-4111-8111-111111111111";
     assert.equal(
       moneyNewHref({ kind: "investment", instrumentId: id }),
-      `/money/new?kind=investment&instrumentId=${id}`,
+      `/money?view=quick-add&kind=investment&instrumentId=${id}`,
     );
   });
 });

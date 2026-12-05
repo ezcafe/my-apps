@@ -456,7 +456,7 @@ export function AnalyticsTransactionsTable({
     description: MONEY_COLD_INSIGHTS_TRANSACTIONS_EMPTY.description,
     action:
       variant === "standalone"
-        ? { href: "/money/new", label: "Add transaction" }
+        ? { href: "/money?view=quick-add", label: "Add transaction" }
         : { href: "/money", label: "View transactions" },
   };
 
@@ -476,7 +476,7 @@ export function AnalyticsTransactionsTable({
         accentChartIndex: undefined as number | undefined,
         primaryAction:
           variant === "standalone"
-            ? { href: "/money/new", label: "Add transaction" }
+            ? { href: "/money?view=quick-add", label: "Add transaction" }
             : undefined,
         secondaryAction:
           variant === "analytics"

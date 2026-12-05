@@ -6,7 +6,7 @@ describe("moneySectionPrimaryCta", () => {
   it("returns null on /money command hub and section CTAs on sub-ledger routes", () => {
     assert.equal(moneySectionPrimaryCta("/money"), null);
     assert.deepEqual(moneySectionPrimaryCta("/money/spending"), {
-      href: "/money/new",
+      href: "/money?view=quick-add",
       label: "Add transaction",
     });
     assert.equal(moneySectionPrimaryCta("/money/bills")?.label, "Add bill expense");
@@ -21,7 +21,7 @@ describe("moneySectionPrimaryCta", () => {
     assert.equal(moneySectionPrimaryCta("/money/insights"), null);
     assert.equal(moneySectionPrimaryCta("/money/import"), null);
     assert.deepEqual(moneySectionPrimaryCta("/money/settings"), {
-      href: "/money/new",
+      href: "/money?view=quick-add",
       label: "Add transaction",
     });
   });

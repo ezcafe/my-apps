@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import {
   useEffect,
@@ -25,6 +25,7 @@ import {
   type ShellNavIconId,
   type ShellNavItem,
 } from "@/lib/features/registry";
+import { parseMoneyHomeView } from "@/lib/money-home-url";
 import { resolveMoneyAppHeader } from "@/lib/money-app-header";
 import { SHELL_FULL_SPAN } from "@/lib/shell-layout";
 import {
@@ -700,9 +701,11 @@ export function MoneyAppMenu() {
       />
 
       <nav className="flex shrink-0 flex-col" aria-label="Workspace">
-        {moneyMenuShellItems.map((item) => (
-          <MenuFooterLink key={item.id} item={item} onNavigate={close} />
-        ))}
+        {moneyMenuShellItems
+          .filter((item) => currentApp !== "money" || item.id !== "settings")
+          .map((item) => (
+            <MenuFooterLink key={item.id} item={item} onNavigate={close} />
+          ))}
         <MoneyMenuAuth onNavigate={close} />
       </nav>
     </Popover>
@@ -718,7 +721,8 @@ export function MoneySectionTabs() {
   const override = useAppHeaderOverride();
   /** Page-registered actions (details toggle); compose with CTA — do not replace. */
   const headerActions = useAppHeaderActions();
-  const resolved = resolveMoneyAppHeader(pathname);
+  const view = parseMoneyHomeView(useSearchParams().get("view"));
+  const resolved = resolveMoneyAppHeader(pathname, view);
 
   const title = override?.title ?? resolved.title;
   const breadcrumbs =

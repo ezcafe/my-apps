@@ -1,28 +1,10 @@
-import dynamic from "next/dynamic";
-import { SHELL_FULL_SPAN } from "@/lib/shell-layout";
-import { MoneyDashboardSkeleton } from "@/components/money-dashboard-skeleton";
+import { redirect } from "next/navigation";
+import { moneyHomeUrl } from "@/lib/money-home-url";
 
-const MoneyTransactionFormLazy = dynamic(
-  () =>
-    import("@/components/money-transaction-form").then((mod) => ({
-      default: mod.MoneyTransactionForm,
-    })),
-  { loading: () => <MoneyDashboardSkeleton /> },
-);
-
-export default async function MoneyNewPage({
+export default async function LegacyMoneyPage({
   searchParams,
 }: {
-  searchParams: Promise<{ kind?: string; instrumentId?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { kind, instrumentId } = await searchParams;
-  return (
-    <div className={SHELL_FULL_SPAN}>
-      <MoneyTransactionFormLazy
-        mode="transaction"
-        initialKind={kind}
-        initialInstrumentId={instrumentId}
-      />
-    </div>
-  );
+  redirect(moneyHomeUrl("quick-add", await searchParams));
 }

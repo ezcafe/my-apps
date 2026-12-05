@@ -4,7 +4,7 @@ import { presentClientError, queryErrorMessage } from "@/lib/user-facing-error";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { MoneyUsageQuickPick } from "@/components/money-usage-quick-pick";
 import {
   MoneyLookupQuickPickSkeleton,
@@ -25,6 +25,9 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@/components/ui/input-group";
+import { MoneyQuickAddSkeleton } from "@/components/money-analytics-skeleton";
+import { MoneyNLInputBar } from "@/components/money-nl-input-bar";
+import { parseTransactionNL } from "@/lib/money-nl-parser";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/cn";
@@ -103,14 +106,19 @@ export function TransactionEditForm({
 }: {
   transactionId: string;
   returnTo?: string | null;
-  variant?: "page" | "modal";
+  variant?: "page" | "modal" | "inline";
   onClose?: () => void;
   onSaved?: () => void;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const returnTo = resolveTransactionEditReturnTo(returnToProp ?? null);
+  const inline = variant === "inline";
   const isModal = variant === "modal";
+  const extraFieldsId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
+  const writeLock = useRef(false);
+  const [allFieldsOpen, setAllFieldsOpen] = useState(false);
   const { defaultCurrency, workspaceId, workspaceReady } = useWorkspaceCurrency();
   const workspaceKey = workspaceId ?? "";
   const canRunMoneyQueries =
@@ -124,7 +132,7 @@ export function TransactionEditForm({
     ...moneyTransactionQueryOptions(workspaceKey, transactionId),
     enabled: canRunMoneyQueries,
     placeholderData: () =>
-      findCachedMoneyTransaction(queryClient, workspaceKey, transactionId) ??
+      inline ? undefined : findCachedMoneyTransaction(queryClient, workspaceKey, transactionId) ??
       undefined,
   });
 
@@ -215,6 +223,7 @@ export function TransactionEditForm({
     () => moneyCategoryById(visibleCategories),
     [visibleCategories],
   );
+  const allCategoriesById = useMemo(() => moneyCategoryById(categories), [categories]);
   const categorySelectGroups = useMemo(
     () => moneyCategorySelectGroups(visibleCategories),
     [visibleCategories],
@@ -310,7 +319,7 @@ export function TransactionEditForm({
   const finishSuccess = async () => {
     await invalidateMoneyWorkspaceQueries(queryClient);
     onSaved?.();
-    if (isModal) {
+    if (isModal || inline) {
       onClose?.();
     } else {
       router.push(returnTo);
@@ -319,6 +328,7 @@ export function TransactionEditForm({
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (writeLock.current || !loaded) return;
     setErr(null);
     const minor = parseMajorToMinor(amountMajor, defaultCurrency);
     if (!accountId) {
@@ -337,6 +347,7 @@ export function TransactionEditForm({
       setErr("From and destination accounts must be different");
       return;
     }
+    writeLock.current = true;
     setSaving(true);
     try {
       const payload = {
@@ -359,11 +370,13 @@ export function TransactionEditForm({
     } catch (e: unknown) {
       setErr(presentClientError("transaction-edit-form", e));
     } finally {
+      writeLock.current = false;
       setSaving(false);
     }
   }
 
   async function handleDelete() {
+    if (writeLock.current || !loaded) return;
     if (
       !window.confirm(
         "Delete this transaction? This cannot be undone.",
@@ -372,6 +385,7 @@ export function TransactionEditForm({
       return;
     }
     setErr(null);
+    writeLock.current = true;
     setDeleting(true);
     try {
       await moneyGraphQLRequest(MONEY_TRANSACTION_DELETE_MUTATION, {
@@ -381,11 +395,13 @@ export function TransactionEditForm({
     } catch (e: unknown) {
       setErr(presentClientError("transaction-edit-form", e));
     } finally {
+      writeLock.current = false;
       setDeleting(false);
     }
   }
 
   if (loading) {
+    if (inline) return <MoneyQuickAddSkeleton editing />;
     return (
       <div
         className={
@@ -454,16 +470,67 @@ export function TransactionEditForm({
   return (
     <div
       className={
-        isModal
+        isModal || inline
           ? "space-y-4"
           : "mx-auto min-w-0 max-w-2xl space-y-6"
       }
     >
       {err ? <Alert variant="error" title={err} /> : null}
       <div>
-        <h2 className="sr-only">Edit transaction</h2>
-        <form className="space-y-6" onSubmit={onSubmit}>
-          <div className="divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface">
+        {!inline ? <h2 className="sr-only">Edit transaction</h2> : null}
+        <form ref={formRef} className="space-y-6" onSubmit={onSubmit}>
+          {inline ? (
+            <MoneyNLInputBar
+              hideInput
+              value=""
+              onChange={() => {}}
+              parsed={parseTransactionNL("", { accounts: [], categories: [], currency: defaultCurrency })}
+              kind={kind}
+              onSelectKind={(value) => {
+                if (value !== "investment" && value !== "loan") setKind(value);
+              }}
+              amountMajor={amountMajor}
+              onChangeAmount={setAmountMajor}
+              currency={defaultCurrency}
+              categoryLabel={categoryQuickItems.find((category) => category.id === categoryId)?.label ?? ""}
+              accountLabel={accounts.find((account) => account.id === accountId)?.name ?? ""}
+              dateLabel={splitDateTimeLocal(occurredAt).date}
+              categories={categories.map((category) => ({
+                id: category.id,
+                kind: category.kind,
+                name: moneyCategoryLabel(category, allCategoriesById),
+              }))}
+              selectedCategoryId={categoryId}
+              onSelectCategory={(id) => {
+                setCategoryId(id);
+                const category = allCategoriesById.get(id);
+                if (category) setKind(category.kind);
+              }}
+              accounts={accounts.map((account) => ({
+                id: account.id,
+                name: account.name,
+                type: account.type,
+                balanceLabel: formatMinor(account.balanceMinor, account.currency),
+              }))}
+              selectedAccountId={accountId}
+              onSelectAccount={setAccountId}
+              dateValue={splitDateTimeLocal(occurredAt).date}
+              onChangeDate={(date) => {
+                const { time } = splitDateTimeLocal(occurredAt);
+                setOccurredAt(joinDateTimeLocal(date, time));
+              }}
+              onSubmitShortcut={() => formRef.current?.requestSubmit()}
+              showAllFields={allFieldsOpen}
+              onToggleAllFields={() => setAllFieldsOpen((open) => !open)}
+              extraFieldsId={extraFieldsId}
+              submitting={saving}
+              submitDisabled={accounts.length === 0 || !accountId || saving || deleting}
+              submitLabel="Save changes"
+              busyLabel="Saving…"
+            />
+          ) : null}
+          <div className={cn(!inline && "divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface")}>
+            {!inline ? <>
             <div className="p-4">
               <fieldset className="grid min-w-0 gap-1.5 text-sm">
                 <legend className="text-muted">Type</legend>
@@ -552,6 +619,7 @@ export function TransactionEditForm({
               />
             </div>
 
+            </> : null}
             {kind === "transfer" ? (
               <div className="p-4">
                 {toAccountOptions.length === 0 ? (
@@ -585,7 +653,7 @@ export function TransactionEditForm({
               </div>
             ) : null}
 
-            <div className="p-4">
+            {!inline ? <div className="p-4">
               <MoneyDateQuickPick
                 legend="Date"
                 ariaLabel="Transaction date"
@@ -595,93 +663,125 @@ export function TransactionEditForm({
                   setOccurredAt(joinDateTimeLocal(date, time));
                 }}
               />
-            </div>
+            </div> : null}
 
-            <div className="p-4">
-              <MoneyUsageQuickPick
-                legend="Merchant"
-                ariaLabel="Merchant"
-                items={merchantQuickItems}
-                selectedId={merchantId}
-                onSelect={setMerchantId}
-                otherLabel="Select other merchant"
-                allowEmpty
-                emptyMessage={MONEY_COLD_FORM_EMPTY.merchants}
-              />
-            </div>
-
-            <div className="p-4">
-              <fieldset className="grid min-w-0 gap-2 text-sm">
-                <legend className="text-muted">Tags</legend>
-                {tags.length === 0 ? (
-                  <p className="text-sm text-muted">No tags in workspace.</p>
-                ) : (
-                  <ul className="flex flex-wrap gap-2">
-                    {tags.map((t) => {
-                      const checked = selectedTagIds.includes(t.id);
-                      return (
-                        <li key={t.id}>
-                          <label className="cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() => toggleTag(t.id)}
-                              className="peer sr-only"
-                            />
-                            <span
-                              className={cn(
-                                "inline-flex items-center rounded-[var(--radius-sm)] border px-3 py-1.5 text-sm font-medium transition-[background-color,border-color,box-shadow] duration-150 fx-press",
-                                checked
-                                  ? "border-accent bg-[color-mix(in_oklab,var(--accent)_14%,transparent)] text-accent"
-                                  : "border-border bg-background text-foreground hover:border-foreground/40",
-                              )}
-                            >
-                              {t.name}
-                            </span>
-                          </label>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </fieldset>
-            </div>
-
-            <div className="p-4">
-              <Field label="Notes">
-                <Textarea
-                  rows={3}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
+            <div
+              id={inline ? extraFieldsId : undefined}
+              role={inline ? "group" : undefined}
+              aria-label={inline ? "Extra fields" : undefined}
+              hidden={inline && !allFieldsOpen}
+              className={inline
+                ? "space-y-4 rounded-[var(--radius-md)] border border-border bg-surface p-4"
+                : "divide-y divide-border"}
+            >
+              <div className={inline ? undefined : "p-4"}>
+                <MoneyUsageQuickPick
+                  legend={inline ? <span className="font-medium text-foreground">Merchant</span> : "Merchant"}
+                  ariaLabel="Merchant"
+                  items={merchantQuickItems}
+                  selectedId={merchantId}
+                  onSelect={setMerchantId}
+                  otherLabel="Select other merchant"
+                  searchPlaceholder={inline ? "Search merchants…" : undefined}
+                  compact={inline}
+                  allowEmpty
+                  emptyLabel={inline ? "No merchant" : undefined}
+                  emptyMessage={MONEY_COLD_FORM_EMPTY.merchants}
                 />
-              </Field>
-            </div>
+              </div>
 
-            <div className="p-4">
-              <div className="flex items-start gap-2">
+              <div className={inline ? undefined : "p-4"}>
+                <fieldset className="grid min-w-0 gap-2 text-sm">
+                  <legend className={inline ? "font-medium text-foreground" : "text-muted"}>Tags</legend>
+                  {tags.length === 0 ? (
+                    <p className="text-sm text-muted">No tags in workspace.</p>
+                  ) : (
+                    <ul className={inline ? moneyQuickPickGroupCls : "flex flex-wrap gap-2"}>
+                      {tags.map((t) => {
+                        const checked = selectedTagIds.includes(t.id);
+                        return (
+                          <li key={t.id}>
+                            <label className="cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleTag(t.id)}
+                                className="peer sr-only"
+                              />
+                              <span
+                                className={cn(
+                                  "peer-focus-visible:ring-2 peer-focus-visible:ring-ring",
+                                  inline
+                                    ? cn(moneyQuickPickChipCls(checked), "h-8 min-w-0 px-3 text-sm")
+                                    : cn(
+                                        "inline-flex items-center rounded-[var(--radius-sm)] border px-3 py-1.5 text-sm font-medium transition-[background-color,border-color,box-shadow] duration-150 fx-press",
+                                        checked
+                                          ? "border-accent bg-[color-mix(in_oklab,var(--accent)_14%,transparent)] text-accent"
+                                          : "border-border bg-background text-foreground hover:border-foreground/40",
+                                      ),
+                                )}
+                              >
+                                {t.name}
+                              </span>
+                            </label>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </fieldset>
+              </div>
+
+              <div className={inline ? undefined : "p-4"}>
+                <Field label="Notes">
+                  <Textarea
+                    className={inline ? "rounded-[var(--radius-sm)] px-3 py-2 text-sm" : undefined}
+                    rows={3}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                  />
+                </Field>
+              </div>
+
+              {inline ? (
                 <Checkbox
                   checked={excludeFromAnalyticsAndBudget}
-                  onChange={() =>
-                    setExcludeFromAnalyticsAndBudget((v) => !v)
-                  }
+                  onChange={() => setExcludeFromAnalyticsAndBudget((value) => !value)}
                   ariaLabel="Exclude from Analytics and budget"
-                  className="mt-0.5"
-                />
-                <div className="min-w-0 flex-1">
-                  <span className="text-sm font-medium text-foreground">
-                    Exclude from Analytics and budget
+                  className="w-full items-center justify-start gap-3 rounded-[var(--radius-sm)] border border-border bg-background px-3 py-2.5 transition-colors hover:bg-muted-surface"
+                  markerClassName="shrink-0 rounded-[var(--radius-sm)] peer-checked:border-accent peer-checked:bg-accent peer-checked:text-accent-foreground"
+                >
+                  <span className="min-w-0 text-sm">
+                    <span className="block font-medium text-foreground">Exclude from Analytics and budget</span>
+                    <span className="block text-muted">Still updates account balance. Hidden from analytics charts and budget spend.</span>
                   </span>
-                  <p className="mt-0.5 text-sm text-muted">
-                    Still updates account balance. Hidden from analytics charts and
-                    budget spend.
-                  </p>
+                </Checkbox>
+              ) : <div className="p-4">
+                <div className="flex items-start gap-2">
+                  <Checkbox
+                    checked={excludeFromAnalyticsAndBudget}
+                    onChange={() =>
+                      setExcludeFromAnalyticsAndBudget((v) => !v)
+                    }
+                    ariaLabel="Exclude from Analytics and budget"
+                    className="mt-0.5"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <span className="text-sm font-medium text-foreground">
+                      Exclude from Analytics and budget
+                    </span>
+                    <p className="mt-0.5 text-sm text-muted">
+                      Still updates account balance. Hidden from analytics charts and
+                      budget spend.
+                    </p>
+                  </div>
                 </div>
-              </div>
+              </div>}
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <Button
+            {!inline ? <Button
               type="submit"
               size="sm"
               disabled={
@@ -690,8 +790,8 @@ export function TransactionEditForm({
               aria-busy={saving}
             >
               {saving ? "Saving…" : "Save changes"}
-            </Button>
-            {isModal ? (
+            </Button> : null}
+            {isModal || inline ? (
               <Button
                 type="button"
                 variant="secondary"
@@ -709,13 +809,13 @@ export function TransactionEditForm({
                 Cancel
               </Link>
             )}
-            <span aria-live="polite" className="text-sm text-muted">
+            {!inline ? <span aria-live="polite" className="text-sm text-muted">
               Changes update balances and analytics immediately.
-            </span>
+            </span> : null}
           </div>
 
-          <div className="divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface">
-            <div className="p-4">
+          {!inline ? (
+            <div className="rounded-[var(--radius-md)] border border-border bg-surface p-4">
               <h3 className="text-sm font-medium text-foreground">
                 Remove this transaction
               </h3>
@@ -735,7 +835,7 @@ export function TransactionEditForm({
                 {deleting ? "Deleting…" : "Delete transaction"}
               </Button>
             </div>
-          </div>
+          ) : null}
         </form>
       </div>
     </div>

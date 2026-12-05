@@ -1,5 +1,7 @@
 "use client";
 
+import { MoneyWidgetFiltersButton } from "@/components/money-widget-filters-button";
+
 import { presentClientError, toUserFacingMessage } from "@/lib/user-facing-error";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -171,22 +173,14 @@ export function MoneyWorkspaceSettings({
     ).filter(([, label]) => matchesQ(label));
 
     return (
-      <div className="space-y-4">
+      <div className="grid gap-6">
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              aria-expanded={streamActionsOpen}
-              onClick={() => setStreamActionsOpen((o) => !o)}
-              className="fx-press inline-flex min-h-9 items-center gap-2 rounded-[var(--radius-sm)] border border-border bg-surface px-3 py-1.5 text-sm font-medium text-foreground transition-colors duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span>Filters &amp; actions</span>
-              {q ? (
-                <span className="rounded-[var(--radius-sm)] bg-accent/15 px-1.5 py-0.5 text-sm font-medium text-accent tabular-nums">
-                  1
-                </span>
-              ) : null}
-            </button>
+            <MoneyWidgetFiltersButton
+              expanded={streamActionsOpen}
+              onToggle={() => setStreamActionsOpen((open) => !open)}
+              count={q ? 1 : 0}
+            />
           </div>
 
           {streamActionsOpen ? (
@@ -230,12 +224,12 @@ export function MoneyWorkspaceSettings({
 
         <div
           aria-label="Money settings"
-          className="divide-y divide-border overflow-clip rounded-[var(--radius-md)] border border-border bg-surface"
+          className="grid gap-6"
         >
           {/* 1. Ledger & Structure */}
           {filteredLedgerLinks.length > 0 ? (
-            <section aria-label="Ledger and structure">
-              <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-surface/95 px-4 py-2 text-sm font-medium backdrop-blur-sm">
+            <section aria-label="Ledger and structure" className="overflow-clip rounded-[var(--radius-md)] border border-border bg-surface">
+              <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-muted-surface px-4 py-2 text-sm font-semibold backdrop-blur-sm">
                 <span className="text-muted">Ledger &amp; Structure</span>
               </header>
               <ul className="divide-y divide-border">
@@ -255,8 +249,8 @@ export function MoneyWorkspaceSettings({
           ) : null}
 
           {/* 2. Automation & Rules */}
-          <section aria-label="Automation and rules">
-            <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-surface/95 px-4 py-2 text-sm font-medium backdrop-blur-sm">
+          <section aria-label="Automation and rules" className="overflow-clip rounded-[var(--radius-md)] border border-border bg-surface">
+            <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-muted-surface px-4 py-2 text-sm font-semibold backdrop-blur-sm">
               <span className="text-muted">Automation &amp; Rules</span>
             </header>
             <div className="divide-y divide-border">
@@ -376,8 +370,8 @@ export function MoneyWorkspaceSettings({
           </section>
 
           {/* 3. Workspace & Navigation */}
-          <section aria-label="Workspace and navigation">
-            <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-surface/95 px-4 py-2 text-sm font-medium backdrop-blur-sm">
+          <section aria-label="Workspace and navigation" className="overflow-clip rounded-[var(--radius-md)] border border-border bg-surface">
+            <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-muted-surface px-4 py-2 text-sm font-semibold backdrop-blur-sm">
               <span className="text-muted">Workspace &amp; Navigation</span>
               {activeWorkspace ? (
                 <span className="tabular-nums text-foreground">
@@ -483,8 +477,8 @@ export function MoneyWorkspaceSettings({
           </section>
 
           {/* 4. Data Import & Export */}
-          <section aria-label="Data import and export">
-            <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-surface/95 px-4 py-2 text-sm font-medium backdrop-blur-sm">
+          <section aria-label="Data import and export" className="overflow-clip rounded-[var(--radius-md)] border border-border bg-surface">
+            <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-muted-surface px-4 py-2 text-sm font-semibold backdrop-blur-sm">
               <span className="text-muted">Data Import &amp; Export</span>
               <span className="flex items-center gap-3">
                 <Link

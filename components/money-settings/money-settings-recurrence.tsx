@@ -252,7 +252,7 @@ export function MoneySettingsRecurrenceSection() {
             <p className="mt-2">
               To add one, open{" "}
               <Link
-                href="/money/new"
+                href="/money?view=quick-add"
                 className="font-medium text-foreground underline decoration-border underline-offset-2 transition-colors duration-150 hover:decoration-foreground"
               >
                 Add
@@ -265,7 +265,7 @@ export function MoneySettingsRecurrenceSection() {
               <li>Pick how often it repeats, then save.</li>
             </ol>
             <Link
-              href="/money/new"
+              href="/money?view=quick-add"
               className={buttonClassName({ variant: "primary", size: "md", className: "mt-4" })}
             >
               Go to Add

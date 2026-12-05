@@ -1,3 +1,4 @@
+import { moneyHomeUrl } from "@/lib/money-home-url";
 import {
   findSeedFinancialFreedomCategoryId,
   findSeedLoansCategoryId,
@@ -40,11 +41,7 @@ export function moneyNewHref(opts?: {
   kind?: MoneyFormKind;
   instrumentId?: string;
 }): string {
-  const params = new URLSearchParams();
-  if (opts?.kind) params.set("kind", opts.kind);
-  if (opts?.instrumentId) params.set("instrumentId", opts.instrumentId);
-  const q = params.toString();
-  return q ? `/money/new?${q}` : "/money/new";
+  return moneyHomeUrl("quick-add", { kind: opts?.kind, instrumentId: opts?.instrumentId });
 }
 
 /** Categories shown for this capture kind (`null` = none, e.g. transfer). */

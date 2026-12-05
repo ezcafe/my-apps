@@ -1,14 +1,10 @@
-import dynamic from "next/dynamic";
-import { MoneyTabContentFallback } from "@/components/money-tab-content-fallback";
+import { redirect } from "next/navigation";
+import { moneyHomeUrl } from "@/lib/money-home-url";
 
-const MoneyWorkspaceSettingsLazy = dynamic(
-  () =>
-    import("@/components/money-workspace-settings").then((mod) => ({
-      default: mod.MoneyWorkspaceSettings,
-    })),
-  { loading: () => <MoneyTabContentFallback /> },
-);
-
-export default function MoneySettingsPage() {
-  return <MoneyWorkspaceSettingsLazy />;
+export default async function LegacyMoneyPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  redirect(moneyHomeUrl("settings", await searchParams));
 }

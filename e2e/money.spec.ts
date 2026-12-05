@@ -1,8 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import {
   appMenuPanel,
   clickSoftNav,
-  expectInsightsAtfReady,
   expectMoneyWorkspaceReady,
   gotoAppPath,
   hasAuthStorage,
@@ -15,12 +14,6 @@ import {
  * Needs E2E_STORAGE_STATE (auth-gated). Skip without storage.
  * Mutating runs: disposable local workspace only.
  */
-
-const MONEY_MORE_TITLES = [
-  "Budget vs actual",
-  "Top merchants",
-  "Recurring spend",
-] as const;
 
 const SETTINGS_CHILDREN = [
   { path: "/money/settings/accounts", title: "Accounts" },
@@ -63,6 +56,9 @@ test.describe("Money e2e", () => {
         await expect(
           menu.getByRole("link", { name: /^Investments$/i }),
         ).toBeVisible({ timeout: 10_000 });
+        await expect(
+          menu.getByRole("link", { name: /^(Reports|Add transaction|Settings)$/ }),
+        ).toHaveCount(0);
         return;
       } catch (err) {
         lastError = err;
@@ -84,95 +80,47 @@ test.describe("Money e2e", () => {
     await expect(
       page.getByRole("status", { name: /Loading transactions/i }),
     ).toHaveCount(0, { timeout: 60_000 });
-    await expect(
-      page.getByRole("searchbox", { name: "Search transactions" }),
-    ).toBeVisible({ timeout: 30_000 });
     const filtersBtn = page.getByRole("button", { name: /Filters & actions/i });
     await expect(filtersBtn).toBeVisible();
     await expect(filtersBtn).toHaveAttribute("aria-expanded", "false");
+    await filtersBtn.click();
+    await expect(
+      page.getByRole("searchbox", { name: "Search transactions" }),
+    ).toBeVisible({ timeout: 30_000 });
   });
 
-  test("add transaction with unique note", async ({ page }) => {
+  test("adds a transaction with a unique note", async ({ page }) => {
     test.setTimeout(180_000);
-    await gotoAppPath(page, "/money/new");
+    await gotoAppPath(page, "/money?view=quick-add");
     await expectMoneyWorkspaceReady(page);
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Add transaction" }),
-    ).toBeVisible();
-    // Wait out the dynamic() skeleton + lookup bootstrap so Save is live.
-    await expect(
-      page.getByLabel("Loading money dashboard"),
-    ).toHaveCount(0, { timeout: 60_000 });
-    await expect(
-      page.getByRole("textbox", { name: "Amount" }),
-    ).toBeEnabled({ timeout: 60_000 });
-    await expect(
-      page.getByRole("button", { name: "Save transaction" }),
-    ).toBeEnabled({ timeout: 60_000 });
-
-    await page.getByRole("textbox", { name: "Amount" }).fill("1");
-    await page
-      .getByRole("radiogroup", { name: "Transaction type" })
-      .getByRole("radio", { name: "Expense" })
-      .click();
-    // Notes (and other extras) sit behind the shared details disclosure.
-    await page
-      .getByRole("button", { name: "Show more information" })
-      .click();
+    const form = page.getByRole("region", { name: "Quick add transaction" });
+    await page.getByRole("textbox", { name: "Money command bar" }).fill("1");
+    await form.getByRole("button", { name: "All fields" }).click();
+    const extras = form.getByRole("group", { name: "Extra fields" });
     const note = uniqueNote("money");
-    await page.getByLabel("Notes").fill(note);
-    await page.getByRole("button", { name: "Save transaction" }).click();
-
-    // Short timeout: if error alert is present, fail soft fast (not 15s).
-    await expect
-      .soft(
-        page
-          .getByRole("alert")
-          .filter({ hasText: /Couldn.?t save/i }),
-      )
-      .toHaveCount(0, { timeout: 2_000 });
-    await expect
-      .soft(page.getByRole("status").filter({ hasText: "Transaction added" }))
-      .toBeVisible();
+    await extras.getByLabel("Notes").fill(note);
+    await form.getByRole("button", { name: "Hide fields" }).click();
+    await expect(extras).toBeHidden();
+    await form.getByRole("button", { name: "All fields" }).click();
+    await expect(extras.getByLabel("Notes")).toHaveValue(note);
+    for (const field of ["Type", "Amount", "Account", "Category", "Date"]) {
+      await expect(extras.getByLabel(field, { exact: true })).toHaveCount(0);
+    }
+    await form.getByRole("button", { name: /Confirm & Route/ }).click();
+    await expect(page.getByText("Transaction added", { exact: true })).toBeVisible();
   });
 
-  test("insights More teasers expand", async ({ page }) => {
-    // Cold Insights often compiles 30–90s under webpack; avoid waitUntil `load`.
-    test.setTimeout(240_000);
-    await gotoAppPath(page, "/money/insights");
-    await expectMoneyWorkspaceReady(page);
-    await expectInsightsAtfReady(page);
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Insights" }),
-    ).toBeVisible();
-
-    // Wait for hydrated teasers (client mount) so click handlers are live.
-    const teasersRoot = page.locator("[data-insights-more-teasers]");
-    await expect(teasersRoot).toBeVisible({ timeout: 60_000 });
-
-    // Design: Money More missing → soft (thin seed). Short soft budget so
-    // three missing teasers do not burn 3×15s before expand/continue.
-    const moreSoftMs = 2_000;
-    const moreExpandMs = 45_000;
-    for (const title of MONEY_MORE_TITLES) {
-      await expect
-        .soft(teasersRoot.getByRole("button", { name: new RegExp(title, "i") }))
-        .toBeVisible({ timeout: moreSoftMs });
-    }
-
-    const firstTeaser = teasersRoot.getByRole("button", {
-      name: new RegExp(MONEY_MORE_TITLES[0], "i"),
-    });
-    if (await firstTeaser.isVisible()) {
-      // No force: need a real actionable click on the hydrated button.
-      await firstTeaser.click({ timeout: 30_000 });
-      await expect(page).toHaveURL(/[?&]more=1(?:&|$)/, {
-        timeout: moreExpandMs,
-      });
-      await expect(
-        page.getByRole("heading", { name: MONEY_MORE_TITLES[0] }),
-      ).toBeVisible({ timeout: moreExpandMs });
-    }
+  test("Reports opens from the widget chips and survives reload and Back", async ({ page }) => {
+    test.setTimeout(180_000);
+    await gotoAppPath(page, "/money");
+    const bar = page.getByRole("region", { name: "Money command bar" });
+    await bar.getByRole("button", { name: /^Reports/ }).click();
+    await expect(page).toHaveURL(/\/money\?view=reports$/);
+    await expect(page.getByText("Projected Horizon", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("Projected Horizon", { exact: true })).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/money$/);
   });
 
   // Task 6 Settings B: one cold hub load, then each child via hub link
@@ -190,13 +138,13 @@ test.describe("Money e2e", () => {
       ).toBeVisible();
     }
 
-    await gotoAppPath(page, "/money/settings");
+    await gotoAppPath(page, "/money?view=settings");
     await assertSettingsHub();
 
     for (let i = 0; i < SETTINGS_CHILDREN.length; i++) {
       const { path, title } = SETTINGS_CHILDREN[i];
       const hubLink = page
-        .getByRole("list", { name: "Ledger and automation" })
+        .locator('[aria-label="Money settings"]')
         .getByRole("link", { name: title, exact: true });
       // Soft-nav under webpack compile: waitUntil commit + retry (not load).
       await clickSoftNav(
@@ -217,7 +165,7 @@ test.describe("Money e2e", () => {
         await clickSoftNav(
           page,
           settingsCrumb,
-          /\/money\/settings\/?(?:\?.*)?$/,
+          /\/money\?view=settings$/,
           120_000,
         );
         await assertSettingsHub();
@@ -244,20 +192,19 @@ test.describe("Money e2e", () => {
     for (const [path, heading] of [
       ["/money/bills", "Bills"],
       ["/money/savings", "Savings"],
-      ["/money/transactions", "Transactions"],
+      ["/money?view=transactions", "Transactions"],
     ] as const) {
       await gotoAppPath(page, path);
       await expectMoneyWorkspaceReady(page);
       await expect(
         page.getByRole("heading", { level: 1, name: heading }),
       ).toBeVisible();
-      await expect(
-        page.getByRole("searchbox", { name: "Search transactions" }),
-      ).toBeVisible({ timeout: 30_000 });
       const filtersBtn = page.getByRole("button", {
         name: /Filters & actions/i,
       });
       await expect(filtersBtn).toHaveAttribute("aria-expanded", "false");
+      await filtersBtn.click();
+      await expect(page.getByRole("searchbox", { name: "Search transactions" })).toBeVisible();
     }
 
     // Verify light/dark mode toggle survives on /money
@@ -271,4 +218,359 @@ test.describe("Money e2e", () => {
       document.documentElement.classList.remove("dark");
     });
   });
+});
+
+async function enterQuickAdd(page: Page) {
+  const input = page.getByRole("textbox", { name: "Money command bar" });
+  const original = await input.elementHandle();
+  await input.pressSequentially("100k lunch cash");
+  await expect(input).toBeFocused();
+  expect(await original?.evaluate((node) => node === document.activeElement)).toBe(true);
+  await expect(page.getByRole("textbox", { name: "Natural language transaction input" })).toHaveCount(0);
+  return input;
+}
+
+test.describe("Money command center regressions", () => {
+  test.skip(!hasAuthStorage(), "needs an authenticated disposable Money workspace");
+
+  for (const submit of ["Enter", "Confirm & Route"]) {
+    test(`creates one VND transaction via ${submit}`, async ({ page }) => {
+      const writes: unknown[] = [];
+      await page.route("**/api/graphql", async (route) => {
+        const body = route.request().postDataJSON();
+        if (body.query?.includes("query MoneyAnalyticsChartLookups")) {
+          await route.fulfill({ json: { data: {
+            moneyAccounts: [
+              { id: "fixture-cash", name: "Cash", type: "cash", currency: "VND", balanceMinor: 250_000 },
+              { id: "fixture-bank", name: "Bank", type: "checking", currency: "VND", balanceMinor: 750_000 },
+            ],
+            moneyCategories: [
+              { id: "fixture-food", name: "Food", kind: "expense", parentId: null },
+              { id: "fixture-salary", name: "Salary", kind: "income", parentId: null },
+            ],
+            moneyTags: [],
+          } } });
+          return;
+        }
+        if (!body.query?.includes("mutation MoneyTransactionCreate")) {
+          await route.fallback();
+          return;
+        }
+        writes.push(body.variables.input);
+        await route.fulfill({ json: { data: { moneyTransactionCreate: { id: "quick-add-test" } } } });
+      });
+      await gotoAppPath(page, "/money?view=quick-add");
+      await expectMoneyWorkspaceReady(page);
+      const input = await enterQuickAdd(page);
+      await expect(page.getByRole("button", { name: "Account: Cash" })).toBeVisible();
+      if (submit === "Enter") await input.press("Enter");
+      else await page.getByRole("button", { name: /Confirm & Route/ }).click();
+      await expect(page.getByText("Transaction added", { exact: true })).toBeVisible();
+      expect(writes).toEqual([expect.objectContaining({ accountId: "fixture-cash", amountMinor: 100_000, kind: "expense", notes: "lunch cash" })]);
+    });
+  }
+
+  test("retired widget routes forward their context", async ({ page }) => {
+    for (const [legacy, target] of [
+      ["/money/new?kind=investment&instrumentId=demo", "/money?view=quick-add&kind=investment&instrumentId=demo"],
+      ["/money/insights?search=food", "/money?view=reports&search=food"],
+      ["/money/settings", "/money?view=settings"],
+      ["/money/transactions/missing?returnTo=%2Fmoney%2Fbills", "/money?view=transactions&edit=missing&returnTo=%2Fmoney%2Fbills"],
+    ]) {
+      await gotoAppPath(page, legacy);
+      await expect(page).toHaveURL((url) => url.pathname + url.search === target);
+    }
+  });
+
+  for (const openFromLink of [false, true]) {
+    test(`deleting the edited transaction closes the editor (${openFromLink ? "direct link" : "opened inline"})`, async ({ page }) => {
+      await page.clock.setFixedTime(Date.now() + 10 * 60_000);
+      const transaction = {
+        id: "b23782eb-40c6-46c6-ad52-742a5d815be7",
+        accountId: "fixture-cash",
+        kind: "expense",
+        amountMinor: 48_000,
+        occurredAt: new Date().toISOString(),
+        categoryId: null,
+        merchantId: null,
+        notes: "Transaction to delete",
+        tagIds: [],
+        excludeFromAnalyticsAndBudget: false,
+      };
+      const deletes: string[] = [];
+      await page.route("**/api/graphql", async (route) => {
+        const { query = "", variables } = route.request().postDataJSON();
+        if (query.includes("mutation MoneyTransactionDelete")) {
+          deletes.push(variables.id);
+          await route.fulfill({ json: { data: { moneyTransactionDelete: { ok: true } } } });
+        } else if (query.includes("query MoneyTransactionById")) {
+          await route.fulfill({ json: { data: { moneyTransaction: deletes.length ? null : transaction } } });
+        } else if (query.includes("query MoneyTransactions")) {
+          const data = deletes.length ? [] : [transaction];
+          await route.fulfill({ json: { data: {
+            moneyTransactions: { data, total: data.length, hasMore: false, page: 1, pageSize: 40 },
+          } } });
+        } else if (/query Money(?:AnalyticsChart|Form)Lookups/.test(query)) {
+          await route.fulfill({ json: { data: {
+            moneyAccounts: [{ id: transaction.accountId, name: "Cash", type: "cash", currency: "VND", balanceMinor: 100_000 }],
+            moneyCategories: [], moneyMerchants: [], moneyTags: [], moneyTopAmounts: [],
+          } } });
+        } else {
+          await route.fallback();
+        }
+      });
+
+      await gotoAppPath(page, `/money?view=transactions${openFromLink ? "&edit=" + transaction.id : ""}`);
+      await expectMoneyWorkspaceReady(page);
+      const row = page.getByRole("button", { name: /^Transaction to delete/ });
+      const item = page.getByRole("listitem").filter({ has: row });
+      if (!openFromLink) {
+        await row.click();
+        await item.getByRole("link", { name: "Full edit" }).click();
+      }
+      const editor = item.getByRole("region", { name: "Edit transaction" });
+      await expect(editor.getByRole("button", { name: "Save changes" })).toBeVisible();
+      await page.evaluate(() => {
+        const seen = document.body.dataset;
+        const observer = new MutationObserver(() => {
+          if (document.body.textContent?.includes("Couldn’t load transaction")) {
+            seen.deleteLoadError = "true";
+            observer.disconnect();
+          }
+        });
+        observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+      });
+      await item.getByRole("button", { name: "Delete", exact: true }).click();
+      await page.getByRole("dialog", { name: "Delete transaction?" })
+        .getByRole("button", { name: "Delete", exact: true }).click();
+
+      await expect(page.getByText("Transaction removed.", { exact: true })).toBeVisible();
+      await expect(page).toHaveURL((url) => url.searchParams.get("view") === "transactions" && !url.searchParams.has("edit"));
+      await expect(editor).toHaveCount(0);
+      await expect(row).toHaveCount(0);
+      await expect(page.getByText("Couldn’t load transaction", { exact: true })).toHaveCount(0);
+      expect(await page.evaluate(() => document.body.dataset.deleteLoadError)).toBeUndefined();
+      expect(deletes).toEqual([transaction.id]);
+    });
+  }
+
+  test("Full edit keeps its original row and only updates the dedicated Transactions URL", async ({ page }) => {
+    test.setTimeout(180_000);
+    // Let the mocked client queries replace any fresh server-prefetched records.
+    await page.clock.setFixedTime(Date.now() + 10 * 60_000);
+    const transaction = {
+      id: "c77bff58-0bdf-4c4c-8efa-d2f8e897e776", accountId: "fixture-cash", kind: "expense",
+      amountMinor: 48_000, occurredAt: "2026-12-01T12:00:00.000Z", categoryId: "food",
+      merchantId: null, notes: "Full edit fixture", tagIds: [], excludeFromAnalyticsAndBudget: false,
+    };
+    const writes: string[] = [];
+    const lookups = {
+      moneyAccounts: [{ id: transaction.accountId, name: "Cash", currency: "VND", type: "cash", balanceMinor: 100_000 }],
+      moneyCategories: [{ id: "food", name: "Food", parentId: null, kind: "expense" }],
+      moneyMerchants: [], moneyTags: [], moneyTopAmounts: [],
+    };
+    await page.route("**/api/graphql", async (route) => {
+      const { query = "" } = route.request().postDataJSON();
+      if (/mutation MoneyTransaction(?:Create|Update|Delete)/.test(query)) {
+        writes.push(query);
+        await route.fulfill({ json: { errors: [{ message: "Unexpected transaction write" }] } });
+      } else if (query.includes("query MoneyTransactions")) {
+        await route.fulfill({ json: { data: {
+          moneyTransactions: { data: [transaction], total: 1, hasMore: false, page: 1, pageSize: 40 },
+        } } });
+      } else if (query.includes("query MoneyTransactionById")) {
+        await route.fulfill({ json: { data: { moneyTransaction: transaction } } });
+      } else if (/query Money(?:AnalyticsChart|Form)Lookups/.test(query)) {
+        await route.fulfill({ json: { data: lookups } });
+      } else {
+        await route.fallback();
+      }
+    });
+
+    const row = page.getByRole("button", { name: /^Full edit fixture/ });
+    const item = page.getByRole("listitem").filter({ has: row });
+    const editor = item.getByRole("region", { name: "Edit transaction" });
+    async function openEditor(returnTo?: string) {
+      const original = await item.elementHandle();
+      await row.click();
+      const link = item.getByRole("link", { name: "Full edit" });
+      const params = new URLSearchParams({ view: "transactions", edit: transaction.id });
+      if (returnTo) params.set("returnTo", returnTo);
+      await expect(link).toHaveAttribute("href", `/money?${params}`);
+      await link.click();
+      await expect(editor.getByRole("button", { name: "Cancel" })).toBeVisible();
+      await expect(item.getByRole("heading", { name: "Quick add transaction" })).toHaveCount(0);
+      await expect(editor.getByRole("button", { name: "Delete transaction", exact: true })).toHaveCount(0);
+      expect(await original?.evaluate((node) => node.isConnected && !!node.querySelector('section[aria-label="Edit transaction"]'))).toBe(true);
+      return original;
+    }
+
+    for (const [path, command] of [["/money", ""], ["/money", "a cash"], ["/money", "c food"], ["/money/bills", ""], ["/money/savings", ""]]) {
+      await gotoAppPath(page, path);
+      await expectMoneyWorkspaceReady(page);
+      if (command) await page.getByRole("textbox", { name: "Money command bar" }).fill(command);
+      const originalUrl = page.url();
+      const historyLength = await page.evaluate(() => history.length);
+      await openEditor(path === "/money" ? undefined : path);
+      await expect(page).toHaveURL(originalUrl);
+      await editor.getByRole("button", { name: "Cancel" }).click();
+      await expect(editor).toHaveCount(0);
+      await expect(page).toHaveURL(originalUrl);
+      expect(await page.evaluate(() => history.length)).toBe(historyLength);
+    }
+
+    await gotoAppPath(page, "/money?view=transactions");
+    const originalUrl = page.url();
+    const original = await openEditor();
+    await expect(page).toHaveURL((url) => url.searchParams.get("edit") === transaction.id);
+    await page.goBack();
+    await expect(page).toHaveURL(originalUrl);
+    await expect(editor).toHaveCount(0);
+    expect(await original?.evaluate((node) => node.isConnected)).toBe(true);
+    await page.goForward();
+    await expect(editor.getByRole("button", { name: "Cancel" })).toBeVisible();
+    await editor.getByRole("button", { name: "Cancel" }).click();
+    await expect(page).toHaveURL(originalUrl);
+    await expect(editor).toHaveCount(0);
+    expect(writes).toEqual([]);
+  });
+
+  test("mobile command text stays beside the badge as the same input changes modes", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 820 });
+    await gotoAppPath(page, "/money?view=transactions");
+    const bar = page.getByRole("region", { name: "Money command bar" });
+    const input = bar.getByRole("textbox", { name: "Money command bar" });
+    const original = await input.elementHandle();
+    for (const [value, mode] of [["", "Transactions"], ["a", "Accounts"], ["t", "Transactions"]]) {
+      if (value) await input.fill(value);
+      const badge = bar.getByTitle(mode, { exact: true });
+      await expect(badge).toBeVisible();
+      const badgeBox = (await badge.boundingBox())!;
+      const inputBox = (await input.boundingBox())!;
+      expect(inputBox.x + inputBox.width).toBeLessThanOrEqual(badgeBox.x);
+      expect(inputBox.width).toBeGreaterThan(120);
+      expect(await original?.evaluate((node) => node === document.getElementById("money-command-input"))).toBe(true);
+    }
+    await expect(input).toBeFocused();
+    await expect(bar.getByRole("button", { name: "Clear command" })).toBeVisible();
+  });
+
+  test("legacy edit opens an off-page record inside Transactions", async ({ page }) => {
+    const id = "c77bff58-0bdf-4c4c-8efa-d2f8e897e776";
+    const transaction = {
+      id, kind: "expense", occurredAt: "2026-12-01T12:00:00.000Z",
+      accountId: "fixture-cash", amountMinor: 48_000,
+      notes: "Fixture groceries", categoryId: null, merchantId: null,
+      tagIds: [], excludeFromAnalyticsAndBudget: false,
+    };
+    const edits: unknown[] = [];
+    await page.route("**/api/graphql", async (route) => {
+      const { query, variables } = route.request().postDataJSON();
+      if (query?.includes("query MoneyTransactionById")) {
+        await route.fulfill({ json: { data: { moneyTransaction: variables.id === id ? transaction : null } } });
+      } else if (query?.includes("query MoneyFormLookups")) {
+        await route.fulfill({ json: { data: {
+          moneyAccounts: [{ id: transaction.accountId, name: "Cash", type: "cash", currency: "VND", balanceMinor: 250_000 }],
+          moneyCategories: [],
+          moneyMerchants: [{ id: "fixture-merchant", name: "Corner shop" }],
+          moneyTags: [{ id: "fixture-tag", name: "Groceries" }],
+          moneyTopAmounts: [],
+        } } });
+      } else if (query?.includes("mutation MoneyTransactionUpdate")) {
+        edits.push(variables);
+        await route.fulfill({ json: { data: { moneyTransactionUpdate: transaction } } });
+      } else {
+        await route.fallback();
+      }
+    });
+    await gotoAppPath(page, `/money/transactions/${id}?returnTo=%2Fmoney%2Fbills`);
+    await expect(page).toHaveURL(new RegExp(`edit=${id}.*returnTo=%2Fmoney%2Fbills`));
+    const item = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: /^Fixture groceries/ }) });
+    const editor = item.getByRole("region", { name: "Edit transaction" });
+    await expect(editor.getByRole("button", { name: "Save changes" })).toBeVisible();
+    await page.reload();
+    await editor.getByRole("button", { name: "All fields" }).click();
+    await editor.getByRole("radio", { name: /Select other merchant/i }).click();
+    await editor.getByRole("option", { name: "Corner shop" }).click();
+    await editor.getByText("Groceries", { exact: true }).click();
+    await editor.getByText("Exclude from Analytics and budget", { exact: true }).click();
+    await expect(editor.getByRole("checkbox", { name: "Groceries" })).toBeChecked();
+    await expect(editor.getByRole("checkbox", { name: "Exclude from Analytics and budget" })).toBeChecked();
+    await expect(editor.getByLabel("Notes")).toHaveValue("Fixture groceries");
+    await editor.getByLabel("Notes").fill("Updated fixture groceries");
+    await editor.getByRole("button", { name: "Save changes" }).click();
+    await expect(page).toHaveURL(/\/money\/bills$/);
+    expect(edits).toEqual([expect.objectContaining({ id, input: expect.objectContaining({
+      notes: "Updated fixture groceries",
+      merchantId: "fixture-merchant",
+      tagIds: ["fixture-tag"],
+      excludeFromAnalyticsAndBudget: true,
+    }) })]);
+  });
+
+
+  test("selection and Quick category remain centered in both themes", async ({ page }, testInfo) => {
+    const seed = {
+      id: "fixture-transaction", accountId: "fixture-cash", kind: "expense",
+      amountMinor: 48_000, occurredAt: "2026-12-01T12:00:00.000Z",
+      categoryId: "", merchantId: null, notes: "Widget styling fixture",
+      tagIds: [], excludeFromAnalyticsAndBudget: false,
+    };
+    await page.route("**/api/graphql", async (route) => {
+      const { query, variables } = route.request().postDataJSON();
+      if (query?.includes("query MoneyAnalyticsChartLookups")) {
+        await route.fulfill({ json: { data: {
+          moneyAccounts: [{ id: seed.accountId, name: "Cash", currency: "VND", type: "cash", balanceMinor: 100_000 }],
+          moneyCategories: [{ id: "food", name: "Food", parentId: null, kind: "expense" }],
+          moneyTags: [],
+        } } });
+      } else if (query?.includes("query MoneyTransactions")) {
+        await route.fulfill({ json: { data: {
+          moneyTransactions: { data: [{ ...seed }], total: 1, hasMore: false, page: 1, pageSize: 40 },
+        } } });
+      } else if (query?.includes("mutation MoneyTransactionUpdate")) {
+        seed.categoryId = variables.input.categoryId;
+        await route.fulfill({ json: { data: { moneyTransactionUpdate: { ...seed } } } });
+      } else {
+        await route.fallback();
+      }
+    });
+    for (const theme of ["light", "dark"]) {
+      seed.categoryId = "";
+      await gotoAppPath(page, "/settings");
+      const appearance = page.getByRole("radiogroup", { name: "Appearance mode" });
+      await appearance.getByRole("radio", { name: theme === "dark" ? "Dark" : "Light" }).click();
+      await gotoAppPath(page, "/money?view=transactions");
+      if (theme === "dark") await expect(page.locator("html")).toHaveClass(/(?:^|\s)dark(?:\s|$)/);
+      else await expect(page.locator("html")).not.toHaveClass(/(?:^|\s)dark(?:\s|$)/);
+      await page.getByRole("button", { name: "Filters & actions" }).click();
+
+      for (const label of ["Select", "Done"]) {
+        const button = page.getByRole("button", { name: label, exact: true });
+        await expect(button).toBeVisible();
+        const offset = await button.evaluate((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          const text = range.getBoundingClientRect();
+          const box = element.getBoundingClientRect();
+          return Math.abs(text.y + text.height / 2 - box.y - box.height / 2);
+        });
+        expect(offset).toBeLessThanOrEqual(2);
+        await testInfo.attach(`${theme}-${label}`, { body: await button.screenshot(), contentType: "image/png" });
+        await button.click();
+      }
+
+      const row = page.getByRole("button", { name: /^Widget styling fixture/ });
+      await row.click();
+      const category = page.getByRole("combobox", { name: "Quick category" });
+      await expect(category).toHaveValue("");
+      expect(await category.evaluate((element) => getComputedStyle(element).paddingBlock)).toBe("0px");
+      await testInfo.attach(`${theme}-uncategorized`, { body: await category.screenshot(), contentType: "image/png" });
+      await category.focus();
+      await category.press("f");
+      await expect(category).toHaveValue("food");
+      await testInfo.attach(`${theme}-category`, { body: await category.screenshot(), contentType: "image/png" });
+    }
+  });
+
 });

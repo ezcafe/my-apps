@@ -1,9 +1,11 @@
 "use client";
 
+import { MoneyWidgetFiltersButton } from "@/components/money-widget-filters-button";
+
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   AnalyticsFiltersValue,
@@ -17,6 +19,7 @@ import { AnalyticsEmptyState } from "@/components/analytics-empty-state";
 import { MoneyTransactionStreamSkeleton } from "@/components/money-analytics-skeleton";
 import { useNotify } from "@/components/notification-provider";
 import { useTheme } from "@/components/theme-provider";
+import { TransactionEditFormLazy } from "@/components/transaction-edit-form-lazy";
 import { TransactionSelectionBar } from "@/components/transaction-selection-bar";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -33,6 +36,7 @@ import {
   moneyCategoryLabel,
   type MoneyCategoryRow,
 } from "@/lib/money-category-ui";
+import { moneyFullEditHistoryUrl, moneyHomeUrl, moneyTransactionEditUrl, resolveMoneyEditReturn } from "@/lib/money-home-url";
 import { MONEY_COLD_INSIGHTS_TRANSACTIONS_EMPTY } from "@/lib/money-cold-path-copy";
 import {
   MONEY_TRANSACTION_CREATE_MUTATION,
@@ -43,6 +47,7 @@ import type { MoneyLedgerEmptyState } from "@/lib/money-ledger-presets";
 import {
   invalidateMoneyWorkspaceQueries,
   moneyTransactionsQueryOptions,
+  moneyTransactionQueryOptions,
 } from "@/lib/money-query-options";
 import { moneyQuickPickChipCls } from "@/lib/money-quick-pick-chip-cls";
 import {
@@ -111,6 +116,9 @@ export function MoneyTransactionStream({
   emptyState,
   filters,
   onExportCsv,
+  syncEditUrl = false,
+  editId: linkedEditId,
+  editReturnTo,
 }: {
   filterQuery: string;
   activeWorkspaceId: string;
@@ -123,8 +131,13 @@ export function MoneyTransactionStream({
   emptyState?: MoneyLedgerEmptyState;
   filters?: MoneyStreamFiltersProps;
   onExportCsv?: () => void;
+  syncEditUrl?: boolean;
+  editId?: string;
+  editReturnTo?: string;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const rowEditReturnTo = pathname === "/money" ? undefined : pathname;
   const queryClient = useQueryClient();
   const notify = useNotify();
   const { resolved, style } = useTheme();
@@ -133,6 +146,34 @@ export function MoneyTransactionStream({
   const [mode, setMode] = useState<StreamFilterMode>("all");
   const [search, setSearch] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [localEditId, setLocalEditId] = useState<string | null>(null);
+  const [dismissedLinkedEditId, setDismissedLinkedEditId] = useState<string>();
+  const editHistory = useRef<{ id: string; href: string } | null>(null);
+  const editId = localEditId ?? (linkedEditId === dismissedLinkedEditId ? undefined : linkedEditId);
+
+  useEffect(() => {
+    if (!syncEditUrl) return;
+    const restoreEditor = () => {
+      const entry = editHistory.current;
+      const { pathname, search, hash } = window.location;
+      const currentUrl = pathname + search + hash;
+      setLocalEditId(entry && currentUrl === entry.href ? entry.id : null);
+    };
+    window.addEventListener("popstate", restoreEditor);
+    return () => window.removeEventListener("popstate", restoreEditor);
+  }, [syncEditUrl]);
+
+  const openEdit = (event: MouseEvent<HTMLAnchorElement>, id: string) => {
+    if (event.defaultPrevented || event.button !== 0 ||
+      event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    setLocalEditId(id);
+    const href = syncEditUrl && moneyFullEditHistoryUrl(new URL(window.location.href), id);
+    if (!href) return;
+    editHistory.current = { id, href };
+    if (localEditId || linkedEditId) window.history.replaceState(null, "", href);
+    else window.history.pushState(null, "", href);
+  };
   const [busyId, setBusyId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [actionsOpen, setActionsOpen] = useState(false);
@@ -156,6 +197,29 @@ export function MoneyTransactionStream({
       Boolean(activeWorkspaceId) && (!deferFetchUntilVisible || isInView),
   });
 
+  const rowsContainEdit = transactionsQuery.data?.data.some((row) => row.id === editId);
+  const editQuery = useQuery({
+    ...moneyTransactionQueryOptions(activeWorkspaceId, editId ?? ""),
+    enabled: Boolean(activeWorkspaceId && editId),
+  });
+  const closeEdit = (deleted = false) => {
+    setLocalEditId(null);
+    if (linkedEditId) {
+      // Stop reading the record while the linked route is being replaced.
+      setDismissedLinkedEditId(linkedEditId);
+      router.replace(resolveMoneyEditReturn(editReturnTo));
+    } else if (localEditId && editHistory.current?.id === localEditId) {
+      if (deleted) {
+        editHistory.current = null;
+        const current = new URL(window.location.href);
+        if (current.searchParams.get("edit") !== localEditId) return;
+        const href = moneyFullEditHistoryUrl(current, null);
+        if (href) window.history.replaceState(null, "", href);
+      }
+      window.history.back();
+    }
+  };
+
   const accountById = useMemo(
     () => new Map(accounts.map((a) => [a.id, a])),
     [accounts],
@@ -169,15 +233,22 @@ export function MoneyTransactionStream({
 
   const enrichedRows = useMemo(() => {
     const raw = transactionsQuery.data?.data ?? [];
-    return raw.map((row) => ({
+    const rows = editQuery.data && !rowsContainEdit ? [editQuery.data, ...raw] : raw;
+    return rows.map((row) => ({
       ...row,
       accountName: accountById.get(row.accountId)?.name ?? null,
     }));
-  }, [transactionsQuery.data?.data, accountById]);
+  }, [transactionsQuery.data?.data, accountById, editQuery.data, rowsContainEdit]);
 
   const filteredRows = useMemo(
-    () => filterStreamMode(enrichedRows, mode, search),
-    [enrichedRows, mode, search],
+    () => {
+      const filtered = filterStreamMode(enrichedRows, mode, search);
+      const editing = enrichedRows.find((row) => row.id === editId);
+      return editing && !filtered.some((row) => row.id === editId)
+        ? [...filtered, editing]
+        : filtered;
+    },
+    [editId, enrichedRows, mode, search],
   );
 
   const todayKey = new Date().toISOString().slice(0, 10);
@@ -254,6 +325,7 @@ export function MoneyTransactionStream({
         await moneyGraphQLRequest(MONEY_TRANSACTION_DELETE_MUTATION, {
           id: rowId,
         });
+        if (rowId === editId) closeEdit(true);
         await invalidateMoneyWorkspaceQueries(queryClient);
         setExpandedId((cur) => (cur === rowId ? null : cur));
         setSelectedIds((prev) => {
@@ -280,7 +352,9 @@ export function MoneyTransactionStream({
           moneyGraphQLRequest(MONEY_TRANSACTION_DELETE_MUTATION, { id }),
         ),
       );
-      const failed = results.filter((r) => r.status === "rejected").length;
+      const deletedIds = ids.filter((_, index) => results[index].status === "fulfilled");
+      const failed = ids.length - deletedIds.length;
+      if (editId && deletedIds.includes(editId)) closeEdit(true);
       await invalidateMoneyWorkspaceQueries(queryClient);
       clearSelection();
       setDeleteConfirm(null);
@@ -305,7 +379,7 @@ export function MoneyTransactionStream({
   const handleBulkEditTrigger = useCallback(() => {
     if (selectedIds.size === 1) {
       const id = [...selectedIds][0];
-      if (id) router.push(`/money/transactions/${id}`);
+      if (id) router.push(moneyTransactionEditUrl(id));
       return;
     }
     if (selectedIds.size > 1) {
@@ -323,23 +397,15 @@ export function MoneyTransactionStream({
   const showFiltersDisclosure = !compact || Boolean(filters);
 
   return (
-    <div ref={viewportRef} className="space-y-4">
+    <div ref={viewportRef} className="grid gap-6">
       {showFiltersDisclosure ? (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              aria-expanded={actionsOpen}
-              onClick={() => setActionsOpen((o) => !o)}
-              className="fx-press inline-flex h-9 w-44 shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-[var(--radius-sm)] border border-border bg-surface px-3 py-1.5 text-sm font-medium text-foreground transition-colors duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span>Filters &amp; actions</span>
-              {disclosureBadgeCount > 0 ? (
-                <span className="rounded-[var(--radius-sm)] bg-accent/15 px-1.5 py-0.5 text-sm font-medium text-accent tabular-nums">
-                  {disclosureBadgeCount}
-                </span>
-              ) : null}
-            </button>
+            <MoneyWidgetFiltersButton
+              expanded={actionsOpen}
+              onToggle={() => setActionsOpen((open) => !open)}
+              count={disclosureBadgeCount}
+            />
           </div>
 
           {actionsOpen ? (
@@ -414,10 +480,8 @@ export function MoneyTransactionStream({
                           });
                         }}
                         className={cn(
-                          "fx-press inline-flex min-h-9 items-center rounded-[var(--radius-sm)] px-2.5 text-sm font-medium transition-colors",
-                          selectionMode
-                            ? "bg-muted-surface text-foreground"
-                            : "text-muted hover:text-foreground",
+                          moneyQuickPickChipCls(selectionMode),
+                          "h-9! justify-center py-0 leading-normal",
                         )}
                       >
                         {selectionMode ? "Done" : "Select"}
@@ -481,8 +545,16 @@ export function MoneyTransactionStream({
         <Alert variant="error" title="Couldn’t load stream" description={loadErr} />
       ) : null}
 
-      {transactionsQuery.isLoading ? (
-        <MoneyTransactionStreamSkeleton compact={compact} />
+      {editId && !rowsContainEdit && !editQuery.data ? (
+        editQuery.isPending ? (
+          <p className="text-sm text-muted" role="status">Loading transaction…</p>
+        ) : (
+          <Alert variant="error" title="Couldn’t load transaction" description={queryErrorMessage(editQuery.error) ?? "Transaction not found"} />
+        )
+      ) : null}
+
+      {transactionsQuery.isLoading && !editQuery.data ? (
+        <MoneyTransactionStreamSkeleton compact={compact} showFilters={false} />
       ) : groups.length === 0 ? (
         <AnalyticsEmptyState
           title={emptyState?.title ?? MONEY_COLD_INSIGHTS_TRANSACTIONS_EMPTY.title}
@@ -492,16 +564,16 @@ export function MoneyTransactionStream({
           }
           action={
             emptyState?.primaryAction ?? {
-              href: "/money/new",
+              href: moneyHomeUrl("quick-add"),
               label: "New transaction",
             }
           }
         />
       ) : (
-        <div className="divide-y divide-border overflow-clip rounded-[var(--radius-md)] border border-border bg-surface">
+        <div className="grid gap-6">
           {groups.map((group) => (
-            <section key={group.dateKey} aria-label={group.label}>
-              <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-surface/95 px-4 py-2 text-sm font-medium backdrop-blur-sm">
+            <section key={group.dateKey} aria-label={group.label} className="overflow-clip rounded-[var(--radius-md)] border border-border bg-surface">
+              <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-muted-surface px-4 py-2 text-sm font-semibold backdrop-blur-sm">
                 <span className="text-muted">{group.label}</span>
                 <span
                   className={cn(
@@ -533,7 +605,8 @@ export function MoneyTransactionStream({
                     : 4;
                   const dotColor = colorByIndex(resolved, dotIdx, style);
                   const title = row.notes?.trim() || catLabel;
-                  const isExpanded = expandedId === row.id;
+                  const isEditing = editId === row.id;
+                  const isExpanded = isEditing || expandedId === row.id;
                   const isBusy = busyId === row.id;
                   const isSelected = selectedIds.has(row.id);
                   const kindCategories =
@@ -553,11 +626,10 @@ export function MoneyTransactionStream({
                         ) : null}
                         <button
                           type="button"
-                          onClick={() =>
-                            setExpandedId((cur) =>
-                              cur === row.id ? null : row.id,
-                            )
-                          }
+                          onClick={() => {
+                            if (isEditing) closeEdit();
+                            else setExpandedId((cur) => cur === row.id ? null : row.id);
+                          }}
                           aria-expanded={isExpanded}
                           className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left transition-[color,opacity] duration-150 hover:opacity-90 focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring"
                         >
@@ -596,8 +668,9 @@ export function MoneyTransactionStream({
                       </div>
 
                       <div
+                        inert={!isExpanded}
                         className={cn(
-                          "grid transition-[grid-template-rows,opacity] duration-200",
+                          "grid transition-[grid-template-rows,opacity] duration-200 motion-reduce:transition-none",
                           isExpanded
                             ? "mt-3 grid-rows-[1fr] opacity-100"
                             : "grid-rows-[0fr] opacity-0",
@@ -617,7 +690,7 @@ export function MoneyTransactionStream({
                                       e.target.value,
                                     )
                                   }
-                                  className="h-9 text-sm"
+                                  className="h-9 rounded-[var(--radius-sm)]! bg-surface! py-0! pl-3! pr-7! text-sm! leading-normal"
                                 >
                                   <option value="">Uncategorized</option>
                                   {kindCategories.map((c) => (
@@ -653,13 +726,23 @@ export function MoneyTransactionStream({
                                 Delete
                               </Button>
                             </div>
-                            <Link
-                              href={`/money/transactions/${row.id}`}
+                            {!isEditing ? <Link
+                              href={moneyTransactionEditUrl(row.id, rowEditReturnTo)}
+                              onClick={(event) => openEdit(event, row.id)}
                               className="text-sm font-medium text-accent underline-offset-2 hover:underline"
                             >
                               Full edit
-                            </Link>
+                            </Link> : null}
                           </div>
+                          {isEditing ? (
+                            <section className="mt-6 border-t border-border pt-6" aria-label="Edit transaction">
+                              <TransactionEditFormLazy
+                                key={`${activeWorkspaceId}:${row.id}`}
+                                transactionId={row.id}
+                                onClose={() => closeEdit()}
+                              />
+                            </section>
+                          ) : null}
                         </div>
                       </div>
                     </li>
