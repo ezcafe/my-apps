@@ -30,6 +30,15 @@ const reportsWidgetSrc = readFileSync(
   resolve("components/money-command-reports-widget.tsx"),
   "utf8",
 );
+const globalsCssSrc = readFileSync(resolve("app/globals.css"), "utf8");
+const microinteractionsSrc = readFileSync(
+  resolve("lib/microinteractions.ts"),
+  "utf8",
+);
+const analyticsFiltersSrc = readFileSync(
+  resolve("components/analytics-filters.tsx"),
+  "utf8",
+);
 
 describe("MoneyCommandCenterSkeleton SSR & parity", () => {
   it("exports MoneyCommandCenterSkeleton and renders centered 2036 command skeleton", () => {
@@ -111,5 +120,111 @@ describe("/money entry page wiring", () => {
   it("renders MoneyCommandCenter while keeping SSR prefetchMoneyLedger", () => {
     assert.match(pageSrc, /<MoneyCommandCenter/);
     assert.match(pageSrc, /prefetchMoneyLedger/);
+  });
+});
+
+describe("MoneyCommandCenter 2036 device & craft upgrade", () => {
+  it("uses @container and fluid cqi clamp padding with skeleton and foldable parity", () => {
+    assert.match(commandCenterSrc, /@container\b/);
+    assert.match(commandCenterSrc, /p-\[clamp\(0\.75rem,2\.5cqi,1\.25rem\)\]/);
+    assert.doesNotMatch(commandCenterSrc, /p-3 sm:p-4/);
+    assert.match(commandCenterSrc, /money-foldable-safe/);
+
+    const html = renderToStaticMarkup(createElement(MoneyCommandCenterSkeleton));
+    assert.match(html, /@container/);
+    assert.match(html, /p-\[clamp\(0\.75rem,2\.5cqi,1\.25rem\)\]/);
+    assert.doesNotMatch(skeletonSrc, /p-3 sm:p-4/);
+    assert.match(html, /money-foldable-safe/);
+  });
+
+  it("wires withViewTransition and prefersReducedMotion with a single money-command-content wrapper", () => {
+    assert.match(commandCenterSrc, /withViewTransition/);
+    assert.match(commandCenterSrc, /prefersReducedMotion/);
+    assert.match(
+      commandCenterSrc,
+      /viewTransitionName:\s*"money-command-content"/,
+    );
+  });
+
+  it("registers global / and Cmd/Ctrl+K shortcut listener ignoring editable targets", () => {
+    assert.match(commandCenterSrc, /window\.addEventListener\("keydown"/);
+    assert.match(commandCenterSrc, /isContentEditable/);
+    assert.match(commandCenterSrc, /metaKey \|\| e\.ctrlKey/);
+    assert.match(commandCenterSrc, /getElementById\("money-command-input"\)/);
+  });
+
+  it("adapts quick-jump chip hit targets and kbd hints for coarse pointers", () => {
+    assert.match(commandCenterSrc, /\[@media\(pointer:coarse\)\]:min-h-11/);
+    assert.match(
+      commandCenterSrc,
+      /\[@media\(pointer:coarse\)_and_\(hover:none\)\]:hidden/,
+    );
+  });
+
+  it("defines P3 oklch, high-contrast, forced-colors, foldable segments, and view-transition rules in globals.css", () => {
+    assert.match(globalsCssSrc, /@media\s*\(color-gamut:\s*p3\)/);
+    assert.match(globalsCssSrc, /oklch\(/);
+    assert.match(globalsCssSrc, /@media\s*\(prefers-contrast:\s*more\)/);
+    assert.match(globalsCssSrc, /@media\s*\(forced-colors:\s*active\)/);
+    assert.match(
+      globalsCssSrc,
+      /@media\s*\(horizontal-viewport-segments:\s*2\)/,
+    );
+    assert.match(globalsCssSrc, /viewport-segment-width/);
+    assert.match(globalsCssSrc, /\.money-foldable-safe/);
+    assert.match(
+      globalsCssSrc,
+      /::view-transition-old\(money-command-content\)/,
+    );
+    assert.match(
+      globalsCssSrc,
+      /::view-transition-new\(money-command-content\)/,
+    );
+  });
+
+  it("left-aligns empty hints (No merchants, No tags, No recurring templates) in FilterCheckboxList", () => {
+    assert.match(
+      analyticsFiltersSrc,
+      /<p className="px-2 py-3 text-left text-sm text-muted">\{emptyHint\}<\/p>/,
+    );
+  });
+
+  it("uses fixed size on Filters & actions buttons across Accounts, Categories, and Stream", () => {
+    const fixedCls =
+      /h-9 w-44 shrink-0 items-center justify-between gap-2 whitespace-nowrap/;
+    const ccMatches = commandCenterSrc.match(
+      /h-9 w-44 shrink-0 items-center justify-between gap-2 whitespace-nowrap[\s\S]{0,300}?Filters &amp; actions/g,
+    );
+    assert.equal(ccMatches?.length, 2);
+    assert.match(
+      streamSrc,
+      /h-9 w-44 shrink-0 items-center justify-between gap-2 whitespace-nowrap[\s\S]{0,300}?Filters &amp; actions/,
+    );
+    assert.match(commandCenterSrc, fixedCls);
+  });
+
+  it("uses inline calendar directly in Date range for From and To instead of native input[type=date]", () => {
+    assert.doesNotMatch(analyticsFiltersSrc, /type="date"/);
+    assert.match(analyticsFiltersSrc, /MoneyInlineDateRangeCalendar/);
+    assert.doesNotMatch(analyticsFiltersSrc, /MoneyDatePicker/);
+  });
+
+  it("prevents View Transition snapshot stretching and double-animation on money-command-content", () => {
+    assert.match(
+      globalsCssSrc,
+      /::view-transition-image-pair\(money-command-content\)[\s\S]*overflow:\s*clip/,
+    );
+    assert.match(
+      globalsCssSrc,
+      /::view-transition-old\(money-command-content\)[\s\S]*height:\s*auto/,
+    );
+    assert.match(globalsCssSrc, /@keyframes money-vt-out/);
+    assert.match(globalsCssSrc, /@keyframes money-vt-in/);
+    assert.match(
+      commandCenterSrc,
+      /viewTransitionName:\s*"money-command-content"/,
+    );
+    assert.match(commandCenterSrc, /\[contain:layout_style\]/);
+    assert.match(microinteractionsSrc, /flushSync/);
   });
 });

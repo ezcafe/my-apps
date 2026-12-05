@@ -331,7 +331,7 @@ export function MoneyTransactionStream({
               type="button"
               aria-expanded={actionsOpen}
               onClick={() => setActionsOpen((o) => !o)}
-              className="fx-press inline-flex min-h-9 items-center gap-2 rounded-[var(--radius-sm)] border border-border bg-surface px-3 py-1.5 text-sm font-medium text-foreground transition-colors duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring"
+              className="fx-press inline-flex h-9 w-44 shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-[var(--radius-sm)] border border-border bg-surface px-3 py-1.5 text-sm font-medium text-foreground transition-colors duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span>Filters &amp; actions</span>
               {disclosureBadgeCount > 0 ? (

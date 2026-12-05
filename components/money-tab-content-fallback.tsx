@@ -6,7 +6,7 @@ import { cn } from "@/lib/cn";
 export function MoneyTabContentFallback() {
   return (
     <div
-      className={cn(SHELL_FULL_SPAN, "mx-auto w-full max-w-3xl space-y-6")}
+      className={cn(SHELL_FULL_SPAN, "@container money-foldable-safe mx-auto w-full max-w-3xl space-y-6 p-[clamp(0.75rem,2.5cqi,1.25rem)]")}
       aria-busy="true"
       aria-live="polite"
       aria-label="Loading settings content"

@@ -654,9 +654,9 @@ export function MoneyCommandCenterSkeleton() {
       aria-live="polite"
       aria-label="Loading Money command center"
     >
-      <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+      <div className="money-foldable-safe mx-auto flex w-full max-w-4xl @container flex-col gap-6">
         <div
-          className="rounded-[var(--radius-md)] border border-border bg-surface p-3 sm:p-4"
+          className="rounded-[var(--radius-md)] border border-border bg-surface p-[clamp(0.75rem,2.5cqi,1.25rem)]"
           aria-hidden
         >
           <Skeleton className="h-12 w-full rounded-[var(--radius-md)]" />

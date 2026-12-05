@@ -365,6 +365,56 @@
   --signal-debt: #f87171;
 }
 
+/* ---- 2036 Wide-Gamut (Display P3) & Accessibility Media Queries ---- */
+@media (color-gamut: p3) {
+  :root[data-style="2036"],
+  :root:not([data-style]) {
+    --accent: oklch(0.58 0.145 182);
+    --accent-hover: oklch(0.5 0.14 182);
+    --ring: oklch(0.58 0.145 182);
+  }
+
+  :root[data-style="2036"].dark,
+  :root:not([data-style]).dark {
+    --accent: oklch(0.79 0.155 178);
+    --accent-hover: oklch(0.85 0.14 178);
+    --ring: oklch(0.79 0.155 178);
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root[data-style="2036"],
+  :root:not([data-style]) {
+    --border: rgb(0 0 0 / 0.28);
+    --muted: #334155;
+  }
+
+  :root[data-style="2036"].dark,
+  :root:not([data-style]).dark {
+    --border: rgb(255 255 255 / 0.28);
+    --muted: #cbd5e1;
+  }
+}
+
+@media (forced-colors: active) {
+  :root[data-style="2036"],
+  :root:not([data-style]),
+  :root[data-style="2036"].dark,
+  :root:not([data-style]).dark {
+    forced-color-adjust: auto;
+    --background: Canvas;
+    --foreground: CanvasText;
+    --surface: Canvas;
+    --muted-surface: Canvas;
+    --muted: GrayText;
+    --border: CanvasText;
+    --accent: Highlight;
+    --accent-hover: Highlight;
+    --accent-foreground: HighlightText;
+    --ring: Highlight;
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -472,17 +522,79 @@ dialog::backdrop {
   }
 }
 
-/* View Transitions: shell route crossfade */
+/* View Transitions: shell route crossfade & Money command center mode switch */
+@keyframes money-vt-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes money-vt-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: 0.22s;
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+::view-transition-group(money-command-content) {
+  animation-duration: 0.2s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-image-pair(money-command-content) {
+  overflow: clip;
+  align-items: start;
+}
+
+::view-transition-old(money-command-content),
+::view-transition-new(money-command-content) {
+  height: auto;
+  width: 100%;
+  object-fit: none;
+  object-position: top center;
+}
+
+::view-transition-old(money-command-content) {
+  animation: money-vt-out 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+::view-transition-new(money-command-content) {
+  animation: money-vt-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(root),
-  ::view-transition-new(root) {
+  ::view-transition-new(root),
+  ::view-transition-group(money-command-content),
+  ::view-transition-old(money-command-content),
+  ::view-transition-new(money-command-content) {
     animation-duration: 0.001ms !important;
+  }
+}
+
+@media (horizontal-viewport-segments: 2) {
+  .money-foldable-safe {
+    max-width: env(viewport-segment-width 0 0);
+    margin-inline-start: 0;
+    padding-inline-end: max(
+      0.75rem,
+      calc(env(viewport-segment-left 1 0) - env(viewport-segment-width 0 0))
+    );
   }
 }
 

@@ -73,6 +73,189 @@ function monthTitle(year: number, monthIndex: number): string {
   }).format(new Date(year, monthIndex, 1));
 }
 
+function MoneyCalendarGrid({
+  value,
+  rangeStart,
+  rangeEnd,
+  onSelect,
+  view,
+  onViewChange,
+}: {
+  value: string;
+  rangeStart?: string;
+  rangeEnd?: string;
+  onSelect: (date: string) => void;
+  view: { year: number; monthIndex: number };
+  onViewChange: (updater: (v: { year: number; monthIndex: number }) => { year: number; monthIndex: number }) => void;
+}) {
+  const cells = useMemo(
+    () => calendarMonthCells(view.year, view.monthIndex),
+    [view.year, view.monthIndex],
+  );
+
+  return (
+    <div className="grid gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          className="inline-flex size-11 items-center justify-center rounded-[var(--radius-sm)] text-foreground transition-[background-color] duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring fx-press"
+          aria-label="Previous month"
+          onClick={() =>
+            onViewChange((v) => addCalendarMonths(v.year, v.monthIndex, -1))
+          }
+        >
+          ‹
+        </button>
+        <p className="min-w-0 text-center text-sm font-medium">
+          {monthTitle(view.year, view.monthIndex)}
+        </p>
+        <button
+          type="button"
+          className="inline-flex size-11 items-center justify-center rounded-[var(--radius-sm)] text-foreground transition-[background-color] duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring fx-press"
+          aria-label="Next month"
+          onClick={() =>
+            onViewChange((v) => addCalendarMonths(v.year, v.monthIndex, 1))
+          }
+        >
+          ›
+        </button>
+      </div>
+      <div className="grid grid-cols-7 gap-1 text-center text-sm text-muted">
+        {CALENDAR_WEEKDAY_LABELS.map((d) => (
+          <span key={d}>{d}</span>
+        ))}
+      </div>
+      <div className="grid grid-cols-7 gap-1">
+        {cells.map((cell) => {
+          const isEndpoint =
+            cell.date === value ||
+            (Boolean(rangeStart) && cell.date === rangeStart) ||
+            (Boolean(rangeEnd) && cell.date === rangeEnd);
+          const inRange =
+            Boolean(rangeStart && rangeEnd) &&
+            cell.date > rangeStart! &&
+            cell.date < rangeEnd!;
+          return (
+            <button
+              key={cell.date}
+              type="button"
+              aria-pressed={isEndpoint}
+              onClick={() => onSelect(cell.date)}
+              className={cn(
+                "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-sm)] text-sm tabular-nums transition-[background-color,color] duration-150 focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring fx-press",
+                cell.inMonth ? "text-foreground" : "text-muted",
+                isEndpoint
+                  ? "bg-accent text-accent-foreground"
+                  : inRange
+                    ? "bg-[color-mix(in_oklab,var(--accent)_14%,var(--surface))] text-foreground"
+                    : "hover:bg-muted-surface",
+              )}
+            >
+              {Number(cell.date.slice(8, 10))}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Inline From/To calendar for the Date range filter popover (no nested popover). */
+export function MoneyInlineDateRangeCalendar({
+  fromDate,
+  toDate,
+  onChange,
+  className,
+}: {
+  fromDate: string;
+  toDate: string;
+  onChange: (next: { fromDate: string; toDate: string }) => void;
+  className?: string;
+}) {
+  const { formatDate } = useFormatDate();
+  const [activeField, setActiveField] = useState<"from" | "to">("from");
+  const activeValue = activeField === "from" ? fromDate : toDate;
+  const initial = parseLocalDateString(activeValue) ?? new Date();
+  const [view, setView] = useState(() => ({
+    year: initial.getFullYear(),
+    monthIndex: initial.getMonth(),
+  }));
+
+  const switchField = (field: "from" | "to") => {
+    setActiveField(field);
+    const d = parseLocalDateString(field === "from" ? fromDate : toDate);
+    if (d) {
+      setView({ year: d.getFullYear(), monthIndex: d.getMonth() });
+    }
+  };
+
+  const handleSelectDate = (date: string) => {
+    if (activeField === "from") {
+      onChange({
+        fromDate: date,
+        toDate: toDate && date > toDate ? date : toDate,
+      });
+      setActiveField("to");
+      return;
+    }
+    onChange({
+      fromDate: fromDate && date < fromDate ? date : fromDate,
+      toDate: date,
+    });
+  };
+
+  return (
+    <div className={cn("grid gap-3", className)}>
+      <div
+        role="tablist"
+        aria-label="Date range bounds"
+        className="grid grid-cols-2 gap-2"
+      >
+        {(
+          [
+            { id: "from", label: "From", date: fromDate },
+            { id: "to", label: "To", date: toDate },
+          ] as const
+        ).map((tab) => {
+          const active = activeField === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => switchField(tab.id)}
+              className={cn(
+                "fx-press flex min-h-9 flex-col items-start rounded-[var(--radius-sm)] border px-2.5 py-1.5 text-left transition-[border-color,background-color,color] duration-150 focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring",
+                active
+                  ? "border-accent bg-[color-mix(in_oklab,var(--accent)_16%,var(--surface))] text-foreground"
+                  : "border-border bg-background text-muted hover:border-foreground/30 hover:text-foreground",
+              )}
+            >
+              <span className="text-sm font-medium">{tab.label}</span>
+              <span className="text-sm tabular-nums text-foreground">
+                {tab.date
+                  ? formatDate(tab.date, { omitYearIfCurrent: true })
+                  : "Select date"}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="rounded-[var(--radius-sm)] border border-border bg-background p-2">
+        <MoneyCalendarGrid
+          value={activeValue}
+          rangeStart={fromDate}
+          rangeEnd={toDate}
+          onSelect={handleSelectDate}
+          view={view}
+          onViewChange={setView}
+        />
+      </div>
+    </div>
+  );
+}
+
 export function MoneyDateQuickPick({
   value,
   onChange,
@@ -98,11 +281,6 @@ export function MoneyDateQuickPick({
     year: parsed.getFullYear(),
     monthIndex: parsed.getMonth(),
   }));
-
-  const cells = useMemo(
-    () => calendarMonthCells(view.year, view.monthIndex),
-    [view.year, view.monthIndex],
-  );
 
   const customLabel = customDate
     ? formatDate(customDate, { omitYearIfCurrent: true })
@@ -165,62 +343,15 @@ export function MoneyDateQuickPick({
                 }
                 className="w-[min(100vw-2rem,20rem)] p-3"
               >
-                <div className="grid gap-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      className="inline-flex size-11 items-center justify-center rounded-[var(--radius-sm)] text-foreground transition-[background-color] duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring fx-press"
-                      aria-label="Previous month"
-                      onClick={() =>
-                        setView((v) => addCalendarMonths(v.year, v.monthIndex, -1))
-                      }
-                    >
-                      ‹
-                    </button>
-                    <p className="min-w-0 text-center text-sm font-medium">
-                      {monthTitle(view.year, view.monthIndex)}
-                    </p>
-                    <button
-                      type="button"
-                      className="inline-flex size-11 items-center justify-center rounded-[var(--radius-sm)] text-foreground transition-[background-color] duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring fx-press"
-                      aria-label="Next month"
-                      onClick={() =>
-                        setView((v) => addCalendarMonths(v.year, v.monthIndex, 1))
-                      }
-                    >
-                      ›
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-7 gap-1 text-center text-sm text-muted">
-                    {CALENDAR_WEEKDAY_LABELS.map((d) => (
-                      <span key={d}>{d}</span>
-                    ))}
-                  </div>
-                  <div className="grid grid-cols-7 gap-1">
-                    {cells.map((cell) => {
-                      const selected = cell.date === value;
-                      return (
-                        <button
-                          key={cell.date}
-                          type="button"
-                          onClick={() => {
-                            onChange(cell.date);
-                            setCalendarOpen(false);
-                          }}
-                          className={cn(
-                            "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-sm)] text-sm tabular-nums transition-[background-color,color] duration-150 focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring fx-press",
-                            cell.inMonth ? "text-foreground" : "text-muted",
-                            selected
-                              ? "bg-accent text-accent-foreground"
-                              : "hover:bg-muted-surface",
-                          )}
-                        >
-                          {Number(cell.date.slice(8, 10))}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                <MoneyCalendarGrid
+                  value={value}
+                  onSelect={(date) => {
+                    onChange(date);
+                    setCalendarOpen(false);
+                  }}
+                  view={view}
+                  onViewChange={setView}
+                />
               </Popover>
             );
           }

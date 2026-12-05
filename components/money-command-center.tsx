@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   useCallback,
+  useEffect,
   useMemo,
   useState,
   useTransition,
@@ -65,6 +66,10 @@ import {
   type MoneyAccountLookup,
 } from "@/lib/money-query-options";
 import { SHELL_DASHBOARD_STACK, SHELL_FULL_SPAN } from "@/lib/shell-layout";
+import {
+  prefersReducedMotion,
+  withViewTransition,
+} from "@/lib/microinteractions";
 import { colorByIndex } from "@/lib/theme-chart-palette";
 import { queryErrorMessage } from "@/lib/user-facing-error";
 
@@ -325,14 +330,61 @@ export function MoneyCommandCenter({
     return map;
   }, [budgetsQuery.data?.moneyAnalyticsBudgets?.budgets]);
 
-  const handleSetCommand = useCallback((next: string) => {
-    setOverrideKind(null);
-    setOverrideAmount(null);
-    setOverrideCategoryId(null);
-    setOverrideAccountId(null);
-    startViewTransition(() => {
-      setCommandInput(next);
-    });
+  const handleSetCommand = useCallback(
+    (next: string) => {
+      setOverrideKind(null);
+      setOverrideAmount(null);
+      setOverrideCategoryId(null);
+      setOverrideAccountId(null);
+      const nextIntent = parseMoneyCommand(next, { accounts, categories });
+      if (nextIntent.mode !== intent.mode && !prefersReducedMotion()) {
+        withViewTransition(() => {
+          setCommandInput(next);
+        });
+        return;
+      }
+      startViewTransition(() => {
+        setCommandInput(next);
+      });
+    },
+    [accounts, categories, intent.mode],
+  );
+
+  useEffect(() => {
+    const onWindowKeyDown = (e: globalThis.KeyboardEvent) => {
+      const target =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : e.target instanceof HTMLElement
+            ? e.target
+            : null;
+      if (target) {
+        const tag = target.tagName;
+        if (
+          tag === "INPUT" ||
+          tag === "TEXTAREA" ||
+          tag === "SELECT" ||
+          target.isContentEditable
+        ) {
+          return;
+        }
+      }
+      const isSlash =
+        e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey;
+      const isCmdK =
+        (e.metaKey || e.ctrlKey) &&
+        !e.altKey &&
+        e.key.toLowerCase() === "k";
+      if (!isSlash && !isCmdK) return;
+
+      const el = document.getElementById("money-command-input");
+      if (el instanceof HTMLInputElement) {
+        e.preventDefault();
+        el.focus();
+      }
+    };
+    window.addEventListener("keydown", onWindowKeyDown);
+    return () => window.removeEventListener("keydown", onWindowKeyDown);
   }, []);
 
   const handleClearCommand = useCallback(() => {
@@ -604,7 +656,7 @@ export function MoneyCommandCenter({
 
   return (
     <div className={cn(SHELL_FULL_SPAN, SHELL_DASHBOARD_STACK)}>
-      <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+      <div className="money-foldable-safe mx-auto flex w-full max-w-4xl @container flex-col gap-6">
         {error ? (
           <Alert variant="error" title="Workspace error" description={error} />
         ) : null}
@@ -612,7 +664,7 @@ export function MoneyCommandCenter({
         {/* Centered 2036 Command Bar */}
         <section
           aria-label="Money command bar"
-          className="rounded-[var(--radius-md)] border border-border bg-surface p-3 sm:p-4 fx-fade-in"
+          className="rounded-[var(--radius-md)] border border-border bg-surface p-[clamp(0.75rem,2.5cqi,1.25rem)] fx-fade-in"
         >
           <div className="flex items-center gap-2">
             <div className="relative min-w-0 flex-1">
@@ -656,7 +708,7 @@ export function MoneyCommandCenter({
                   }
                   aria-pressed={active}
                   className={cn(
-                    "fx-press inline-flex min-h-9 items-center gap-2 rounded-[var(--radius-sm)] border px-3 py-1.5 text-sm font-medium transition-[border-color,background-color,color]",
+                    "fx-press inline-flex min-h-9 [@media(pointer:coarse)]:min-h-11 items-center gap-2 rounded-[var(--radius-sm)] border px-3 py-1.5 text-sm font-medium transition-[border-color,background-color,color]",
                     active
                       ? "border-accent bg-accent text-accent-foreground"
                       : "border-border bg-background text-foreground hover:border-foreground/30",
@@ -665,7 +717,7 @@ export function MoneyCommandCenter({
                   <span>{chip.label}</span>
                   <kbd
                     className={cn(
-                      "rounded-[var(--radius-sm)] px-1.5 py-0.5 text-sm font-normal",
+                      "rounded-[var(--radius-sm)] px-1.5 py-0.5 text-sm font-normal [@media(pointer:coarse)_and_(hover:none)]:hidden",
                       active
                         ? "bg-accent-foreground/15 text-accent-foreground"
                         : "bg-surface text-muted",
@@ -680,8 +732,12 @@ export function MoneyCommandCenter({
         </section>
 
         {/* Active Mode Content */}
+        <div
+          className="[contain:layout_style]"
+          style={{ viewTransitionName: "money-command-content" }}
+        >
         {intent.mode === "home" ? (
-          <div className="flex flex-col gap-6 fx-fade-in">
+          <div className="flex flex-col gap-6">
             {workspaceSyncPending || !activeWorkspaceId ? (
               <>
                 <MoneyHairlineSummaryStripSkeleton slots={3} />
@@ -712,14 +768,14 @@ export function MoneyCommandCenter({
         ) : null}
 
         {intent.mode === "accounts" ? (
-          <div className="space-y-4 fx-fade-in">
+          <div className="space-y-4">
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   aria-expanded={accountsActionsOpen}
                   onClick={() => setAccountsActionsOpen((o) => !o)}
-                  className="fx-press inline-flex min-h-9 items-center gap-2 rounded-[var(--radius-sm)] border border-border bg-surface px-3 py-1.5 text-sm font-medium text-foreground transition-colors duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring"
+                  className="fx-press inline-flex h-9 w-44 shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-[var(--radius-sm)] border border-border bg-surface px-3 py-1.5 text-sm font-medium text-foreground transition-colors duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span>Filters &amp; actions</span>
                   {accountsSearch.trim() ? (
@@ -813,7 +869,7 @@ export function MoneyCommandCenter({
         ) : null}
 
         {intent.mode === "account-detail" ? (
-          <div className="flex flex-col gap-6 fx-fade-in">
+          <div className="flex flex-col gap-6">
             <div className="flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-md)] border border-border bg-surface p-4">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -855,14 +911,14 @@ export function MoneyCommandCenter({
         ) : null}
 
         {intent.mode === "categories" ? (
-          <div className="space-y-4 fx-fade-in">
+          <div className="space-y-4">
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   aria-expanded={categoriesActionsOpen}
                   onClick={() => setCategoriesActionsOpen((o) => !o)}
-                  className="fx-press inline-flex min-h-9 items-center gap-2 rounded-[var(--radius-sm)] border border-border bg-surface px-3 py-1.5 text-sm font-medium text-foreground transition-colors duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring"
+                  className="fx-press inline-flex h-9 w-44 shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-[var(--radius-sm)] border border-border bg-surface px-3 py-1.5 text-sm font-medium text-foreground transition-colors duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span>Filters &amp; actions</span>
                   {(categoriesSearch.trim() ? 1 : 0) +
@@ -1039,7 +1095,7 @@ export function MoneyCommandCenter({
         ) : null}
 
         {intent.mode === "category-detail" ? (
-          <div className="flex flex-col gap-6 fx-fade-in">
+          <div className="flex flex-col gap-6">
             <div className="flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-md)] border border-border bg-surface p-4">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -1081,7 +1137,7 @@ export function MoneyCommandCenter({
         ) : null}
 
         {intent.mode === "transactions" ? (
-          <div className="fx-fade-in">
+          <div>
             {activeWorkspaceId ? (
               <MoneyTransactionStream
                 filterQuery={scopedFilterQuery}
@@ -1117,7 +1173,7 @@ export function MoneyCommandCenter({
         ) : null}
 
         {intent.mode === "settings" ? (
-          <div className="fx-fade-in">
+          <div>
             <MoneyWorkspaceSettings variant="stream" />
           </div>
         ) : null}
@@ -1166,6 +1222,7 @@ export function MoneyCommandCenter({
             />
           </section>
         ) : null}
+        </div>
       </div>
     </div>
   );

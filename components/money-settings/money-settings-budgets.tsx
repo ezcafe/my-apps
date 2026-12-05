@@ -384,7 +384,7 @@ export function MoneySettingsBudgetsSection() {
   }
 
   return (
-    <div className={`${SHELL_FULL_SPAN} mx-auto w-full max-w-3xl`}>
+    <div className={`${SHELL_FULL_SPAN} @container money-foldable-safe mx-auto w-full max-w-3xl p-[clamp(0.75rem,2.5cqi,1.25rem)] fx-fade-in`}>
       {bootstrapErr ? (
         <Alert
           variant="error"
@@ -421,7 +421,7 @@ export function MoneySettingsBudgetsSection() {
               return (
                 <li
                   key={b.id}
-                  className={`px-3 py-2.5 ${
+                  className={`px-4 py-3 transition-colors duration-150 hover:bg-muted-surface/60 ${
                     overBudget
                       ? "bg-[color-mix(in_oklab,var(--danger)_8%,var(--background))]"
                       : ""

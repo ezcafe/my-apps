@@ -922,7 +922,7 @@ export function MoneyCsvImportWizard({
   }, [headers, parsedRows, preview]);
 
   return (
-    <div className={cn(SHELL_FULL_SPAN, "mx-auto w-full max-w-3xl min-w-0")}>
+    <div className={cn(SHELL_FULL_SPAN, "@container money-foldable-safe mx-auto w-full max-w-3xl min-w-0 p-[clamp(0.75rem,2.5cqi,1.25rem)] fx-fade-in")}>
       <ImportProgress current={step} onStepClick={goToStep} />
 
       {step === "type" ? (

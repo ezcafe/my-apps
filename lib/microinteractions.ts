@@ -1,3 +1,5 @@
+import { flushSync } from "react-dom";
+
 /** Feature-detect View Transitions API and run update inside a transition when supported. */
 export function withViewTransition(update: () => void): void {
   if (typeof document === "undefined") {
@@ -9,7 +11,7 @@ export function withViewTransition(update: () => void): void {
   };
   if (typeof doc.startViewTransition === "function") {
     doc.startViewTransition(() => {
-      update();
+      flushSync(update);
     });
     return;
   }

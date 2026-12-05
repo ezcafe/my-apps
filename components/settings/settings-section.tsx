@@ -53,9 +53,9 @@ export function SettingsSection({
         <h2
           className={cn(
             "font-display font-semibold tracking-tight text-foreground",
-            size === "xl" && "text-2xl sm:text-3xl leading-8",
-            size === "lg" && "text-xl sm:text-2xl leading-7",
-            size === "md" && "text-lg sm:text-xl leading-6",
+            size === "xl" && "text-[clamp(1.5rem,3cqi,1.875rem)] leading-8",
+            size === "lg" && "text-[clamp(1.25rem,2.5cqi,1.5rem)] leading-7",
+            size === "md" && "text-[clamp(1.125rem,2cqi,1.25rem)] leading-6",
           )}
         >
           {title}

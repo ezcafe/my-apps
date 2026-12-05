@@ -80,7 +80,7 @@ export function MoneySettingsCategoriesSection() {
   }, [loadCategories]);
 
   return (
-    <div className={`${SHELL_FULL_SPAN} mx-auto w-full max-w-3xl`}>
+    <div className={`${SHELL_FULL_SPAN} @container money-foldable-safe mx-auto w-full max-w-3xl p-[clamp(0.75rem,2.5cqi,1.25rem)] fx-fade-in`}>
       {bootstrapErr ? (
         <Alert
           variant="error"
@@ -257,7 +257,7 @@ function CategoryKindPanel({
     return (
       <li
         key={c.id}
-        className={`px-3 py-2.5${nested ? " ml-3 border-l border-border pl-3" : ""}`}
+        className={`px-4 py-3 transition-colors duration-150 hover:bg-muted-surface/60${nested ? " ml-3 border-l border-border pl-3" : ""}`}
       >
         {editingId === c.id ? (
           <form className="flex flex-col gap-3" onSubmit={saveEdit}>

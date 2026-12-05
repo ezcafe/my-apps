@@ -232,7 +232,7 @@ export function MoneySettingsRecurrenceSection() {
   }
 
   return (
-    <div className={`${SHELL_FULL_SPAN} mx-auto w-full max-w-3xl`}>
+    <div className={`${SHELL_FULL_SPAN} @container money-foldable-safe mx-auto w-full max-w-3xl p-[clamp(0.75rem,2.5cqi,1.25rem)] fx-fade-in`}>
       {bootstrapErr ? (
         <Alert
           variant="error"
@@ -283,7 +283,7 @@ export function MoneySettingsRecurrenceSection() {
           ) : (
             <ul className="mt-5 divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface text-sm">
               {recurrent.map((r) => (
-                <li key={r.id} className="px-3 py-2.5">
+                <li key={r.id} className="px-4 py-3 transition-colors duration-150 hover:bg-muted-surface/60">
                   {editingId === r.id ? (
                     <form className="flex flex-col gap-3" onSubmit={saveEdit}>
                       <Field label="Name">

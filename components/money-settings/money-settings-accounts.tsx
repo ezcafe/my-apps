@@ -179,7 +179,7 @@ export function MoneySettingsAccountsSection() {
   }
 
   return (
-    <div className={`${SHELL_FULL_SPAN} mx-auto w-full max-w-3xl`}>
+    <div className={`${SHELL_FULL_SPAN} @container money-foldable-safe mx-auto w-full max-w-3xl p-[clamp(0.75rem,2.5cqi,1.25rem)] fx-fade-in`}>
       {bootstrapErr ? (
         <Alert
           variant="error"
@@ -213,9 +213,9 @@ export function MoneySettingsAccountsSection() {
         {visibleAccounts.length > 0 ? (
           <>
             <h3 className="text-sm font-medium text-foreground">Existing accounts</h3>
-            <ul className="mt-3 divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface text-sm">
+            <ul className="mt-3 divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface overflow-clip text-sm">
               {visibleAccounts.map((a) => (
-                <li key={a.id} className="px-3 py-2.5">
+                <li key={a.id} className="px-4 py-3 transition-colors duration-150 hover:bg-muted-surface/60">
                   {editingId === a.id ? (
                     <form className="flex flex-col gap-3" onSubmit={saveEdit}>
                       <Field label="Name" required>

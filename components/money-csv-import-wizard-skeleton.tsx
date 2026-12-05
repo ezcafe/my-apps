@@ -15,7 +15,7 @@ export function MoneyCsvImportWizardSkeleton({
 }) {
   return (
     <div
-      className={cn(SHELL_FULL_SPAN, "mx-auto w-full max-w-3xl min-w-0", className)}
+      className={cn(SHELL_FULL_SPAN, "@container money-foldable-safe mx-auto w-full max-w-3xl min-w-0 p-[clamp(0.75rem,2.5cqi,1.25rem)]", className)}
       aria-busy="true"
       aria-live="polite"
       aria-label="Loading import wizard"

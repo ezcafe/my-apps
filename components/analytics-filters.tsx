@@ -18,7 +18,10 @@ import { Field } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 import { MultiSelect, type MultiSelectItem } from "@/components/ui/multi-select";
 import { Select } from "@/components/ui/select";
-import { MoneyDateQuickPick } from "@/components/money-date-quick-pick";
+import {
+  MoneyDateQuickPick,
+  MoneyInlineDateRangeCalendar,
+} from "@/components/money-date-quick-pick";
 import { MoneyUsageMultiQuickPick } from "@/components/money-usage-multi-quick-pick";
 import { MoneyFilterToolbar } from "@/components/money-page-header";
 import { cn } from "@/lib/cn";
@@ -333,7 +336,7 @@ function FilterCheckboxList({
       ) : null}
       <div className="max-h-64 overflow-auto">
         {items.length === 0 ? (
-          <p className="px-2 py-3 text-center text-sm text-muted">{emptyHint}</p>
+          <p className="px-2 py-3 text-left text-sm text-muted">{emptyHint}</p>
         ) : filtered.length === 0 ? (
           <p className="px-2 py-3 text-center text-sm text-muted">No matches</p>
         ) : (
@@ -645,28 +648,13 @@ function AnalyticsFiltersDateFields({
             );
           })}
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="From">
-            <input
-              type="date"
-              aria-label="From date"
-              value={value.fromDate}
-              onChange={(e) =>
-                onChange({ ...value, fromDate: e.target.value })
-              }
-              className="h-9 w-full min-w-0 rounded-[var(--radius-sm)] border border-border bg-background px-3 py-1.5 text-sm tabular-nums text-foreground outline-none transition-[border-color,box-shadow] duration-150 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
-            />
-          </Field>
-          <Field label="To">
-            <input
-              type="date"
-              aria-label="To date"
-              value={value.toDate}
-              onChange={(e) => onChange({ ...value, toDate: e.target.value })}
-              className="h-9 w-full min-w-0 rounded-[var(--radius-sm)] border border-border bg-background px-3 py-1.5 text-sm tabular-nums text-foreground outline-none transition-[border-color,box-shadow] duration-150 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
-            />
-          </Field>
-        </div>
+        <MoneyInlineDateRangeCalendar
+          fromDate={value.fromDate}
+          toDate={value.toDate}
+          onChange={({ fromDate, toDate }) =>
+            onChange({ ...value, fromDate, toDate })
+          }
+        />
       </div>
     );
   }
