@@ -15,13 +15,10 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-money}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-money}
-      MONEY_APP_DB_PASSWORD: ${MONEY_APP_DB_PASSWORD:?Set MONEY_APP_DB_PASSWORD in .env}
-      MONEY_MAINTENANCE_DB_PASSWORD: ${MONEY_MAINTENANCE_DB_PASSWORD:?Set MONEY_MAINTENANCE_DB_PASSWORD in .env}
     # postgres:18+ — mount parent dir only (see https://github.com/docker-library/postgres/pull/1259).
     volumes:
       - money_pg_data:/var/lib/postgresql
       - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
-      - ./docker/postgres-role-passwords.sh:/docker-entrypoint-initdb.d/02-role-passwords.sh:ro
     restart: unless-stopped
     healthcheck:
       # The temporary server for init scripts only listens on a Unix socket.
@@ -62,6 +59,23 @@ services:
         condition: service_started
     restart: "no"
 
+  sync-db-passwords:
+    image: postgres:18-trixie
+    entrypoint: ["/bin/sh", "/postgres-role-passwords.sh"]
+    environment:
+      PGHOST: db
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_USER: ${POSTGRES_USER:-money}
+      POSTGRES_DB: ${POSTGRES_DB:-money}
+      MONEY_APP_DB_PASSWORD: ${MONEY_APP_DB_PASSWORD:?Set MONEY_APP_DB_PASSWORD in .env}
+      MONEY_MAINTENANCE_DB_PASSWORD: ${MONEY_MAINTENANCE_DB_PASSWORD:?Set MONEY_MAINTENANCE_DB_PASSWORD in .env}
+    volumes:
+      - ./docker/postgres-role-passwords.sh:/postgres-role-passwords.sh:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
   app:
     build:
       context: .
@@ -89,7 +103,7 @@ services:
       AUTH_POCKET_ID_ID: ${AUTH_POCKET_ID_ID:?Set AUTH_POCKET_ID_ID in .env}
       AUTH_POCKET_ID_SECRET: ${AUTH_POCKET_ID_SECRET:?Set AUTH_POCKET_ID_SECRET in .env}
     depends_on:
-      migrate:
+      sync-db-passwords:
         condition: service_completed_successfully
       pgbouncer:
         condition: service_started

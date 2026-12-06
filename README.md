@@ -65,6 +65,12 @@ pnpm run dev
 # or: pnpm run dev:turbo
 ```
 
+For the database-only Compose setup, after running migrations against an existing volume, apply the runtime passwords before restarting the local app:
+
+```bash
+docker compose -f docker-compose-db.yml exec -T db sh /docker-entrypoint-initdb.d/02-role-passwords.sh
+```
+
 pnpm only allows native build scripts for packages listed in `pnpm.onlyBuiltDependencies` in `package.json`.
 
 Open [http://localhost:3000](http://localhost:3000). Sign in at `/login`.
@@ -149,7 +155,8 @@ What starts:
 1. `db` on host `5432`
 2. `pgbouncer` on host `6432` (transaction pooling)
 3. `migrate` — applies checked-in Drizzle migrations, then exits
-4. `app` on host `3000` — only after migrate succeeds
+4. `sync-db-passwords` — applies the two runtime role passwords to the Compose database, including existing volumes
+5. `app` on host `3000` — starts after the password sync succeeds
 
 Check it:
 
@@ -183,7 +190,7 @@ git pull
 docker compose --env-file .env up --build -d
 ```
 
-The migrator runs again on each `up`. Do not use `db:push` against production.
+Compose applies migrations and syncs both runtime role passwords before starting the app. Keep the existing database volume and its owner password when upgrading.
 
 ### 5. Cron jobs (all features)
 
