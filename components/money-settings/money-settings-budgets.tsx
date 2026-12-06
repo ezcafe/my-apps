@@ -1,5 +1,7 @@
 "use client";
 
+import { MONEY_RECORD_SURFACE, MONEY_RECORD_LIST, MONEY_RECORD_ROW, MONEY_RECORD_HOVER } from "@/lib/money-record-styles";
+
 import { presentClientError, toUserFacingMessage } from "@/lib/user-facing-error";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { MoneyUsageQuickPick } from "@/components/money-usage-quick-pick";
@@ -9,7 +11,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
+import { MoneyChipSelect } from "@/components/money-chip-select";
 import {
   formatMinor,
   minorToMajorInput,
@@ -37,7 +39,7 @@ import type { z } from "zod";
 import {
   SettingsSection,
 } from "@/components/settings/settings-section";
-import { SHELL_FULL_SPAN } from "@/lib/shell-layout";
+import { MONEY_CONTENT_PAGE } from "@/lib/money-content-layout";
 
 type BudgetScope = z.infer<typeof moneyBudgetScopeTypeSchema>;
 
@@ -54,8 +56,8 @@ function categoryOptionLabel(
 ): string {
   return `${moneyCategoryLabel(c, byId)} (${KIND_TAG[c.kind]})`;
 }
-type AccountRow = { id: string; name: string; archived?: boolean };
-type TagRow = { id: string; name: string };
+type AccountRow = { id: string; name: string; archived?: boolean; usageCount?: number };
+type TagRow = { id: string; name: string; usageCount?: number };
 
 type BudgetRow = {
   id: string;
@@ -145,27 +147,27 @@ export function MoneySettingsBudgetsSection() {
     const items: {
       id: string;
       label: string;
-      usageCount: number;
+      usageCount?: number;
       isChild?: boolean;
     }[] = [];
     for (const g of budgetCategorySelectGroups.singleRoots) {
       items.push({
         id: g.category.id,
         label: categoryOptionLabel(g.category, categoryById),
-        usageCount: 0,
+        usageCount: g.category.usageCount,
       });
     }
     for (const g of budgetCategorySelectGroups.parentGroups) {
       items.push({
         id: g.parent.id,
         label: `${moneyCategoryLabel(g.parent, categoryById)} (all) (${KIND_TAG[g.parent.kind]})`,
-        usageCount: 0,
+        usageCount: g.parent.usageCount,
       });
       for (const child of g.children) {
         items.push({
           id: child.id,
           label: categoryOptionLabel(child, categoryById),
-          usageCount: 0,
+          usageCount: child.usageCount,
           isChild: true,
         });
       }
@@ -178,7 +180,7 @@ export function MoneySettingsBudgetsSection() {
       visibleAccounts.map((a) => ({
         id: a.id,
         label: a.name,
-        usageCount: 0,
+        usageCount: a.usageCount,
       })),
     [visibleAccounts],
   );
@@ -322,24 +324,23 @@ export function MoneySettingsBudgetsSection() {
   ) {
     return (
       <>
-        <Field label="Scope">
-          <Select
+        <Field group label="Scope">
+          <MoneyChipSelect
             id={`${idPrefix}-scope-type`}
             value={scopeType}
-            onChange={(e) => {
-              onScopeType(e.target.value as BudgetScope);
+            onSelect={(choice) => {
+              onScopeType(choice as BudgetScope);
               onScopeId("");
             }}
-          >
-            {SCOPE_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </Select>
+            aria-label="Scope"
+            items={[
+              ...SCOPE_OPTIONS.map((o) => ({ id: o.value, label: o.label })),
+            ]}
+          />
         </Field>
         {scopeType === "category" ? (
           <MoneyUsageQuickPick
+            inlineChips
             legend="Category"
             ariaLabel="Category"
             required
@@ -352,6 +353,7 @@ export function MoneySettingsBudgetsSection() {
         ) : null}
         {scopeType === "account" ? (
           <MoneyUsageQuickPick
+            inlineChips
             legend="Account"
             ariaLabel="Account"
             required
@@ -363,20 +365,18 @@ export function MoneySettingsBudgetsSection() {
           />
         ) : null}
         {scopeType === "tag" ? (
-          <Field label="Tag" required>
-            <Select
+          <Field group label="Tag" required>
+            <MoneyChipSelect
               id={`${idPrefix}-scope-tag`}
               value={scopeId}
-              onChange={(e) => onScopeId(e.target.value)}
+              onSelect={(choice) => onScopeId(choice)}
               required
-            >
-              <option value="">Select tag</option>
-              {tags.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </Select>
+              aria-label="Tag"
+              items={[
+                { id: "", label: "Select tag" },
+                ...tags.map((t) => ({ id: t.id, label: t.name, usageCount: t.usageCount })),
+              ]}
+            />
           </Field>
         ) : null}
       </>
@@ -384,7 +384,7 @@ export function MoneySettingsBudgetsSection() {
   }
 
   return (
-    <div className={`${SHELL_FULL_SPAN} @container money-foldable-safe mx-auto w-full max-w-3xl p-[clamp(0.75rem,2.5cqi,1.25rem)] fx-fade-in`}>
+    <div className={`${MONEY_CONTENT_PAGE} fx-fade-in`}>
       {bootstrapErr ? (
         <Alert
           variant="error"
@@ -393,7 +393,7 @@ export function MoneySettingsBudgetsSection() {
           className="mb-8"
         />
       ) : null}
-      <SettingsSection
+      <SettingsSection variant="money"
         id="money-settings-budgets-page"
         title="Budgets"
         description="Set a monthly spending cap. One budget per workspace, category, account, or tag. Caps repeat every calendar month."
@@ -414,14 +414,14 @@ export function MoneySettingsBudgetsSection() {
         </form>
         <div className="mt-8 border-t border-border pt-8">
           <h3 className="text-sm font-medium text-foreground">Active budgets</h3>
-          <ul className="mt-3 divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface text-sm text-muted">
+          <ul className={`mt-3 text-sm text-muted ${MONEY_RECORD_SURFACE} ${MONEY_RECORD_LIST}`}>
             {budgets.map((b) => {
               const overBudget = b.overBudget === true;
               const spentMinor = b.spentAmountMinor ?? 0;
               return (
                 <li
                   key={b.id}
-                  className={`px-4 py-3 transition-colors duration-150 hover:bg-muted-surface/60 ${
+                  className={`${MONEY_RECORD_ROW} ${MONEY_RECORD_HOVER} ${
                     overBudget
                       ? "bg-[color-mix(in_oklab,var(--danger)_8%,var(--background))]"
                       : ""

@@ -1,5 +1,7 @@
 "use client";
 
+import { MONEY_RECORD_SURFACE, MONEY_RECORD_HEADER, MONEY_RECORD_LIST, MONEY_RECORD_ROW, MONEY_RECORD_HOVER } from "@/lib/money-record-styles";
+
 import { MoneyWidgetFiltersButton } from "@/components/money-widget-filters-button";
 
 import dynamic from "next/dynamic";
@@ -33,7 +35,7 @@ import { MoneyLedgerSummaryStats } from "@/components/money-ledger-summary-stats
 import { MoneyDashboardSkeleton } from "@/components/money-dashboard-skeleton";
 import { MoneyNLInputBar } from "@/components/money-nl-input-bar";
 import { parseMoneyFormKind, type MoneyFormKind } from "@/lib/money-form-kind-defaults";
-import { moneyHomeUrl } from "@/lib/money-home-url";
+import { moneyHomeUrl, type MoneyHomeView } from "@/lib/money-home-url";
 import { MoneyTransactionStream } from "@/components/money-transaction-stream";
 import { MoneyWorkspaceSettings } from "@/components/money-workspace-settings";
 import { useTheme } from "@/components/theme-provider";
@@ -44,16 +46,19 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
+import { MoneyChipSelect } from "@/components/money-chip-select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { buildQuery } from "@/lib/analytics-build-query";
 import { analyticsFiltersEqual } from "@/lib/analytics-graphql-filters";
 import { cn } from "@/lib/cn";
-import { formatMinor, parseMajorToMinor } from "@/lib/format-money";
+import { formatCompactMinor, formatMinor, parseMajorToMinor } from "@/lib/format-money";
 import { moneyGraphQLRequest } from "@/lib/gql-client";
 import {
+  filterMoneyWidgetCategories,
   moneyCategoryById,
   moneyCategoryLabel,
+  sortMoneyCategoriesByParent,
   type MoneyCategoryRow,
 } from "@/lib/money-category-ui";
 import { parseMoneyCommand } from "@/lib/money-command-parser";
@@ -104,18 +109,17 @@ const MoneyCommandReportsWidget = dynamic(
 );
 
 type QuickJumpChip = {
-  id: "accounts" | "categories" | "transactions" | "reports" | "settings";
+  id: Exclude<MoneyHomeView, "quick-add">;
   label: string;
-  command: string;
   shortcut: string;
 };
 
 const QUICK_JUMP_CHIPS: ReadonlyArray<QuickJumpChip> = [
-  { id: "accounts", label: "Accounts", command: "a", shortcut: "a" },
-  { id: "categories", label: "Categories", command: "c", shortcut: "c" },
-  { id: "transactions", label: "Transactions", command: "t", shortcut: "t" },
-  { id: "reports", label: "Reports", command: "r", shortcut: "r" },
-  { id: "settings", label: "Settings", command: "s", shortcut: "s" },
+  { id: "accounts", label: "Accounts", shortcut: "a" },
+  { id: "categories", label: "Categories", shortcut: "c" },
+  { id: "transactions", label: "Transactions", shortcut: "t" },
+  { id: "reports", label: "Reports", shortcut: "r" },
+  { id: "settings", label: "Settings", shortcut: "s" },
 ];
 
 function todayLocalDateString(): string {
@@ -127,7 +131,7 @@ function todayLocalDateString(): string {
 }
 
 type MoneyCommandLocation = {
-  view?: string;
+  view?: MoneyHomeView;
   edit?: string;
   returnTo?: string;
   kind?: string;
@@ -203,6 +207,7 @@ export function MoneyCommandCenter({
   const [accountsSearch, setAccountsSearch] = useState("");
   const [categoriesActionsOpen, setCategoriesActionsOpen] = useState(false);
   const [categoriesSearch, setCategoriesSearch] = useState("");
+  const [categoryParentFilter, setCategoryParentFilter] = useState("");
   const [categoriesKindFilter, setCategoriesKindFilter] = useState<
     "all" | "income" | "expense"
   >("all");
@@ -300,9 +305,7 @@ export function MoneyCommandCenter({
     (initialKind === "investment" || initialKind === "loan" || Boolean(location.instrumentId));
   const intent = useMemo(() => {
     if (initialView === "quick-add" && !commandInput.trim()) return { mode: "add-transaction", raw: "" } as const;
-    const view = initialView === "reports" || initialView === "settings" || initialView === "transactions"
-      ? initialView
-      : "";
+    const view = initialView === "quick-add" ? "" : initialView;
     return parseMoneyCommand(view || commandInput, { accounts, categories });
   }, [initialView, commandInput, accounts, categories]);
   const quickAdd = intent.mode === "add-transaction" && !specializedCreate;
@@ -412,13 +415,20 @@ export function MoneyCommandCenter({
     setCommandInput(next);
   }, [clearDraft, initialView, quickAdd, specializedCreate]);
 
-  const handleWidgetJump = (next: string) => {
-    if (!prefersReducedMotion()) {
-      withViewTransition(() => handleSetCommand(next));
-    } else {
-      handleSetCommand(next);
+  const handleWidgetJump = useCallback((href: string, view: QuickJumpChip["id"]) => {
+    function navigate() {
+      if (location.view === view && href !== "/money") {
+        clearDraft();
+        setCommandInput("");
+        setShowDefaultView(true);
+        return;
+      }
+      router.push(href);
     }
-  };
+
+    if (prefersReducedMotion()) navigate();
+    else withViewTransition(navigate);
+  }, [clearDraft, location.view, router]);
 
   useEffect(() => {
     const onWindowKeyDown = (e: globalThis.KeyboardEvent) => {
@@ -473,12 +483,19 @@ export function MoneyCommandCenter({
         e.preventDefault();
         quickFormRef.current?.requestSubmit();
       }
+      if (e.key === "Enter" && commandInput.trim() && !("query" in intent && intent.query)) {
+        const chip = QUICK_JUMP_CHIPS.find(({ id }) => id === intent.mode);
+        if (chip) {
+          e.preventDefault();
+          handleWidgetJump(moneyHomeUrl(chip.id), chip.id);
+        }
+      }
       if (e.key === "Escape" && commandInput.length > 0) {
         e.preventDefault();
         handleClearCommand();
       }
     },
-    [commandInput.length, handleClearCommand, quickAdd],
+    [commandInput, handleClearCommand, handleWidgetJump, intent, quickAdd],
   );
 
   const [filtersTouched, setFiltersTouched] = useState(false);
@@ -672,21 +689,22 @@ export function MoneyCommandCenter({
     return list;
   }, [accounts, accountsSearch, intent]);
 
-  const filteredCategories = useMemo(() => {
-    let list = categories;
-    if (intent.mode === "categories" && intent.query) {
-      const q = foldDiacritics(intent.query);
-      list = list.filter((c) => foldDiacritics(c.name).includes(q));
-    }
-    if (categoriesSearch.trim()) {
-      const sq = foldDiacritics(categoriesSearch.trim());
-      list = list.filter((c) => foldDiacritics(c.name).includes(sq));
-    }
-    if (categoriesKindFilter !== "all") {
-      list = list.filter((c) => c.kind === categoriesKindFilter);
-    }
-    return list;
-  }, [categories, categoriesKindFilter, categoriesSearch, intent]);
+  const categoryParents = useMemo(() => {
+    const parentIds = new Set(categories.map((category) => category.parentId));
+    return categories
+      .filter((category) => parentIds.has(category.id))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [categories]);
+  const filteredCategories = useMemo(
+    () => filterMoneyWidgetCategories(
+      categories,
+      categoriesSearch,
+      categoriesKindFilter,
+      categoryParentFilter,
+      intent.mode === "categories" ? intent.query : undefined,
+    ),
+    [categories, categoriesKindFilter, categoriesSearch, categoryParentFilter, intent],
+  );
 
   const streamFiltersProps = useMemo(
     () => ({
@@ -813,12 +831,8 @@ export function MoneyCommandCenter({
                   key={chip.id}
                   type="button"
                   onClick={() => {
-                    if (chip.id === "transactions" || chip.id === "reports" || chip.id === "settings") {
-                      router.push(active ? "/money" : moneyHomeUrl(chip.id));
-                      return;
-                    }
-                    if (initialView === "quick-add") setShowDefaultView(false);
-                    handleWidgetJump(active ? "" : chip.command);
+                    const alreadyOpen = active && initialView === chip.id;
+                    handleWidgetJump(alreadyOpen ? "/money" : moneyHomeUrl(chip.id), chip.id);
                   }}
                   aria-pressed={active}
                   className={cn(
@@ -917,12 +931,12 @@ export function MoneyCommandCenter({
 
             <section
               aria-label="Accounts"
-              className="divide-y divide-border overflow-clip rounded-[var(--radius-md)] border border-border bg-surface"
+              className={cn(MONEY_RECORD_SURFACE, MONEY_RECORD_LIST)}
             >
-            <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-muted-surface px-4 py-2 text-sm font-semibold backdrop-blur-sm">
+            <header className={cn(MONEY_RECORD_HEADER, "sticky top-0 z-10 flex items-center justify-between backdrop-blur-sm")}>
               <span className="text-muted">Accounts</span>
               <span className="tabular-nums text-foreground">
-                {formatMinor(
+                {formatCompactMinor(
                   filteredAccounts.reduce((s, a) => s + a.balanceMinor, 0),
                   defaultCurrency,
                 )}
@@ -933,13 +947,13 @@ export function MoneyCommandCenter({
                 No matching accounts found.
               </div>
             ) : (
-              <ul className="divide-y divide-border">
+              <ul className={MONEY_RECORD_LIST}>
                 {filteredAccounts.map((acc, idx) => (
                   <li key={acc.id}>
                     <button
                       type="button"
                       onClick={() => handleSetCommand(`a ${acc.name}`)}
-                      className="fx-press flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-background"
+                      className={cn("fx-press flex w-full items-center gap-3 text-left", MONEY_RECORD_ROW, MONEY_RECORD_HOVER)}
                     >
                       <span
                         aria-hidden
@@ -961,7 +975,7 @@ export function MoneyCommandCenter({
                             : "text-signal-debt",
                         )}
                       >
-                        {formatMinor(acc.balanceMinor, acc.currency)}
+                        {formatCompactMinor(acc.balanceMinor, acc.currency)}
                       </span>
                       <span aria-hidden className="text-sm text-muted">
                         ›
@@ -988,7 +1002,7 @@ export function MoneyCommandCenter({
                   </span>
                 </div>
                 <p className="mt-1 text-base font-semibold tabular-nums text-foreground">
-                  {formatMinor(
+                  {formatCompactMinor(
                     intent.account.balanceMinor,
                     intent.account.currency,
                   )}
@@ -1024,7 +1038,7 @@ export function MoneyCommandCenter({
                 <MoneyWidgetFiltersButton
                   expanded={categoriesActionsOpen}
                   onToggle={() => setCategoriesActionsOpen((open) => !open)}
-                  count={(categoriesSearch.trim() ? 1 : 0) + (categoriesKindFilter !== "all" ? 1 : 0)}
+                  count={Number(Boolean(categoriesSearch.trim())) + Number(categoriesKindFilter !== "all") + Number(Boolean(categoryParentFilter))}
                 />
               </div>
 
@@ -1059,7 +1073,12 @@ export function MoneyCommandCenter({
                           type="button"
                           role="radio"
                           aria-checked={active}
-                          onClick={() => setCategoriesKindFilter(opt.id)}
+                          onClick={() => {
+                            setCategoriesKindFilter(opt.id);
+                            if (opt.id !== "all" && categoryById.get(categoryParentFilter)?.kind !== opt.id) {
+                              setCategoryParentFilter("");
+                            }
+                          }}
                           className={cn(
                             "fx-press inline-flex min-h-9 items-center justify-center rounded-[var(--radius-sm)] border px-3 py-1.5 text-sm font-medium transition-[border-color,background-color,color] duration-150 focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring",
                             active
@@ -1072,6 +1091,21 @@ export function MoneyCommandCenter({
                       );
                     })}
                   </div>
+                  <MoneyChipSelect
+                    aria-label="Category parent"
+                    value={categoryParentFilter}
+                    onSelect={(choice) => setCategoryParentFilter(choice)}
+                    items={[
+                      { id: "", label: "All parents" },
+                      ...categoryParents
+                        .filter((category) => categoriesKindFilter === "all" || category.kind === categoriesKindFilter)
+                        .map((category) => ({
+                          id: category.id,
+                          label: category.name,
+                          usageCount: category.usageCount,
+                        })),
+                    ]}
+                  />
                   <Link
                     href="/money/settings/categories"
                     className="fx-press inline-flex min-h-9 items-center rounded-[var(--radius-sm)] border border-border bg-background px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-muted-surface"
@@ -1086,14 +1120,11 @@ export function MoneyCommandCenter({
               aria-label="Categories"
               className="grid gap-6"
             >
-            {filteredCategories.length === 0 ? (
-              <div className="p-6 text-center text-sm text-muted">
-                No matching categories found.
-              </div>
-            ) : (
-              (["income", "expense"] as const).map((kind) => {
-                const items = filteredCategories.filter((c) => c.kind === kind);
-                if (items.length === 0) return null;
+              {(["income", "expense"] as const).map((kind) => {
+                const items = sortMoneyCategoriesByParent(
+                  filteredCategories.filter((category) => category.kind === kind),
+                  categoryById,
+                );
                 const groupTotal = items.reduce(
                   (s, c) => s + (spendByCategoryId.get(c.id) ?? 0),
                   0,
@@ -1102,9 +1133,9 @@ export function MoneyCommandCenter({
                   <section
                     key={kind}
                     aria-label={kind === "income" ? "Income" : "Expense"}
-                    className="overflow-clip rounded-[var(--radius-md)] border border-border bg-surface"
+                    className={MONEY_RECORD_SURFACE}
                   >
-                    <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-muted-surface px-4 py-2 text-sm font-semibold backdrop-blur-sm">
+                    <header className={cn(MONEY_RECORD_HEADER, "sticky top-0 z-10 flex items-center justify-between backdrop-blur-sm")}>
                       <span className="text-muted">
                         {kind === "income" ? "Income" : "Expense"}
                       </span>
@@ -1116,77 +1147,91 @@ export function MoneyCommandCenter({
                             : "text-foreground",
                         )}
                       >
-                        {formatMinor(groupTotal, defaultCurrency)}
+                        {formatCompactMinor(groupTotal, defaultCurrency)}
                       </span>
                     </header>
-                    <ul className="divide-y divide-border">
-                      {items.map((cat, idx) => {
-                        const totalMinor = spendByCategoryId.get(cat.id) ?? 0;
-                        const budget = budgetByCategoryId.get(cat.id);
-                        return (
-                          <li key={cat.id}>
-                            <button
-                              type="button"
-                              onClick={() => handleSetCommand(`c ${cat.name}`)}
-                              className="fx-press flex w-full flex-col gap-2 px-4 py-3 text-left transition-colors hover:bg-background"
-                            >
-                              <div className="flex w-full items-center gap-3">
-                                <span
-                                  aria-hidden
-                                  className="size-2.5 shrink-0 rounded-full"
-                                  style={{
-                                    backgroundColor: colorByIndex(
-                                      resolved,
-                                      idx,
-                                      style,
-                                    ),
-                                  }}
-                                />
-                                <div className="min-w-0 flex-1">
-                                  <p className="truncate text-sm font-medium text-foreground">
-                                    {moneyCategoryLabel(cat, categoryById)}
-                                  </p>
-                                </div>
-                                <span className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
-                                  {formatMinor(totalMinor, defaultCurrency)}
-                                </span>
-                                <span aria-hidden className="text-sm text-muted">
-                                  ›
-                                </span>
-                              </div>
-                              {budget ? (
-                                <div className="flex w-full items-center gap-3 pl-5">
-                                  <div className="h-1.5 flex-1 overflow-hidden rounded-[var(--radius-sm)] bg-border">
-                                    <div
-                                      className={cn(
-                                        "h-full rounded-[var(--radius-sm)]",
-                                        budget.overBudget
-                                          ? "bg-signal-debt"
-                                          : "bg-accent",
-                                      )}
-                                      style={{
-                                        width: `${Math.min(100, Math.max(0, budget.progressPct))}%`,
-                                      }}
-                                    />
+                    {chartLookupsQuery.isLoading ? (
+                      <div className="px-4 py-3" aria-busy="true">
+                        <Skeleton className="h-5 w-28 rounded-[var(--radius-sm)]" />
+                      </div>
+                    ) : items.length === 0 ? (
+                      <p className="px-4 py-3 text-sm text-muted">
+                        {kind === "income"
+                          ? "No matching income categories."
+                          : "No matching expense categories."}
+                      </p>
+                    ) : (
+                      <ul className={MONEY_RECORD_LIST}>
+                        {items.map((cat, idx) => {
+                          const totalMinor = spendByCategoryId.get(cat.id) ?? 0;
+                          const budget = budgetByCategoryId.get(cat.id);
+                          return (
+                            <li key={cat.id}>
+                              <button
+                                type="button"
+                                onClick={() => handleSetCommand(`c ${cat.name}`)}
+                                className={cn(
+                                  "fx-press flex w-full flex-col gap-2 text-left", MONEY_RECORD_ROW, MONEY_RECORD_HOVER,
+                                  cat.parentId && categoryById.has(cat.parentId) && "ps-8",
+                                )}
+                              >
+                                <div className="flex w-full items-center gap-3">
+                                  <span
+                                    aria-hidden
+                                    className="size-2.5 shrink-0 rounded-full"
+                                    style={{
+                                      backgroundColor: colorByIndex(
+                                        resolved,
+                                        idx,
+                                        style,
+                                      ),
+                                    }}
+                                  />
+                                  <div className="min-w-0 flex-1">
+                                    <p className="truncate text-sm font-medium text-foreground">
+                                      {moneyCategoryLabel(cat, categoryById)}
+                                    </p>
                                   </div>
-                                  <span className="shrink-0 text-sm tabular-nums text-muted">
-                                    {Math.round(budget.progressPct)}% of{" "}
-                                    {formatMinor(
-                                      budget.limitMinor,
-                                      defaultCurrency,
-                                    )}
+                                  <span title={formatMinor(totalMinor, defaultCurrency)} className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
+                                    {formatCompactMinor(totalMinor, defaultCurrency)}
+                                  </span>
+                                  <span aria-hidden className="text-sm text-muted">
+                                    ›
                                   </span>
                                 </div>
-                              ) : null}
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
+                                {budget ? (
+                                  <div className="flex w-full items-center gap-3 pl-5">
+                                    <div className="h-1.5 flex-1 overflow-hidden rounded-[var(--radius-sm)] bg-border">
+                                      <div
+                                        className={cn(
+                                          "h-full rounded-[var(--radius-sm)]",
+                                          budget.overBudget
+                                            ? "bg-signal-debt"
+                                            : "bg-accent",
+                                        )}
+                                        style={{
+                                          width: `${Math.min(100, Math.max(0, budget.progressPct))}%`,
+                                        }}
+                                      />
+                                    </div>
+                                    <span className="shrink-0 text-sm tabular-nums text-muted">
+                                      {Math.round(budget.progressPct)}% of{" "}
+                                      {formatCompactMinor(
+                                        budget.limitMinor,
+                                        defaultCurrency,
+                                      )}
+                                    </span>
+                                  </div>
+                                ) : null}
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
                   </section>
                 );
-              })
-            )}
+              })}
             </section>
           </div>
         ) : null}
@@ -1204,7 +1249,7 @@ export function MoneyCommandCenter({
                   </span>
                 </div>
                 <p className="mt-1 text-base font-semibold tabular-nums text-foreground">
-                  {formatMinor(
+                  {formatCompactMinor(
                     spendByCategoryId.get(intent.category.id) ?? 0,
                     defaultCurrency,
                   )}
@@ -1318,6 +1363,7 @@ export function MoneyCommandCenter({
                   id: c.id,
                   kind: c.kind,
                   name: moneyCategoryLabel(c, categoryById),
+                  usageCount: c.usageCount,
                 }))}
                 selectedCategoryId={effectiveCategoryId}
                 onSelectCategory={(id) => {
@@ -1330,6 +1376,7 @@ export function MoneyCommandCenter({
                   name: a.name,
                   type: a.type,
                   balanceLabel: formatMinor(a.balanceMinor, a.currency),
+                  usageCount: a.usageCount,
                 }))}
                 selectedAccountId={effectiveAccountId}
                 onSelectAccount={setOverrideAccountId}
@@ -1343,24 +1390,36 @@ export function MoneyCommandCenter({
                 submitDisabled={submittingTx || !accountReady}
               />
               {effectiveKind === "transfer" ? (
-                <Field label="To account" required>
-                  <Select value={effectiveToAccountId} onChange={(event) => setToAccountId(event.target.value)}>
-                    <option value="">Choose an account</option>
-                    {accounts.filter((account) => account.id !== effectiveAccountId).map((account) => (
-                      <option key={account.id} value={account.id}>{account.name}</option>
-                    ))}
-                  </Select>
+                <Field group label="To account" required>
+                  <MoneyChipSelect value={effectiveToAccountId} onSelect={(choice) => setToAccountId(choice)}
+                    aria-label="To account"
+                    items={[
+                      { id: "", label: "Choose an account" },
+                      ...accounts
+                        .filter((account) => account.id !== effectiveAccountId)
+                        .map((account) => ({
+                          id: account.id,
+                          label: account.name,
+                          usageCount: account.usageCount,
+                        })),
+                    ]}
+                  />
                 </Field>
               ) : null}
               <div id={extraFieldsId} role="group" aria-label="Extra fields" hidden={!showAllFields}>
                 <div className="grid gap-4 rounded-[var(--radius-md)] border border-border bg-surface p-5">
-                  <Field label="Merchant">
-                    <Select value={merchantId} onChange={(event) => setMerchantId(event.target.value)}>
-                      <option value="">No merchant</option>
-                      {(merchantQuery.data?.moneyMerchants ?? []).map((merchant) => (
-                        <option key={merchant.id} value={merchant.id}>{merchant.name}</option>
-                      ))}
-                    </Select>
+                  <Field group label="Merchant">
+                    <MoneyChipSelect value={merchantId} onSelect={(choice) => setMerchantId(choice)}
+                      aria-label="Merchant"
+                      items={[
+                        { id: "", label: "No merchant" },
+                        ...(merchantQuery.data?.moneyMerchants ?? []).map((merchant) => ({
+                          id: merchant.id,
+                          label: merchant.name,
+                          usageCount: merchant.usageCount,
+                        })),
+                      ]}
+                    />
                   </Field>
                   <Field label="Tags" hint="Separate tags with spaces.">
                     <Input value={tagInput} onChange={(event) => setTagInput(event.target.value)} />
@@ -1373,13 +1432,14 @@ export function MoneyCommandCenter({
                     Exclude from Analytics and budget
                   </div>
                   {effectiveKind !== "transfer" ? (
-                    <Field label="Repeat this transaction">
-                      <Select value={repeat} onChange={(event) => setRepeat(event.target.value as RecurrenceFormCadence | "")}>
-                        <option value="">One time</option>
-                        {getRecurrenceFormCadences().map((cadence) => (
-                          <option key={cadence} value={cadence}>{cadenceLabel(cadence)}</option>
-                        ))}
-                      </Select>
+                    <Field group label="Repeat this transaction">
+                      <MoneyChipSelect value={repeat} onSelect={(choice) => setRepeat(choice as RecurrenceFormCadence | "")}
+                        aria-label="Repeat this transaction"
+                        items={[
+                          { id: "", label: "One time" },
+                          ...getRecurrenceFormCadences().map((cadence) => ({ id: cadence, label: cadenceLabel(cadence) })),
+                        ]}
+                      />
                     </Field>
                   ) : null}
                 </div>

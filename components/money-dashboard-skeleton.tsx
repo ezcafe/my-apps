@@ -9,6 +9,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/cn";
 import {
+  moneyCompactChipHeightCls,
+  moneyKeypadButtonCls,
   moneyQuickPickChipCls,
   moneyQuickPickChipHeightCls,
   moneyQuickPickGroupCls,
@@ -23,7 +25,7 @@ function StaticChip({
 }: {
   label: string;
   active?: boolean;
-  variant?: "default" | "other";
+  variant?: "default" | "other" | "keypad";
 }) {
   const isOther = variant === "other";
   if (isOther) {
@@ -41,7 +43,7 @@ function StaticChip({
     );
   }
   return (
-    <button type="button" disabled className={moneyQuickPickChipCls(active)}>
+    <button type="button" disabled className={variant === "keypad" ? cn(moneyKeypadButtonCls(active), "px-2.5") : moneyQuickPickChipCls(active)}>
       {label}
     </button>
   );
@@ -53,14 +55,16 @@ export function MoneyLookupQuickPickSkeleton({
   className,
   chips = 4,
   otherChipLabel,
+  inlineSearch = false,
   withPct = false,
 }: {
   legend: string;
   required?: boolean;
   className?: string;
   chips?: number;
-  /** “Open picker” chip shown after the skeleton placeholders. */
+  /** Label for a picker with more options than quick chips. */
   otherChipLabel?: string;
+  inlineSearch?: boolean;
   /** Two-line chip placeholders (name + budget %). */
   withPct?: boolean;
 }) {
@@ -80,7 +84,12 @@ export function MoneyLookupQuickPickSkeleton({
       </legend>
       <div className={moneyQuickPickGroupCls}>
         {Array.from({ length: chips }, (_, index) =>
-          withPct ? (
+          inlineSearch ? (
+            <Skeleton
+              key={`${legend}-${index}`}
+              className={cn("w-20 rounded-[var(--radius-sm)]", moneyCompactChipHeightCls)}
+            />
+          ) : withPct ? (
             <span
               key={`${legend}-${index}`}
               className={cn(
@@ -101,10 +110,11 @@ export function MoneyLookupQuickPickSkeleton({
             />
           ),
         )}
-        {otherChipLabel ? (
-          <StaticChip label={otherChipLabel} variant="other" />
-        ) : null}
+        {otherChipLabel && !inlineSearch && <StaticChip label={otherChipLabel} variant="other" />}
       </div>
+      {otherChipLabel && inlineSearch && (
+        <Skeleton className={cn(moneyQuickPickChipHeightCls, "w-full rounded-[var(--radius-md)]")} />
+      )}
     </fieldset>
   );
 }
@@ -112,9 +122,11 @@ export function MoneyLookupQuickPickSkeleton({
 export function MoneyQuickPickGroupSkeleton({
   widths,
   className,
+  compact = false,
 }: {
   widths: readonly string[];
   className?: string;
+  compact?: boolean;
 }) {
   return (
     <div className={cn(moneyQuickPickGroupCls, className)}>
@@ -123,7 +135,7 @@ export function MoneyQuickPickGroupSkeleton({
           key={`quick-pick-chip-${index}`}
           className={cn(
             "rounded-[var(--radius-sm)]",
-            moneyQuickPickChipHeightCls,
+            compact ? moneyCompactChipHeightCls : moneyQuickPickChipHeightCls,
             widthClass,
           )}
         />
@@ -211,9 +223,9 @@ export function InvestmentOpenCloseFormSkeleton() {
       <fieldset className="grid min-w-0 gap-1.5 text-sm">
         <legend className="text-muted">When</legend>
         <div className={moneyQuickPickGroupCls}>
-          <StaticChip label="Today" active />
-          <StaticChip label="Yesterday" />
-          <StaticChip label="Select custom date" variant="other" />
+          <StaticChip label="Today" active variant="keypad" />
+          <StaticChip label="Yesterday" variant="keypad" />
+          <StaticChip label="Select custom date" variant="keypad" />
         </div>
       </fieldset>
       <Field label="Notes">
@@ -242,7 +254,7 @@ export function InvestmentActivityFieldsSkeleton() {
           <StaticChip label="Sell" />
         </div>
       </fieldset>
-      <MoneyLookupQuickPickSkeleton legend="Symbol" required />
+      <MoneyLookupQuickPickSkeleton legend="Symbol" required inlineSearch otherChipLabel="Search symbols" />
       <MoneyInputGroupSkeleton label="Quantity" required leading="" trailing="Lots" />
       <MoneyInputGroupSkeleton label="Open price" required />
       <MoneyInputGroupSkeleton label="Close price" required />

@@ -424,10 +424,10 @@ export function TransactionEditForm({
             <Skeleton className="h-12 w-full rounded-[var(--radius-md)]" />
           </div>
           <div className="p-4">
-            <MoneyLookupQuickPickSkeleton legend="Category" withPct />
+            <MoneyLookupQuickPickSkeleton legend="Category" withPct inlineSearch otherChipLabel="Search categories" />
           </div>
           <div className="p-4">
-            <MoneyLookupQuickPickSkeleton legend="Account" required withPct />
+            <MoneyLookupQuickPickSkeleton legend="Account" required withPct inlineSearch otherChipLabel="Search accounts" />
           </div>
           <div className="grid gap-1.5 p-4">
             <Skeleton className="h-4 w-12 rounded-[var(--radius-sm)]" />
@@ -583,6 +583,7 @@ export function TransactionEditForm({
             {kind !== "transfer" ? (
               <div className="p-4">
                 <MoneyUsageQuickPick
+                  inlineChips
                   legend="Category"
                   ariaLabel="Category"
                   items={categoryQuickItems}
@@ -602,6 +603,7 @@ export function TransactionEditForm({
 
             <div className="p-4">
               <MoneyUsageQuickPick
+                inlineChips
                 legend="Account"
                 ariaLabel="Account"
                 required
@@ -636,6 +638,7 @@ export function TransactionEditForm({
                   </fieldset>
                 ) : (
                   <MoneyUsageQuickPick
+                    inlineChips
                     legend="To Account"
                     ariaLabel="To Account"
                     required
@@ -676,6 +679,7 @@ export function TransactionEditForm({
             >
               <div className={inline ? undefined : "p-4"}>
                 <MoneyUsageQuickPick
+                  inlineChips
                   legend={inline ? <span className="font-medium text-foreground">Merchant</span> : "Merchant"}
                   ariaLabel="Merchant"
                   items={merchantQuickItems}

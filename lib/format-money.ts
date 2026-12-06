@@ -93,7 +93,7 @@ function compactScale(abs: number): {
   return { divisor, suffix, maxDigits };
 }
 
-/** Formats minor units into compact currency strings (e.g. $1.5M, 150M₫, $12.5k). */
+/** Formats minor units into compact currency strings (e.g. $1.5m, 150m₫, $12.5k). */
 export function formatCompactMinor(minor: number, currency = "USD"): string {
   const code = currency.toUpperCase();
   const fractionDigits = getCurrencyFractionDigits(currency);
@@ -106,6 +106,7 @@ export function formatCompactMinor(minor: number, currency = "USD"): string {
   }
 
   const { divisor, suffix, maxDigits } = compactScale(abs);
+  const unit = suffix.toLowerCase();
   const numStr = new Intl.NumberFormat(code === "VND" ? "vi-VN" : "en-US", {
     minimumFractionDigits: 0,
     maximumFractionDigits: maxDigits,
@@ -114,11 +115,11 @@ export function formatCompactMinor(minor: number, currency = "USD"): string {
   const sign = major < 0 ? "-" : "";
 
   if (code === "VND") {
-    return `${sign}${numStr}${suffix} ${VND_SYMBOL}`;
+    return `${sign}${numStr}${unit} ${VND_SYMBOL}`;
   }
 
   const symbol = getCurrencySymbol(currency);
-  return `${sign}${symbol}${numStr}${suffix}`;
+  return `${sign}${symbol}${numStr}${unit}`;
 }
 
 /** Formats a percentage number into a compact string (e.g. 50.5%, 1.5k%, 150M%). */

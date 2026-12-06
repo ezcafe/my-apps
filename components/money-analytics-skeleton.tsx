@@ -1,3 +1,4 @@
+import { MONEY_RECORD_HEADER, MONEY_RECORD_ROW, MONEY_RECORD_SURFACE } from "@/lib/money-record-styles";
 import {
   CHART_CARD_HEIGHT_HALF,
   CHART_CARD_HEIGHT_TALL,
@@ -546,7 +547,7 @@ export function MoneyTransactionStreamSkeleton({
     >
       {showFilters ? (
         <div aria-hidden>
-          <Skeleton className="h-9 w-44 rounded-[var(--radius-sm)]" />
+          <MoneyWidgetFiltersButtonSkeleton />
         </div>
       ) : null}
       <div
@@ -554,15 +555,15 @@ export function MoneyTransactionStreamSkeleton({
         aria-hidden
       >
         {[0, 1].map((g) => (
-          <div key={g} className="overflow-clip rounded-[var(--radius-md)] border border-border bg-surface">
-            <div className="flex items-center justify-between border-b border-border bg-muted-surface px-4 py-2">
+          <div key={g} className={MONEY_RECORD_SURFACE}>
+            <div className={cn(MONEY_RECORD_HEADER, "flex items-center justify-between")}>
               <Skeleton className="h-4 w-16 rounded-[var(--radius-sm)]" />
               <Skeleton className="h-4 w-20 rounded-[var(--radius-sm)]" />
             </div>
             {[0, 1, 2].map((r) => (
               <div
                 key={r}
-                className="flex items-center justify-between gap-3 px-4 py-3"
+                className={cn(MONEY_RECORD_ROW, "flex items-center justify-between gap-3")}
               >
                 <div className="flex items-center gap-3">
                   <Skeleton className="h-2.5 w-2.5 rounded-full" />
@@ -706,12 +707,21 @@ export function MoneyQuickAddSkeleton({
   );
 }
 
+function MoneyWidgetFiltersButtonSkeleton() {
+  return (
+    <div className="flex h-9 w-44 items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-border bg-surface px-2.5">
+      <Skeleton className="h-4 w-28 rounded-[var(--radius-sm)]" />
+      <Skeleton className="size-4 rounded-[var(--radius-sm)]" />
+    </div>
+  );
+}
+
 export function MoneyWidgetReportsSkeleton() {
   return (
     <div className="grid gap-6" role="status" aria-busy="true" aria-label="Loading reports">
-      <Skeleton className="h-9 w-44 rounded-[var(--radius-sm)]" />
+      <MoneyWidgetFiltersButtonSkeleton />
       <div className="overflow-hidden rounded-[var(--radius-md)] border border-border bg-surface">
-        <div className="flex items-center justify-between border-b border-border bg-muted-surface px-4 py-2">
+        <div className={cn(MONEY_RECORD_HEADER, "flex items-center justify-between")}>
           <Skeleton className="h-5 w-36 rounded-[var(--radius-sm)]" />
           <Skeleton className="h-5 w-16 rounded-[var(--radius-sm)]" />
         </div>

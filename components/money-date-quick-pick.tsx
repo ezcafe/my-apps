@@ -1,14 +1,10 @@
 "use client";
 
 import { type ReactNode, useMemo, useState } from "react";
-import {
-  MoneyUsageQuickPickOtherChipContent,
-  moneyUsageQuickPickChipCls,
-  moneyUsageQuickPickOtherChipCls,
-} from "@/components/money-usage-quick-pick";
+import { MoneyUsageQuickPickOtherChipContent } from "@/components/money-usage-quick-pick";
 import { Popover } from "@/components/ui/popover";
 import { cn } from "@/lib/cn";
-import { moneyQuickPickGroupCls } from "@/lib/money-quick-pick-chip-cls";
+import { moneyKeypadButtonCls, moneyQuickPickGroupCls } from "@/lib/money-quick-pick-chip-cls";
 import { useFormatDate } from "@/lib/format-date";
 import {
   addCalendarMonths,
@@ -98,7 +94,7 @@ function MoneyCalendarGrid({
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
-          className="inline-flex size-11 items-center justify-center rounded-[var(--radius-sm)] text-foreground transition-[background-color] duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring fx-press"
+          className={cn(moneyKeypadButtonCls(), "size-11")}
           aria-label="Previous month"
           onClick={() =>
             onViewChange((v) => addCalendarMonths(v.year, v.monthIndex, -1))
@@ -111,7 +107,7 @@ function MoneyCalendarGrid({
         </p>
         <button
           type="button"
-          className="inline-flex size-11 items-center justify-center rounded-[var(--radius-sm)] text-foreground transition-[background-color] duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring fx-press"
+          className={cn(moneyKeypadButtonCls(), "size-11")}
           aria-label="Next month"
           onClick={() =>
             onViewChange((v) => addCalendarMonths(v.year, v.monthIndex, 1))
@@ -142,13 +138,9 @@ function MoneyCalendarGrid({
               aria-pressed={isEndpoint}
               onClick={() => onSelect(cell.date)}
               className={cn(
-                "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-sm)] text-sm tabular-nums transition-[background-color,color] duration-150 focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring fx-press",
-                cell.inMonth ? "text-foreground" : "text-muted",
-                isEndpoint
-                  ? "bg-accent text-accent-foreground"
-                  : inRange
-                    ? "bg-[color-mix(in_oklab,var(--accent)_14%,var(--surface))] text-foreground"
-                    : "hover:bg-muted-surface",
+                moneyKeypadButtonCls(isEndpoint),
+                !cell.inMonth && !isEndpoint && "text-muted",
+                inRange && "bg-[color-mix(in_oklab,var(--accent)_14%,var(--surface))] text-foreground",
               )}
             >
               {Number(cell.date.slice(8, 10))}
@@ -335,8 +327,8 @@ export function MoneyDateQuickPick({
                 }}
                 containerClassName="basis-full @md:basis-auto w-full @md:w-auto"
                 triggerClassName={cn(
-                  moneyUsageQuickPickOtherChipCls(active),
-                  "w-full @md:w-auto",
+                  moneyKeypadButtonCls(active),
+                  "group/other w-full px-2.5 @md:w-auto",
                 )}
                 trigger={
                   <MoneyUsageQuickPickOtherChipContent label={customLabel} />
@@ -366,7 +358,7 @@ export function MoneyDateQuickPick({
                   pickMode(opt.id);
                 }
               }}
-              className={moneyUsageQuickPickChipCls(active)}
+              className={cn(moneyKeypadButtonCls(active), "px-2.5")}
             >
               {opt.label}
             </button>

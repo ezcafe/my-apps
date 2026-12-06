@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
+import { MoneyChipSelect } from "@/components/money-chip-select";
 import { moneyGraphQLRequest } from "@/lib/gql-client";
 import {
   MONEY_BOOTSTRAP_QUERY,
@@ -440,23 +440,18 @@ export function MoneyWorkspaceSettings({
                   }
                 }}
               >
-                <Field label="Clone structure into workspace">
-                  <Select
+                <Field group label="Clone structure into workspace">
+                  <MoneyChipSelect
                     value={cloneTargetId}
-                    onChange={(e) => setCloneTargetId(e.target.value)}
-                    className="h-9 text-sm"
-                  >
-                    <option value="">Select workspace…</option>
-                    {workspaceList
-                      .filter(
-                        (w) => w.role === "owner" && w.id !== moneyWorkspaceId,
-                      )
-                      .map((w) => (
-                        <option key={w.id} value={w.id}>
-                          {w.name}
-                        </option>
-                      ))}
-                  </Select>
+                    onSelect={(choice) => setCloneTargetId(choice)}
+                    aria-label="Clone structure into workspace"
+                    items={[
+                      { id: "", label: "Select workspace…" },
+                      ...workspaceList
+                        .filter((w) => w.role === "owner" && w.id !== moneyWorkspaceId)
+                        .map((w) => ({ id: w.id, label: w.name })),
+                    ]}
+                  />
                 </Field>
                 <Button
                   type="submit"
@@ -792,20 +787,18 @@ export function MoneyWorkspaceSettings({
                 }
               }}
             >
-              <Field label="Target workspace">
-                <Select
+              <Field group label="Target workspace">
+                <MoneyChipSelect
                   value={cloneTargetId}
-                  onChange={(e) => setCloneTargetId(e.target.value)}
-                >
-                  <option value="">Select workspace…</option>
-                  {workspaceList
-                    .filter((w) => w.role === "owner" && w.id !== moneyWorkspaceId)
-                    .map((w) => (
-                      <option key={w.id} value={w.id}>
-                        {w.name}
-                      </option>
-                    ))}
-                </Select>
+                  onSelect={(choice) => setCloneTargetId(choice)}
+                  aria-label="Target workspace"
+                  items={[
+                    { id: "", label: "Select workspace…" },
+                    ...workspaceList
+                      .filter((w) => w.role === "owner" && w.id !== moneyWorkspaceId)
+                      .map((w) => ({ id: w.id, label: w.name })),
+                  ]}
+                />
               </Field>
               <Button
                 type="submit"

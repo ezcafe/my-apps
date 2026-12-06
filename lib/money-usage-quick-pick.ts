@@ -111,3 +111,17 @@ export function otherChipLabel(
   }
   return items.find((i) => i.id === selectedId)?.label ?? otherLabel;
 }
+
+export function visibleMoneyChipItems<T extends UsageRankedItem>(
+  items: readonly T[],
+  allItems: readonly T[],
+  selectedIds: readonly string[],
+  n = QUICK_PICK_N,
+): T[] {
+  const visible = new Map(topUsageItems(items, n).map((item) => [item.id, item]));
+  const selected = new Set(selectedIds);
+  for (const item of allItems) {
+    if (selected.has(item.id) && !visible.has(item.id)) visible.set(item.id, item);
+  }
+  return [...visible.values()];
+}

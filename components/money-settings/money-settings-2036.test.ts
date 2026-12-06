@@ -52,42 +52,31 @@ describe("MoneyWorkspaceSettings 2036 unification", () => {
 describe("Money settings entity sub-pages 2036 hairline sheet", () => {
   for (const file of ENTITY_FILES) {
     const src = readFileSync(resolve(file), "utf8");
-    it(`${file} uses max-w-3xl and hairline sheet list`, () => {
-      assert.match(src, /max-w-3xl/);
+    it(`${file} uses a hairline sheet list`, () => {
       assert.match(
         src,
-        /divide-y divide-border rounded-\[var\(--radius-md\)\] border border-border bg-surface/,
+        /MONEY_RECORD_SURFACE.*MONEY_RECORD_LIST/,
       );
       assert.doesNotMatch(
         src,
         /divide-y divide-border rounded-\[var\(--radius-sm\)\] bg-background/,
       );
-      assert.match(src, /@container\b/);
-      assert.match(src, /money-foldable-safe/);
-      assert.match(src, /p-\[clamp\(0\.75rem,2\.5cqi,1\.25rem\)\]/);
       assert.match(src, /fx-fade-in/);
-      assert.match(src, /px-4 py-3/);
+      assert.match(src, /MONEY_RECORD_ROW/);
+      assert.match(src, /<SettingsSection variant="money"/);
     });
   }
 });
 
 describe("MoneyCsvImportWizard & skeletons 2036 hairline sheet", () => {
-  it("uses max-w-3xl, removes shadow-[var(--shadow-sm)], and avoids Card in summary", () => {
-    assert.match(wizardSrc, /max-w-3xl/);
-    assert.match(wizardSrc, /@container\b/);
-    assert.match(wizardSrc, /money-foldable-safe/);
-    assert.match(wizardSrc, /p-\[clamp\(0\.75rem,2\.5cqi,1\.25rem\)\]/);
+  it("removes shadow-[var(--shadow-sm)], and avoids Card in summary", () => {
     assert.match(wizardSrc, /fx-fade-in/);
     assert.doesNotMatch(wizardSrc, /shadow-\[var\(--shadow-sm\)\]/);
     assert.doesNotMatch(wizardSrc, /<Card\b/);
-    assert.match(wizardSrc, /<Table\b/);
+    assert.match(wizardSrc, /<MoneyRecordTable\b/);
   });
 
-  it("MoneyCsvImportWizardSkeleton uses max-w-3xl and removes shadow-[var(--shadow-sm)]", () => {
-    assert.match(wizardSkeletonSrc, /max-w-3xl/);
-    assert.match(wizardSkeletonSrc, /@container\b/);
-    assert.match(wizardSkeletonSrc, /money-foldable-safe/);
-    assert.match(wizardSkeletonSrc, /p-\[clamp\(0\.75rem,2\.5cqi,1\.25rem\)\]/);
+  it("MoneyCsvImportWizardSkeleton removes shadow-[var(--shadow-sm)]", () => {
     assert.doesNotMatch(wizardSkeletonSrc, /shadow-\[var\(--shadow-sm\)\]/);
   });
 
@@ -101,4 +90,46 @@ describe("MoneyCsvImportWizard & skeletons 2036 hairline sheet", () => {
       /rounded-\[var\(--radius-md\)\] border border-border bg-surface/,
     );
   });
+});
+
+describe("Money settings and imports follow the dashboard content layout", () => {
+  it("uses a centered, foldable-safe container on the dashboard measure", () => {
+    const layout = readFileSync(resolve("lib/money-content-layout.ts"), "utf8");
+    assert.match(layout, /money-foldable-safe @container mx-auto w-full min-w-0 max-w-4xl/);
+  });
+
+  for (const file of [
+    ...ENTITY_FILES,
+    "components/money-settings/money-csv-import-wizard.tsx",
+    "components/money-csv-import-wizard-skeleton.tsx",
+    "app/(shell)/money/import/all/page.tsx",
+    "app/(shell)/money/import/all/loading.tsx",
+    "components/money-settings/money-settings-page-skeleton.tsx",
+  ]) {
+    it(`${file} uses the shared Money content width and spacing`, () => {
+      assert.match(readFileSync(resolve(file), "utf8"), /MONEY_CONTENT_PAGE/);
+    });
+  }
+});
+
+describe("Money settings route fallbacks follow each initial page layout", () => {
+  const fallbacks = {
+    accounts: "MoneyAccountsSkeleton",
+    budgets: "MoneyBudgetsSkeleton",
+    categories: "MoneyCategoriesSkeleton",
+    merchants: "MoneyNamedEntitySkeleton",
+    recurrence: "MoneyRecurrenceSkeleton",
+    rules: "MoneyRulesSkeleton",
+    tags: "MoneyNamedEntitySkeleton",
+  };
+
+  for (const [route, skeleton] of Object.entries(fallbacks)) {
+    it(`${route} uses ${skeleton} as its fallback`, () => {
+      const fallback = readFileSync(
+        resolve(`app/(shell)/money/(tabs)/settings/${route}/loading.tsx`),
+        "utf8",
+      );
+      assert.match(fallback, new RegExp(`export default ${skeleton}\\b`));
+    });
+  }
 });

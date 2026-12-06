@@ -1,7 +1,9 @@
 "use client";
 
+import { MONEY_RECORD_SURFACE, MONEY_RECORD_LIST, MONEY_RECORD_ROW, MONEY_RECORD_HOVER } from "@/lib/money-record-styles";
+
 import { presentClientError, toUserFacingMessage } from "@/lib/user-facing-error";
-import Link from "next/link";
+import { MoneySettingsTransferActions } from "@/components/money-settings/money-settings-transfer-actions";
 import { useCallback, useEffect, useState } from "react";
 import { useNotify } from "@/components/notification-provider";
 import { Alert } from "@/components/ui/alert";
@@ -10,7 +12,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { moneyGraphQLRequest } from "@/lib/gql-client";
 import { SettingsSection } from "@/components/settings/settings-section";
-import { SHELL_FULL_SPAN } from "@/lib/shell-layout";
+import { MONEY_CONTENT_PAGE } from "@/lib/money-content-layout";
 
 type NamedEntityRow = { id: string; name: string };
 
@@ -164,7 +166,7 @@ export function MoneyNamedEntitySettingsSection({
   );
 
   return (
-    <div className={`${SHELL_FULL_SPAN} @container money-foldable-safe mx-auto w-full max-w-3xl p-[clamp(0.75rem,2.5cqi,1.25rem)] fx-fade-in`}>
+    <div className={`${MONEY_CONTENT_PAGE} fx-fade-in`}>
       {bootstrapErr ? (
         <Alert
           variant="error"
@@ -173,34 +175,23 @@ export function MoneyNamedEntitySettingsSection({
           className="mb-8"
         />
       ) : null}
-      <SettingsSection
+      <SettingsSection variant="money"
         id={config.sectionId}
         title={config.title}
         description={config.description}
       >
-        <p className="mb-4 text-sm text-muted">
-          <Link
-            href={config.importHref}
-            className="font-medium text-accent underline-offset-2 hover:underline"
-          >
-            Import from CSV
-          </Link>
-          <span className="mx-2 text-border">·</span>
-          <a
-            href={config.exportHref}
-            className="font-medium text-accent underline-offset-2 hover:underline"
-          >
-            Export
-          </a>
-        </p>
+        <MoneySettingsTransferActions
+          importHref={config.importHref}
+          exportHref={config.exportHref}
+        />
         {rows.length > 0 ? (
           <>
             <h3 className="text-sm font-medium text-foreground">
               {config.existingHeading}
             </h3>
-            <ul className="mt-3 divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface text-sm text-muted">
+            <ul className={`mt-3 text-sm text-muted ${MONEY_RECORD_SURFACE} ${MONEY_RECORD_LIST}`}>
               {rows.map((row) => (
-                <li key={row.id} className="px-4 py-3 transition-colors duration-150 hover:bg-muted-surface/60">
+                <li key={row.id} className={`${MONEY_RECORD_ROW} ${MONEY_RECORD_HOVER}`}>
                   {editingId === row.id ? (
                     <form className="flex flex-col gap-3" onSubmit={saveEdit}>
                       <Field label="Name" required>

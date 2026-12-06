@@ -1,3 +1,5 @@
+import { foldDiacritics } from "@/lib/money-nl-parser";
+
 export type MoneyCategoryKind = "expense" | "income";
 
 export type MoneyCategoryRow = {
@@ -66,6 +68,66 @@ export function moneyCategoryLabel(
   if (!c.parentId) return c.name;
   const p = byId.get(c.parentId);
   return p ? `${p.name}: ${c.name}` : c.name;
+}
+
+/** Keep each category branch together within a widget section. */
+export function sortMoneyCategoriesByParent(
+  rows: readonly MoneyCategoryRow[],
+  byId: ReadonlyMap<string, MoneyCategoryRow>,
+): MoneyCategoryRow[] {
+  const visible = new Map(rows.map((row) => [row.id, row]));
+  const included = new Map(visible);
+  for (const row of rows) {
+    let parent = row.parentId ? byId.get(row.parentId) : undefined;
+    while (parent && parent.kind === row.kind && !included.has(parent.id)) {
+      included.set(parent.id, parent);
+      parent = parent.parentId ? byId.get(parent.parentId) : undefined;
+    }
+  }
+
+  const children = new Map<string | null, MoneyCategoryRow[]>();
+  for (const row of included.values()) {
+    const parent = row.parentId ? included.get(row.parentId) : undefined;
+    const parentId = parent?.kind === row.kind ? parent.id : null;
+    const siblings = children.get(parentId) ?? [];
+    siblings.push(row);
+    children.set(parentId, siblings);
+  }
+
+  const compare = (a: MoneyCategoryRow, b: MoneyCategoryRow) =>
+    a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+  const seen = new Set<string>();
+  const ordered: MoneyCategoryRow[] = [];
+  const visit = (row: MoneyCategoryRow) => {
+    if (seen.has(row.id)) return;
+    seen.add(row.id);
+    const match = visible.get(row.id);
+    if (match) ordered.push(match);
+    for (const child of (children.get(row.id) ?? []).sort(compare)) visit(child);
+  };
+  for (const root of (children.get(null) ?? []).sort(compare)) visit(root);
+  for (const row of [...rows].sort(compare)) visit(row);
+  return ordered;
+}
+
+/** Match the displayed category path and keep selected parents with their descendants. */
+export function filterMoneyWidgetCategories(
+  rows: MoneyCategoryRow[],
+  search: string,
+  kind: MoneyCategoryKind | "all",
+  parentId: string,
+  commandSearch = "",
+): MoneyCategoryRow[] {
+  const byId = moneyCategoryById(rows);
+  const selected = parentId ? new Set(expandCategoryFilterIds([parentId], rows)) : null;
+  const terms = [search, commandSearch].map((term) => foldDiacritics(term.trim())).filter(Boolean);
+
+  return rows.filter((row) => {
+    if (kind !== "all" && row.kind !== kind) return false;
+    if (selected && !selected.has(row.id)) return false;
+    const label = foldDiacritics(moneyCategoryLabel(row, byId));
+    return terms.every((term) => label.includes(term));
+  });
 }
 
 export function moneyRootCategories(categories: MoneyCategoryRow[]) {

@@ -152,7 +152,9 @@ const yoga = createYoga({
       session: responseCacheSessionKey,
       ttl: 0,
       ttlPerSchemaCoordinate: {
-        "Query.moneyAnalyticsSummary": 45_000,
+        // Transaction mutations return JSON, so Yoga cannot invalidate this
+        // response by entity when the dashboard refetches after a save.
+        "Query.moneyAnalyticsSummary": 0,
         "Query.moneyAnalyticsAtf": 45_000,
         "Query.moneyAnalyticsOverview": 30_000,
         "Query.moneyAnalyticsInsights": 20_000,

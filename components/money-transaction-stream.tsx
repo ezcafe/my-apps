@@ -1,5 +1,7 @@
 "use client";
 
+import { MONEY_RECORD_SURFACE, MONEY_RECORD_HEADER, MONEY_RECORD_LIST, MONEY_RECORD_ROW } from "@/lib/money-record-styles";
+
 import { MoneyWidgetFiltersButton } from "@/components/money-widget-filters-button";
 
 import dynamic from "next/dynamic";
@@ -26,9 +28,9 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
-import { Select } from "@/components/ui/select";
+import { MoneyChipSelect } from "@/components/money-chip-select";
 import { cn } from "@/lib/cn";
-import { formatMinor } from "@/lib/format-money";
+import { formatCompactMinor, formatMinor } from "@/lib/format-money";
 import { moneyGraphQLRequest } from "@/lib/gql-client";
 import {
   categoriesOfKind,
@@ -572,8 +574,8 @@ export function MoneyTransactionStream({
       ) : (
         <div className="grid gap-6">
           {groups.map((group) => (
-            <section key={group.dateKey} aria-label={group.label} className="overflow-clip rounded-[var(--radius-md)] border border-border bg-surface">
-              <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-muted-surface px-4 py-2 text-sm font-semibold backdrop-blur-sm">
+            <section key={group.dateKey} aria-label={group.label} className={MONEY_RECORD_SURFACE}>
+              <header className={cn(MONEY_RECORD_HEADER, "sticky top-0 z-10 flex items-center justify-between backdrop-blur-sm")}>
                 <span className="text-muted">{group.label}</span>
                 <span
                   className={cn(
@@ -586,11 +588,11 @@ export function MoneyTransactionStream({
                   )}
                 >
                   {group.netMinor > 0 ? "+" : ""}
-                  {formatMinor(group.netMinor, currency)}
+                  {formatCompactMinor(group.netMinor, currency)}
                 </span>
               </header>
 
-              <ul className="divide-y divide-border">
+              <ul className={MONEY_RECORD_LIST}>
                 {group.items.map((row) => {
                   const cat = row.categoryId
                     ? categoryById.get(row.categoryId)
@@ -615,7 +617,7 @@ export function MoneyTransactionStream({
                       : categoriesOfKind(categories, row.kind);
 
                   return (
-                    <li key={row.id} className="px-4 py-3">
+                    <li key={row.id} className={MONEY_RECORD_ROW}>
                       <div className="flex items-center gap-3">
                         {selectionMode ? (
                           <Checkbox
@@ -649,6 +651,7 @@ export function MoneyTransactionStream({
                             ) : null}
                           </div>
                           <span
+                            title={formatMinor(row.amountMinor, currency)}
                             className={cn(
                               "shrink-0 text-sm font-medium tabular-nums",
                               row.kind === "income"
@@ -659,10 +662,10 @@ export function MoneyTransactionStream({
                             )}
                           >
                             {row.kind === "income"
-                              ? `+${formatMinor(row.amountMinor, currency)}`
+                              ? `+${formatCompactMinor(row.amountMinor, currency)}`
                               : row.kind === "expense"
-                                ? `-${formatMinor(row.amountMinor, currency)}`
-                                : formatMinor(row.amountMinor, currency)}
+                                ? `-${formatCompactMinor(row.amountMinor, currency)}`
+                                : formatCompactMinor(row.amountMinor, currency)}
                           </span>
                         </button>
                       </div>
@@ -680,25 +683,21 @@ export function MoneyTransactionStream({
                           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-sm">
                             <div className="flex flex-wrap items-center gap-2">
                               {kindCategories.length > 0 ? (
-                                <Select
+                                <MoneyChipSelect
                                   aria-label="Quick category"
                                   value={row.categoryId ?? ""}
                                   disabled={isBusy}
-                                  onChange={(e) =>
+                                  onSelect={(choice) =>
                                     void handleQuickCategory(
                                       row.id,
-                                      e.target.value,
+                                      choice,
                                     )
                                   }
-                                  className="h-9 rounded-[var(--radius-sm)]! bg-surface! py-0! pl-3! pr-7! text-sm! leading-normal"
-                                >
-                                  <option value="">Uncategorized</option>
-                                  {kindCategories.map((c) => (
-                                    <option key={c.id} value={c.id}>
-                                      {c.name}
-                                    </option>
-                                  ))}
-                                </Select>
+                                  items={[
+                                    { id: "", label: "Uncategorized" },
+                                    ...kindCategories.map((c) => ({ id: c.id, label: c.name, usageCount: c.usageCount })),
+                                  ]}
+                                />
                               ) : null}
                               <Button
                                 type="button"

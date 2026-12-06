@@ -1,5 +1,7 @@
 "use client";
 
+import { MONEY_RECORD_SURFACE, MONEY_RECORD_LIST, MONEY_RECORD_ROW, MONEY_RECORD_HOVER } from "@/lib/money-record-styles";
+
 import type { ReactNode } from "react";
 import { presentClientError, toUserFacingMessage } from "@/lib/user-facing-error";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -29,11 +31,11 @@ import {
 import {
   SettingsSection,
 } from "@/components/settings/settings-section";
-import { SHELL_FULL_SPAN } from "@/lib/shell-layout";
+import { MONEY_CONTENT_PAGE } from "@/lib/money-content-layout";
 import { MoneyStatusEmphasis } from "@/lib/money-status-strip";
 
-type Account = { id: string; name: string; archived?: boolean };
-type Merchant = { id: string; name: string };
+type Account = { id: string; name: string; archived?: boolean; usageCount?: number };
+type Merchant = { id: string; name: string; usageCount?: number };
 type Category = MoneyCategoryRow & { archived?: boolean };
 
 type RuleMatch = {
@@ -174,7 +176,7 @@ export function MoneySettingsRulesSection() {
   );
 
   return (
-    <div className={`${SHELL_FULL_SPAN} @container money-foldable-safe mx-auto w-full max-w-3xl p-[clamp(0.75rem,2.5cqi,1.25rem)] fx-fade-in`}>
+    <div className={`${MONEY_CONTENT_PAGE} fx-fade-in`}>
       {bootstrapErr ? (
         <Alert
           variant="error"
@@ -239,14 +241,14 @@ function RulesKindSection({
   const merchantQuickItems = useMemo(
     () => [
       { id: "", label: "Any merchant", usageCount: 1_000_000 },
-      ...merchants.map((m) => ({ id: m.id, label: m.name, usageCount: 0 })),
+      ...merchants.map((m) => ({ id: m.id, label: m.name, usageCount: m.usageCount })),
     ],
     [merchants],
   );
   const accountQuickItems = useMemo(
     () => [
       { id: "", label: "Any account", usageCount: 1_000_000 },
-      ...accounts.map((a) => ({ id: a.id, label: a.name, usageCount: 0 })),
+      ...accounts.map((a) => ({ id: a.id, label: a.name, usageCount: a.usageCount })),
     ],
     [accounts],
   );
@@ -255,7 +257,7 @@ function RulesKindSection({
       visibleCategories.map((c) => ({
         id: c.id,
         label: moneyCategoryLabel(c, categoryById),
-        usageCount: 0,
+        usageCount: c.usageCount,
       })),
     [visibleCategories, categoryById],
   );
@@ -385,7 +387,7 @@ function RulesKindSection({
   }
 
   return (
-    <SettingsSection id={meta.id} title={meta.title} description={meta.description}>
+    <SettingsSection variant="money" id={meta.id} title={meta.title} description={meta.description}>
       <form className="flex max-w-xl flex-col gap-3" onSubmit={saveRule}>
         <Field label="Name">
           <Input
@@ -398,6 +400,7 @@ function RulesKindSection({
           When a transaction matches…
         </h4>
         <MoneyUsageQuickPick
+          inlineChips
           legend="Merchant"
           ariaLabel="Merchant"
           items={merchantQuickItems}
@@ -407,6 +410,7 @@ function RulesKindSection({
           emptyMessage="No merchants yet."
         />
         <MoneyUsageQuickPick
+          inlineChips
           legend="Account"
           ariaLabel="Account"
           items={accountQuickItems}
@@ -417,6 +421,7 @@ function RulesKindSection({
         />
         <h4 className="text-sm font-medium text-foreground">Then set…</h4>
         <MoneyUsageQuickPick
+          inlineChips
           legend="Category"
           ariaLabel="Category"
           required
@@ -443,9 +448,9 @@ function RulesKindSection({
         {visibleRules.length === 0 ? (
           <p className="mt-3 text-sm text-muted">None yet.</p>
         ) : (
-          <ul className="mt-3 divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface text-sm text-muted">
+          <ul className={`mt-3 text-sm text-muted ${MONEY_RECORD_SURFACE} ${MONEY_RECORD_LIST}`}>
             {visibleRules.map((r) => (
-              <li key={r.id} className="px-4 py-3 transition-colors duration-150 hover:bg-muted-surface/60">
+              <li key={r.id} className={`${MONEY_RECORD_ROW} ${MONEY_RECORD_HOVER}`}>
                 {editingId === r.id ? (
                   <form className="flex flex-col gap-3" onSubmit={saveEdit}>
                     <Field label="Name">
@@ -464,6 +469,7 @@ function RulesKindSection({
                       />
                     </Field>
                     <MoneyUsageQuickPick
+                      inlineChips
                       legend="Merchant"
                       ariaLabel="Merchant"
                       items={merchantQuickItems}
@@ -473,6 +479,7 @@ function RulesKindSection({
                       emptyMessage="No merchants yet."
                     />
                     <MoneyUsageQuickPick
+                      inlineChips
                       legend="Account"
                       ariaLabel="Account"
                       items={accountQuickItems}
@@ -482,6 +489,7 @@ function RulesKindSection({
                       emptyMessage="No accounts yet."
                     />
                     <MoneyUsageQuickPick
+                      inlineChips
                       legend="Category"
                       ariaLabel="Category"
                       required

@@ -26,21 +26,21 @@ describe("fxRateInputAddons", () => {
 });
 
 describe("formatCompactMinor", () => {
-  it("formats large USD numbers with k, M, B, T", () => {
+  it("formats large USD numbers with k, m, b, t", () => {
     assert.equal(formatCompactMinor(1_500_00, "USD"), "$1.5k");
     assert.equal(formatCompactMinor(150_000_00, "USD"), "$150k");
-    assert.equal(formatCompactMinor(1_250_000_00, "USD"), "$1.25M");
-    assert.equal(formatCompactMinor(150_000_000_00, "USD"), "$150M");
-    assert.equal(formatCompactMinor(2_000_000_000_00, "USD"), "$2B");
+    assert.equal(formatCompactMinor(1_250_000_00, "USD"), "$1.25m");
+    assert.equal(formatCompactMinor(150_000_000_00, "USD"), "$150m");
+    assert.equal(formatCompactMinor(2_000_000_000_00, "USD"), "$2b");
     assert.equal(formatCompactMinor(-15_000_00, "USD"), "-$15k");
-    assert.equal(formatCompactMinor(-1_500_000_00, "USD"), "-$1.5M");
+    assert.equal(formatCompactMinor(-1_500_000_00, "USD"), "-$1.5m");
   });
 
-  it("formats large VND numbers with k, M, B, T", () => {
+  it("formats large VND numbers with k, m, b, t", () => {
     assert.equal(formatCompactMinor(500_000, "VND"), "500k ₫");
-    assert.equal(formatCompactMinor(150_000_000, "VND"), "150M ₫");
-    assert.equal(formatCompactMinor(1_500_000_000, "VND"), "1,5B ₫");
-    assert.equal(formatCompactMinor(-50_000_000, "VND"), "-50M ₫");
+    assert.equal(formatCompactMinor(150_000_000, "VND"), "150m ₫");
+    assert.equal(formatCompactMinor(1_500_000_000, "VND"), "1,5b ₫");
+    assert.equal(formatCompactMinor(-50_000_000, "VND"), "-50m ₫");
   });
 
   it("preserves standard formatting under 1000", () => {

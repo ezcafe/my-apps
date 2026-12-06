@@ -1,7 +1,10 @@
 "use client";
 
+
 import { useEffect, useMemo, useRef, useState } from "react";
-import { moneyQuickPickChipCls } from "@/lib/money-quick-pick-chip-cls";
+import { moneyCompactChipCls, moneyKeypadButtonCls } from "@/lib/money-quick-pick-chip-cls";
+import { MoneyInlineChips } from "@/components/money-inline-chips";
+import { MoneyPickerPanel } from "@/components/money-picker-panel";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { formatMinor, getCurrencySymbol, parseMajorToMinor } from "@/lib/format-money";
@@ -56,6 +59,7 @@ export type MoneyNLInputBarCategoryOption = {
   name: string;
   kind?: "income" | "expense";
   budgetPct?: number;
+  usageCount?: number;
 };
 
 export type MoneyNLInputBarAccountOption = {
@@ -63,6 +67,7 @@ export type MoneyNLInputBarAccountOption = {
   name: string;
   type?: string;
   balanceLabel?: string;
+  usageCount?: number;
 };
 
 export type MoneyNLInputBarProps = {
@@ -198,14 +203,6 @@ export function MoneyNLInputBar({
     ? [...KEYPAD_KEYS.slice(0, 9), "000", "0", "000.000"]
     : KEYPAD_KEYS;
 
-  const accountGroups = new Map<string, MoneyNLInputBarAccountOption[]>();
-  for (const item of accounts) {
-    const type = item.type || "other";
-    const group = accountGroups.get(type);
-    if (group) group.push(item);
-    else accountGroups.set(type, [item]);
-  }
-
   const backspace = () => {
     onChangeAmount(amountMajor.slice(0, -1));
   };
@@ -231,8 +228,7 @@ export function MoneyNLInputBar({
           ? `Uses ${formattedAmount} · Category at ${Math.round(categoryBudgetPct)}% of monthly guardrail.`
           : `Reduces daily safe-to-spend by ${formattedAmount}.`;
 
-  const pillCls =
-    "inline-flex min-h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border border-border bg-surface px-2.5 py-1 text-xs font-medium text-foreground transition-[background-color,border-color,transform] duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring fx-press";
+  const pillCls = moneyCompactChipCls(false);
 
   return (
     <div className="space-y-4 rounded-[var(--radius-md)] border border-border bg-surface p-5 [grid-column:1/-1]">
@@ -387,7 +383,7 @@ export function MoneyNLInputBar({
               <button
                 type="button"
                 onClick={backspace}
-                className={pillCls}
+                className={cn(pillCls, "min-h-11 min-w-11 justify-center")}
                 aria-label="Backspace"
               >
                 ⌫
@@ -407,7 +403,7 @@ export function MoneyNLInputBar({
                 key={k}
                 type="button"
                 onClick={() => pressKey(k)}
-                className="min-h-10 rounded-[var(--radius-sm)] border border-border bg-surface text-sm font-medium tabular-nums text-foreground transition-[background-color,transform] duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring fx-press"
+                className={moneyKeypadButtonCls()}
               >
                 {k}
               </button>
@@ -417,106 +413,49 @@ export function MoneyNLInputBar({
       ) : null}
 
       {activePanel === "category" ? (
-        <div
-          className="rounded-[var(--radius-sm)] border border-border bg-muted-surface/50 p-3"
-          role="group"
-          aria-label="Category picker"
-        >
-          {categories.length === 0 ? (
-            <p className="text-xs text-muted">No categories available</p>
-          ) : (
-            <div className="grid gap-3">
-              <div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSelectCategory("");
-                    setActivePanel(null);
-                  }}
-                  aria-pressed={selectedCategoryId === ""}
-                  className={moneyQuickPickChipCls(selectedCategoryId === "")}
-                >
-                  Auto
-                </button>
-              </div>
-              {(["expense", "income"] as const).map((group) => {
-                const items = categories.filter((item) => (item.kind ?? "expense") === group);
-                if (!items.length) return null;
-                const label = group === "expense" ? "Expense" : "Income";
-                return (
-                  <div key={group} role="group" aria-label={label} className="grid gap-1.5">
-                    <span className="text-sm font-medium text-muted">{label}</span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {items.map((item) => {
-                        const selected = item.id === selectedCategoryId;
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => {
-                              onSelectCategory(item.id);
-                              setActivePanel(null);
-                            }}
-                            aria-pressed={selected}
-                            className={moneyQuickPickChipCls(selected)}
-                          >
-                            <span>{item.name}</span>
-                            {item.budgetPct != null ? (
-                              <span className="ml-1.5 text-muted">{Math.round(item.budgetPct)}%</span>
-                            ) : null}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        <MoneyPickerPanel role="group" aria-label="Category picker">
+          <MoneyInlineChips
+            ariaLabel="Categories"
+            items={[
+              ...categories.map((item) => ({ ...item, label: item.name })),
+              { id: "", label: "Auto", budgetPct: undefined },
+            ]}
+            selectedIds={[selectedCategoryId]}
+            onSelect={(id) => {
+              onSelectCategory(id);
+              setActivePanel(null);
+            }}
+            renderChip={(item) => (
+              <>
+                <span className="truncate">{item.label}</span>
+                {item.budgetPct != null && (
+                  <span className="ms-1.5 text-muted">{Math.round(item.budgetPct)}%</span>
+                )}
+              </>
+            )}
+          />
+        </MoneyPickerPanel>
       ) : null}
 
       {activePanel === "account" ? (
-        <div
-          className="rounded-[var(--radius-sm)] border border-border bg-muted-surface/50 p-3"
-          role="group"
-          aria-label="Account picker"
-        >
-          {accounts.length === 0 ? (
-            <p className="text-xs text-muted">No accounts available</p>
-          ) : (
-            <div className="grid gap-3">
-              {Array.from(accountGroups, ([type, items]) => {
-                const label = type[0].toUpperCase() + type.slice(1).replaceAll("_", " ");
-                return (
-                  <div key={type} role="group" aria-label={label} className="grid gap-1.5">
-                    <span className="text-sm font-medium text-muted">{label}</span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {items.map((item) => {
-                        const selected = item.id === selectedAccountId;
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => {
-                              onSelectAccount(item.id);
-                              setActivePanel(null);
-                            }}
-                            aria-pressed={selected}
-                            className={moneyQuickPickChipCls(selected)}
-                          >
-                            <span>{item.name}</span>
-                            {item.balanceLabel ? <span className="ml-1.5 text-muted">{item.balanceLabel}</span> : null}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        <MoneyPickerPanel role="group" aria-label="Account picker">
+          <MoneyInlineChips
+            ariaLabel="Accounts"
+            items={accounts.map((item) => ({ ...item, label: item.name }))}
+            selectedIds={[selectedAccountId]}
+            onSelect={(id) => {
+              onSelectAccount(id);
+              setActivePanel(null);
+            }}
+            emptyMessage="No accounts available"
+            renderChip={(item) => (
+              <>
+                <span className="truncate">{item.label}</span>
+                {item.balanceLabel && <span className="ms-1.5 text-muted">{item.balanceLabel}</span>}
+              </>
+            )}
+          />
+        </MoneyPickerPanel>
       ) : null}
 
       {activePanel === "date" ? (
@@ -533,11 +472,7 @@ export function MoneyNLInputBar({
                   onChangeDate(toLocalDateString(new Date()));
                   setActivePanel(null);
                 }}
-                className={cn(
-                  pillCls,
-                  effectiveDate === toLocalDateString(new Date()) &&
-                    "border-accent bg-accent/10 text-accent",
-                )}
+                className={cn(moneyKeypadButtonCls(effectiveDate === toLocalDateString(new Date())), "px-2.5")}
               >
                 Today
               </button>
@@ -547,11 +482,7 @@ export function MoneyNLInputBar({
                   onChangeDate(yesterdayIsoDate());
                   setActivePanel(null);
                 }}
-                className={cn(
-                  pillCls,
-                  effectiveDate === yesterdayIsoDate() &&
-                    "border-accent bg-accent/10 text-accent",
-                )}
+                className={cn(moneyKeypadButtonCls(effectiveDate === yesterdayIsoDate()), "px-2.5")}
               >
                 Yesterday
               </button>
@@ -565,7 +496,7 @@ export function MoneyNLInputBar({
                   )
                 }
                 aria-label="Previous month"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] border border-border bg-surface text-xs font-medium text-foreground transition-[background-color,border-color,transform] duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring fx-press fx-hit-40"
+                className={cn(moneyKeypadButtonCls(), "size-11")}
               >
                 ‹
               </button>
@@ -580,7 +511,7 @@ export function MoneyNLInputBar({
                   )
                 }
                 aria-label="Next month"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] border border-border bg-surface text-xs font-medium text-foreground transition-[background-color,border-color,transform] duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring fx-press fx-hit-40"
+                className={cn(moneyKeypadButtonCls(), "size-11")}
               >
                 ›
               </button>
@@ -608,10 +539,8 @@ export function MoneyNLInputBar({
                   aria-label={formatDateDDMMYYYY(cell.date)}
                   aria-pressed={selected}
                   className={cn(
-                    "min-h-8 rounded-[var(--radius-sm)] border border-transparent text-xs tabular-nums transition-[background-color,border-color,transform] duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring fx-press",
-                    cell.inMonth ? "text-foreground" : "text-muted/50",
-                    selected &&
-                      "border-accent bg-accent/10 font-medium text-accent",
+                    moneyKeypadButtonCls(selected),
+                    !cell.inMonth && !selected && "text-muted",
                   )}
                 >
                   {dayNum}

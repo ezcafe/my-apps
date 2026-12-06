@@ -3,6 +3,11 @@ import { describe, it } from "node:test";
 import { moneyFullEditHistoryUrl, moneyHomeUrl, moneyTransactionEditUrl, parseMoneyHomeView, resolveMoneyEditReturn } from "@/lib/money-home-url";
 
 describe("Money widget URLs", () => {
+  it("recognizes direct Accounts and Categories links", () => {
+    assert.equal(parseMoneyHomeView("accounts"), "accounts");
+    assert.equal(parseMoneyHomeView("categories"), "categories");
+  });
+
   it("clears a deleted edit target without losing filters or the hash", () => {
     const current = new URL("https://example.test/money?view=transactions&kind=income&kind=expense&edit=deleted#ledger");
     assert.equal(

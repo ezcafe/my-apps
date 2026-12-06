@@ -141,3 +141,16 @@ describe("otherChipLabel with pinned items", () => {
     );
   });
 });
+
+it("keeps the selected choice after the most used chip choices", async () => {
+  const { visibleMoneyChipItems } = await import("./money-usage-quick-pick");
+  const choices = [
+    { id: "rare", label: "Rare" },
+    { id: "first", label: "First", usageCount: 4 },
+    { id: "second", label: "Second", usageCount: 4 },
+  ];
+  assert.deepEqual(
+    visibleMoneyChipItems(choices, choices, ["rare"], 2).map(({ id }) => id),
+    ["first", "second", "rare"],
+  );
+});

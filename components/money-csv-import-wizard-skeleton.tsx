@@ -1,8 +1,8 @@
+import { MONEY_RECORD_HEADER, MONEY_RECORD_ROW, MONEY_RECORD_SURFACE } from "@/lib/money-record-styles";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/cn";
-import { SHELL_FULL_SPAN } from "@/lib/shell-layout";
+import { MONEY_CONTENT_PAGE } from "@/lib/money-content-layout";
 import { MoneyQuickPickGroupSkeleton } from "@/components/money-dashboard-skeleton";
-import { StatusStripSkeleton } from "@/components/money-analytics-skeleton";
 
 const IMPORT_KIND_COUNT = 8;
 const IMPORT_STEP_WIDTHS = ["w-24", "w-16", "w-12", "w-16"] as const;
@@ -15,7 +15,7 @@ export function MoneyCsvImportWizardSkeleton({
 }) {
   return (
     <div
-      className={cn(SHELL_FULL_SPAN, "@container money-foldable-safe mx-auto w-full max-w-3xl min-w-0 p-[clamp(0.75rem,2.5cqi,1.25rem)]", className)}
+      className={cn(MONEY_CONTENT_PAGE, className)}
       aria-busy="true"
       aria-live="polite"
       aria-label="Loading import wizard"
@@ -25,26 +25,24 @@ export function MoneyCsvImportWizardSkeleton({
           <Skeleton className="h-4 w-24 rounded-[var(--radius-sm)]" />
           <Skeleton className="h-4 w-20 rounded-[var(--radius-sm)]" />
         </div>
-        <Skeleton className="h-2 w-full rounded-[var(--radius-sm)]" />
+        <Skeleton className="h-2 w-full rounded-full" />
+        <Skeleton className="h-5 w-72 max-w-full rounded-[var(--radius-sm)]" />
         <MoneyQuickPickGroupSkeleton widths={[...IMPORT_STEP_WIDTHS]} />
       </nav>
 
-      <StatusStripSkeleton className="mt-4" />
-      <Skeleton className="mt-2 h-4 w-64 max-w-full rounded-[var(--radius-sm)]" />
-
-      <div className="mt-6">
-        <Skeleton className="h-4 w-40 rounded-[var(--radius-sm)]" />
-        <Skeleton className="mt-2 h-4 w-72 max-w-full rounded-[var(--radius-sm)]" />
+      <div className="mt-8">
+        <div className={MONEY_RECORD_HEADER}><Skeleton className="h-5 w-40 rounded-[var(--radius-sm)]" /></div>
+        <Skeleton className="mt-1 h-5 w-72 max-w-full rounded-[var(--radius-sm)]" />
         <ul
-          className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-px overflow-hidden rounded-[var(--radius-md)] border border-border bg-border"
+          className={cn(MONEY_RECORD_SURFACE, "mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-px bg-border")}
           aria-hidden
         >
           {Array.from({ length: IMPORT_KIND_COUNT }, (_, i) => (
             <li
               key={`import-kind-${i}`}
-              className="flex min-w-0 items-center gap-x-3 bg-surface px-4 py-5"
+              className={cn(MONEY_RECORD_ROW, "flex min-w-0 items-center gap-x-3 bg-surface")}
             >
-              <Skeleton className="h-4 w-28 flex-1 rounded-[var(--radius-sm)]" />
+              <Skeleton className="h-5 w-28 flex-1 rounded-[var(--radius-sm)]" />
               <Skeleton className="size-5 shrink-0 rounded-[var(--radius-sm)]" />
             </li>
           ))}

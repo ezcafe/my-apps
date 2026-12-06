@@ -67,6 +67,8 @@ export function LoanPaymentFields({
     return (
       <MoneyLookupQuickPickSkeleton
         legend="Loan"
+        inlineSearch
+        otherChipLabel="Search loans"
         required
         className="[grid-column:1/-1]"
       />
@@ -102,6 +104,7 @@ export function LoanPaymentFields({
   return (
     <div className="grid min-w-0 gap-4 [grid-column:1/-1]">
       <MoneyUsageQuickPick
+        inlineChips
         legend="Loan"
         ariaLabel="Loan"
         required

@@ -327,9 +327,10 @@ export function InvestmentActivityFields({
       ) : null}
       <InvestmentDirectionChips value={side} onChange={setSide} />
       {!workspaceReady || instrumentsQuery.isPending ? (
-        <MoneyLookupQuickPickSkeleton legend="Symbol" required />
+        <MoneyLookupQuickPickSkeleton legend="Symbol" required inlineSearch otherChipLabel="Search symbols" />
       ) : (
         <InvestmentSymbolQuickPick
+          inlineChips
           instruments={activeInstruments}
           selectedId={instrumentId}
           createNew={createNewInstrument}

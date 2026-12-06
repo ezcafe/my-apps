@@ -13,16 +13,15 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
-import { MultiSelect, type MultiSelectItem } from "@/components/ui/multi-select";
-import { Select } from "@/components/ui/select";
+import { MoneyInlineChips } from "@/components/money-inline-chips";
+import { MoneyUsageMultiQuickPick } from "@/components/money-usage-multi-quick-pick";
+import { MoneyChipSelect } from "@/components/money-chip-select";
 import {
   MoneyDateQuickPick,
   MoneyInlineDateRangeCalendar,
 } from "@/components/money-date-quick-pick";
-import { MoneyUsageMultiQuickPick } from "@/components/money-usage-multi-quick-pick";
 import { MoneyFilterToolbar } from "@/components/money-page-header";
 import { cn } from "@/lib/cn";
 import {
@@ -49,14 +48,15 @@ import {
 } from "@/lib/analytics-default-filters";
 
 export type AnalyticsLookupAccount = {
+  usageCount?: number;
   id: string;
   name: string;
   currency?: string;
   /** Present on chart/form lookups; used to pre-select ledger page defaults. */
   type?: string;
 };
-export type AnalyticsLookupMerchant = { id: string; name: string };
-export type AnalyticsLookupTag = { id: string; name: string };
+export type AnalyticsLookupMerchant = { id: string; name: string; usageCount?: number };
+export type AnalyticsLookupTag = { id: string; name: string; usageCount?: number };
 export type AnalyticsLookupRecurrence = { id: string; name: string };
 
 export type AnalyticsWorkspaceRow = {
@@ -294,7 +294,7 @@ function FilterMenu({
   );
 }
 
-function FilterCheckboxList({
+function FilterChipList({
   items,
   value,
   onChange,
@@ -303,7 +303,7 @@ function FilterCheckboxList({
   searchPlaceholder = "Search…",
   "aria-label": ariaLabel,
 }: {
-  items: MultiSelectItem[];
+  items: UsageRankedItem[];
   value: string[];
   onChange: (next: string[]) => void;
   emptyHint?: string;
@@ -311,65 +311,16 @@ function FilterCheckboxList({
   searchPlaceholder?: string;
   "aria-label"?: string;
 }) {
-  const [query, setQuery] = useState("");
-  const filtered = useMemo(() => {
-    if (!query.trim()) return items;
-    const q = query.trim().toLowerCase();
-    return items.filter((item) => item.label.toLowerCase().includes(q));
-  }, [items, query]);
-
-  const toggle = (itemId: string) => {
-    if (value.includes(itemId)) onChange(value.filter((v) => v !== itemId));
-    else onChange([...value, itemId]);
-  };
-
   return (
-    <div role="listbox" aria-multiselectable="true" aria-label={ariaLabel}>
-      {searchable && items.length > 6 ? (
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={searchPlaceholder}
-          className="mb-2 h-9 w-full min-w-0 rounded-[var(--radius-sm)] border border-border bg-background px-3 py-1.5 text-sm text-foreground antialiased outline-none transition-[border-color,box-shadow] duration-200 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
-        />
-      ) : null}
-      <div className="max-h-64 overflow-auto">
-        {items.length === 0 ? (
-          <p className="px-2 py-3 text-left text-sm text-muted">{emptyHint}</p>
-        ) : filtered.length === 0 ? (
-          <p className="px-2 py-3 text-center text-sm text-muted">No matches</p>
-        ) : (
-          filtered.map((item) => {
-            const checked = value.includes(item.id);
-            return (
-              <div
-                key={item.id}
-                role="option"
-                aria-selected={checked}
-                className={cn(
-                  "flex min-h-9 w-full items-center gap-2 rounded-[var(--radius-sm)] px-2.5 py-1.5 text-sm text-foreground transition-colors duration-150 hover:bg-muted-surface",
-                  checked && "bg-muted-surface",
-                )}
-              >
-                <Checkbox
-                  checked={checked}
-                  onChange={() => toggle(item.id)}
-                  ariaLabel={item.label}
-                />
-                <button
-                  type="button"
-                  onClick={() => toggle(item.id)}
-                  className="min-w-0 flex-1 truncate text-left fx-press"
-                >
-                  {item.label}
-                </button>
-              </div>
-            );
-          })
-        )}
-      </div>
-    </div>
+    <MoneyInlineChips
+      ariaLabel={ariaLabel}
+      items={items}
+      selectedIds={value}
+      onSelect={(id) => onChange(value.includes(id) ? value.filter((item) => item !== id) : [...value, id])}
+      searchLabel={searchPlaceholder === "Search…" ? undefined : searchPlaceholder}
+      emptyMessage={emptyHint}
+      n={searchable ? undefined : items.length}
+    />
   );
 }
 
@@ -540,11 +491,11 @@ type AnalyticsFiltersFieldsProps = {
   onWorkspaceChange: (workspaceId: string) => void;
   switchingWorkspace: boolean;
   userSub: string | undefined;
-  accountItems: MultiSelectItem[];
-  categoryItems: MultiSelectItem[];
-  merchantItems: MultiSelectItem[];
-  tagItems: MultiSelectItem[];
-  recurrenceItems: MultiSelectItem[];
+  accountItems: UsageRankedItem[];
+  categoryItems: UsageRankedItem[];
+  merchantItems: UsageRankedItem[];
+  tagItems: UsageRankedItem[];
+  recurrenceItems: UsageRankedItem[];
   direction: DirectionKey;
   setDirection: (next: DirectionKey) => void;
   setRecurrence: (next: AnalyticsRecurrence) => void;
@@ -706,36 +657,18 @@ function AnalyticsFiltersSecondaryFields({
           : "[grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))]",
       )}
     >
-      {compact ? (
-        <Field label="Merchants">
-          <FilterCheckboxList
-            items={merchantItems}
-            value={value.merchantIds}
-            onChange={(next) => onChange({ ...value, merchantIds: next })}
-            emptyHint="No merchants"
-            aria-label="Filter by merchants"
-          />
-        </Field>
-      ) : (
-        <MoneyUsageMultiQuickPick
-          legend="Merchants"
-          ariaLabel="Filter by merchants"
-          items={merchantItems.map(
-            (i): UsageRankedItem => ({
-              id: i.id,
-              label: i.label,
-              usageCount: 0,
-            }),
-          )}
+      <Field group label="Merchants">
+        <FilterChipList
+          items={merchantItems}
           value={value.merchantIds}
           onChange={(next) => onChange({ ...value, merchantIds: next })}
-          otherLabel="Other merchants"
-          emptyMessage="No merchants"
+          emptyHint="No merchants"
+          aria-label="Filter by merchants"
         />
-      )}
+      </Field>
 
-      <Field label="Tags" hint="Must have all selected">
-        <FilterCheckboxList
+      <Field group label="Tags" hint="Must have all selected">
+        <FilterChipList
           items={tagItems}
           value={value.tagIds}
           onChange={(next) => onChange({ ...value, tagIds: next })}
@@ -750,44 +683,24 @@ function AnalyticsFiltersSecondaryFields({
             <RecurrenceRadios recurrence={value.recurrence} onSelect={setRecurrence} />
           </div>
           {value.recurrence !== "one-time" ? (
-            <Field label="Recurrence templates">
-              {compact ? (
-                <FilterCheckboxList
-                  items={recurrenceItems}
-                  value={value.recurrenceSourceIds}
-                  onChange={(next) =>
-                    onChange({
-                      ...value,
-                      recurrenceSourceIds: next,
-                      recurrence:
-                        next.length > 0 && value.recurrence === "all"
-                          ? "recurring"
-                          : value.recurrence,
-                    })
-                  }
-                  emptyHint="No recurring templates"
-                  searchPlaceholder="Search templates…"
-                  aria-label="Filter by recurrence templates"
-                />
-              ) : (
-                <MultiSelect
-                  items={recurrenceItems}
-                  value={value.recurrenceSourceIds}
-                  onChange={(next) =>
-                    onChange({
-                      ...value,
-                      recurrenceSourceIds: next,
-                      recurrence:
-                        next.length > 0 && value.recurrence === "all"
-                          ? "recurring"
-                          : value.recurrence,
-                    })
-                  }
-                  placeholder="All recurring"
-                  aria-label="Filter by recurrence templates"
-                  disablePortal={compact}
-                />
-              )}
+            <Field group label="Recurrence templates">
+              <FilterChipList
+                items={recurrenceItems}
+                value={value.recurrenceSourceIds}
+                onChange={(next) =>
+                  onChange({
+                    ...value,
+                    recurrenceSourceIds: next,
+                    recurrence:
+                      next.length > 0 && value.recurrence === "all"
+                        ? "recurring"
+                        : value.recurrence,
+                  })
+                }
+                emptyHint="No recurring templates"
+                searchPlaceholder="Search templates…"
+                aria-label="Filter by recurrence templates"
+              />
             </Field>
           ) : null}
         </>
@@ -858,43 +771,44 @@ export function AnalyticsFiltersBar({
     onAdvancedFiltersNeeded?.();
   }, [morePanelMounted, onAdvancedFiltersNeeded]);
 
-  const accountItems = useMemo<MultiSelectItem[]>(
-    () => accounts.map((a) => ({ id: a.id, label: a.name })),
+  const accountItems = useMemo<UsageRankedItem[]>(
+    () => accounts.map((a) => ({ id: a.id, label: a.name, usageCount: a.usageCount })),
     [accounts],
   );
 
-  const merchantItems = useMemo<MultiSelectItem[]>(
-    () => merchants.map((m) => ({ id: m.id, label: m.name })),
+  const merchantItems = useMemo<UsageRankedItem[]>(
+    () => merchants.map((m) => ({ id: m.id, label: m.name, usageCount: m.usageCount })),
     [merchants],
   );
 
-  const tagItems = useMemo<MultiSelectItem[]>(
-    () => tags.map((t) => ({ id: t.id, label: t.name })),
+  const tagItems = useMemo<UsageRankedItem[]>(
+    () => tags.map((t) => ({ id: t.id, label: t.name, usageCount: t.usageCount })),
     [tags],
   );
 
-  const recurrenceItems = useMemo<MultiSelectItem[]>(
+  const recurrenceItems = useMemo<UsageRankedItem[]>(
     () => recurrenceTemplates.map((r) => ({ id: r.id, label: r.name })),
     [recurrenceTemplates],
   );
 
-  const categoryItems = useMemo<MultiSelectItem[]>(() => {
-    const result: MultiSelectItem[] = [];
+  const categoryItems = useMemo<UsageRankedItem[]>(() => {
+    const result: UsageRankedItem[] = [];
     for (const kindGroup of categoryGroupsByKind) {
       if (direction === "expense" && kindGroup.kind !== "expense") continue;
       if (direction === "income" && kindGroup.kind !== "income") continue;
-      const grouped: MultiSelectItem[] = [];
-      const ungrouped: MultiSelectItem[] = [];
+      const grouped: UsageRankedItem[] = [];
+      const ungrouped: UsageRankedItem[] = [];
       for (const g of kindGroup.groups) {
         if (g.type === "single") {
           ungrouped.push({
             id: g.category.id,
             label: moneyCategoryLabel(g.category, categoryById),
+            usageCount: g.category.usageCount,
           });
         } else {
-          grouped.push({ id: g.parent.id, label: g.parent.name });
+          grouped.push({ id: g.parent.id, label: g.parent.name, usageCount: g.parent.usageCount });
           for (const c of g.children) {
-            grouped.push({ id: c.id, label: c.name });
+            grouped.push({ id: c.id, label: c.name, usageCount: c.usageCount });
           }
         }
       }
@@ -1115,24 +1029,21 @@ export function AnalyticsFiltersBar({
 
             {openMenu === "workspace" && workspaces.length > 1 ? (
               <div className="max-w-xs space-y-2">
-                <Field label="Workspace">
-                  <Select
+                <Field group label="Workspace">
+                  <MoneyChipSelect
                     value={activeWorkspaceId}
                     disabled={workspaces.length === 0 || switchingWorkspace}
-                    className="h-9 rounded-[var(--radius-sm)] px-3 py-1.5 text-sm"
-                    onChange={(e) => {
-                      const next = e.target.value;
+                      onSelect={(choice) => {
+                      const next = choice;
                       if (!next || next === activeWorkspaceId) return;
                       onWorkspaceChange(next);
                       setOpenMenu(null);
                     }}
-                  >
-                    {workspaces.map((w) => (
-                      <option key={w.id} value={w.id}>
-                        {workspaceOptionLabel(w, userSub)}
-                      </option>
-                    ))}
-                  </Select>
+                    aria-label="Workspace"
+                    items={[
+                      ...workspaces.map((w) => ({ id: w.id, label: (workspaceOptionLabel(w, userSub)) })),
+                    ]}
+                  />
                 </Field>
                 <p className="text-sm text-muted">
                   Workspace switches immediately.
@@ -1145,7 +1056,7 @@ export function AnalyticsFiltersBar({
             ) : null}
 
             {openMenu === "accounts" ? (
-              <FilterCheckboxList
+              <FilterChipList
                 items={accountItems}
                 value={value.accountIds}
                 onChange={(next) => onChange({ ...value, accountIds: next })}
@@ -1156,7 +1067,7 @@ export function AnalyticsFiltersBar({
             ) : null}
 
             {openMenu === "categories" && direction !== "transfer" ? (
-              <FilterCheckboxList
+              <FilterChipList
                 items={categoryItems}
                 value={value.categoryIds}
                 onChange={(next) => onChange({ ...value, categoryIds: next })}

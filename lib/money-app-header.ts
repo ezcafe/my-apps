@@ -66,6 +66,8 @@ export function resolveMoneyAppHeader(
 
   if (pathname === "/money" && view) {
     const titles: Record<MoneyHomeView, string> = {
+      accounts: "Accounts",
+      categories: "Categories",
       transactions: "Transactions",
       reports: "Reports",
       settings: "Money settings",

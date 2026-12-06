@@ -1,5 +1,5 @@
 type SearchParams = Record<string, string | string[] | undefined>;
-const MONEY_HOME_VIEWS = ["transactions", "reports", "settings", "quick-add"] as const;
+const MONEY_HOME_VIEWS = ["accounts", "categories", "transactions", "reports", "settings", "quick-add"] as const;
 export type MoneyHomeView = (typeof MONEY_HOME_VIEWS)[number];
 
 export function parseMoneyHomeView(value?: string | null): MoneyHomeView | undefined {

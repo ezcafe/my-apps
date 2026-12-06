@@ -14,6 +14,11 @@ describe("resolveMoneyAppHeader", () => {
     assert.equal(resolveMoneyAppHeader("/money", "quick-add").cta, null);
   });
 
+  it("uses the named widget heading for Accounts and Categories routes", () => {
+    assert.equal(resolveMoneyAppHeader("/money", "accounts").title, "Accounts");
+    assert.equal(resolveMoneyAppHeader("/money", "categories").title, "Categories");
+  });
+
   it("uses subsection title + Settings crumbs on money settings children", () => {
     assert.deepEqual(resolveMoneyAppHeader("/money/settings/accounts"), {
       title: "Accounts",

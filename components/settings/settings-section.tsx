@@ -1,3 +1,4 @@
+import { MONEY_RECORD_HEADER } from "@/lib/money-record-styles";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { AboutDisclosure } from "@/components/ui/about-disclosure";
@@ -40,22 +41,25 @@ export function SettingsSection({
   description,
   children,
   size = "lg",
+  variant,
 }: {
   id: string;
   title: string;
   description?: ReactNode;
   children: ReactNode;
   size?: "md" | "lg" | "xl";
+  variant?: "money";
 }) {
   return (
     <section id={id} className="scroll-mt-20 fx-fade-in space-y-4">
-      <div className="border-b border-border/70 pb-3">
+      <div className={variant === "money" ? cn(MONEY_RECORD_HEADER, "rounded-t-[var(--radius-sm)]") : "border-b border-border/70 pb-3"}>
         <h2
           className={cn(
             "font-display font-semibold tracking-tight text-foreground",
-            size === "xl" && "text-[clamp(1.5rem,3cqi,1.875rem)] leading-8",
-            size === "lg" && "text-[clamp(1.25rem,2.5cqi,1.5rem)] leading-7",
-            size === "md" && "text-[clamp(1.125rem,2cqi,1.25rem)] leading-6",
+            variant === "money" && "text-sm leading-5",
+            variant !== "money" && size === "xl" && "text-[clamp(1.5rem,3cqi,1.875rem)] leading-8",
+            variant !== "money" && size === "lg" && "text-[clamp(1.25rem,2.5cqi,1.5rem)] leading-7",
+            variant !== "money" && size === "md" && "text-[clamp(1.125rem,2cqi,1.25rem)] leading-6",
           )}
         >
           {title}

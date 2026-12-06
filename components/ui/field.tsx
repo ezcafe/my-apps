@@ -8,6 +8,7 @@ export function Field({
   children,
   className,
   required: req,
+  group,
 }: {
   label: ReactNode;
   hint?: ReactNode;
@@ -16,9 +17,11 @@ export function Field({
   children: ReactNode;
   className?: string;
   required?: boolean;
+  group?: boolean;
 }) {
+  const Wrapper = group ? "div" : "label";
   return (
-    <label className={cn("grid gap-2 text-base", className)}>
+    <Wrapper className={cn("grid gap-2 text-base", className)}>
       <span className="text-sm font-medium text-foreground">
         {req ? (
           <>
@@ -35,6 +38,6 @@ export function Field({
       ) : hint ? (
         <span className="text-sm text-muted">{hint}</span>
       ) : null}
-    </label>
+    </Wrapper>
   );
 }

@@ -48,7 +48,7 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@/components/ui/input-group";
-import { Select } from "@/components/ui/select";
+import { MoneyChipSelect } from "@/components/money-chip-select";
 import { Textarea } from "@/components/ui/textarea";
 import { instrumentLedgerPrefill, type InstrumentLedgerDefaults } from "@/lib/instrument-ledger-prefill";
 import {
@@ -1235,12 +1235,12 @@ export function MoneyTransactionForm({
           {!use2036Form || allFieldsOpen ? (
             <>
           {workspaces.length > 1 ? (
-            <Field label="Workspace" className="[grid-column:1/-1]">
-              <Select
+            <Field group label="Workspace" className="[grid-column:1/-1]">
+              <MoneyChipSelect
                 value={activeWorkspaceId}
                 disabled={workspaces.length === 0 || workspaceSyncPending}
-                onChange={async (e) => {
-                  const next = e.target.value;
+                onSelect={async (choice) => {
+                  const next = choice;
                   if (!next || next === activeWorkspaceId) return;
                   try {
                     setBootstrapErr(null);
@@ -1262,26 +1262,15 @@ export function MoneyTransactionForm({
                     );
                   }
                 }}
-              >
-                {workspaces.map((w) => {
-                  const mine =
-                    w.kind === "personal" &&
-                    userSub &&
-                    w.ownedByUserSub === userSub;
-                  const label =
-                    w.name +
-                    (mine
-                      ? " · Personal"
-                      : w.kind === "shared"
-                        ? " · Shared"
-                        : "");
-                  return (
-                    <option key={w.id} value={w.id}>
-                      {label}
-                    </option>
-                  );
-                })}
-              </Select>
+                aria-label="Workspace"
+                items={[
+                  ...workspaces.map((w) => {
+                    const mine = w.kind === "personal" && userSub && w.ownedByUserSub === userSub;
+                    const label = w.name + (mine ? " · Personal" : w.kind === "shared" ? " · Shared" : "");
+                    return { id: w.id, label };
+                  }),
+                ]}
+              />
               {workspaceSyncPending ? (
                 <p className="mt-1 text-sm text-muted">Switching workspace…</p>
               ) : null}
@@ -1437,6 +1426,7 @@ export function MoneyTransactionForm({
           {kind !== "transfer" && !isInvestmentKind ? (
             lookupSkeletonVisible ? (
               <MoneyLookupQuickPickSkeleton
+                inlineSearch
                 legend="Category"
                 withPct
                 chips={quickPickN}
@@ -1445,6 +1435,7 @@ export function MoneyTransactionForm({
               />
             ) : (
               <MoneyCategoryField
+                inlineChips
                 legend="Category"
                 ariaLabel="Category"
                 className="[grid-column:1/-1]"
@@ -1464,6 +1455,7 @@ export function MoneyTransactionForm({
 
           {lookupSkeletonVisible ? (
             <MoneyLookupQuickPickSkeleton
+              inlineSearch
               legend="Account"
               required
               withPct
@@ -1473,6 +1465,7 @@ export function MoneyTransactionForm({
             />
           ) : (
             <MoneyUsageQuickPick
+              inlineChips
               legend="Account"
               ariaLabel="Account"
               required
@@ -1498,6 +1491,7 @@ export function MoneyTransactionForm({
           {kind === "transfer" ? (
             lookupSkeletonVisible ? (
               <MoneyLookupQuickPickSkeleton
+                inlineSearch
                 legend="To Account"
                 required
                 className="[grid-column:1/-1]"
@@ -1516,6 +1510,7 @@ export function MoneyTransactionForm({
               </fieldset>
             ) : (
               <MoneyUsageQuickPick
+                inlineChips
                 legend="To Account"
                 ariaLabel="To Account"
                 required
@@ -1590,12 +1585,14 @@ export function MoneyTransactionForm({
           {showInvestmentResult ? (
             lookupSkeletonVisible ? (
               <MoneyLookupQuickPickSkeleton
+                inlineSearch
                 legend="Category"
                 withPct
                 className="[grid-column:1/-1]"
               />
             ) : (
               <MoneyCategoryField
+                inlineChips
                 legend="Category"
                 ariaLabel="Category"
                 className="[grid-column:1/-1]"
@@ -1649,12 +1646,14 @@ export function MoneyTransactionForm({
             <>
           {lookupSkeletonVisible ? (
             <MoneyLookupQuickPickSkeleton
+              inlineSearch
               legend="Merchant"
               chips={quickPickN}
               otherChipLabel="Select other merchant"
             />
           ) : (
             <MoneyUsageQuickPick
+              inlineChips
               legend="Merchant"
               ariaLabel="Merchant"
               items={merchantQuickItems}
@@ -1839,19 +1838,17 @@ export function MoneyTransactionForm({
                 </div>
               )}
               {recurrenceActive ? (
-                <Field label="Repeat every">
-                  <Select
+                <Field group label="Repeat every">
+                  <MoneyChipSelect
                     value={recurrenceCadence}
-                    onChange={(e) =>
-                      setRecurrenceCadence(e.target.value as RecurrenceFormCadence)
+                    onSelect={(choice) =>
+                      setRecurrenceCadence(choice as RecurrenceFormCadence)
                     }
-                  >
-                    {recurrenceCadenceOptions.map((cadence) => (
-                      <option key={cadence} value={cadence}>
-                        {cadenceLabel(cadence)}
-                      </option>
-                    ))}
-                  </Select>
+                    aria-label="Repeat every"
+                    items={[
+                      ...recurrenceCadenceOptions.map((cadence) => ({ id: cadence, label: cadenceLabel(cadence) })),
+                    ]}
+                  />
                 </Field>
               ) : null}
             </div>

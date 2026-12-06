@@ -1,14 +1,16 @@
 "use client";
 
+import { MONEY_RECORD_SURFACE, MONEY_RECORD_LIST, MONEY_RECORD_ROW, MONEY_RECORD_HOVER } from "@/lib/money-record-styles";
+
 import { presentClientError, toUserFacingMessage } from "@/lib/user-facing-error";
-import Link from "next/link";
+import { MoneySettingsTransferActions } from "@/components/money-settings/money-settings-transfer-actions";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNotify } from "@/components/notification-provider";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
+import { MoneyUsageQuickPick } from "@/components/money-usage-quick-pick";
 import { Tabs } from "@/components/ui/tabs";
 import { moneyGraphQLRequest } from "@/lib/gql-client";
 import {
@@ -28,7 +30,7 @@ import {
 import {
   SettingsSection,
 } from "@/components/settings/settings-section";
-import { SHELL_FULL_SPAN } from "@/lib/shell-layout";
+import { MONEY_CONTENT_PAGE } from "@/lib/money-content-layout";
 
 type Category = MoneyCategoryRow & { archived?: boolean };
 
@@ -80,7 +82,7 @@ export function MoneySettingsCategoriesSection() {
   }, [loadCategories]);
 
   return (
-    <div className={`${SHELL_FULL_SPAN} @container money-foldable-safe mx-auto w-full max-w-3xl p-[clamp(0.75rem,2.5cqi,1.25rem)] fx-fade-in`}>
+    <div className={`${MONEY_CONTENT_PAGE} fx-fade-in`}>
       {bootstrapErr ? (
         <Alert
           variant="error"
@@ -89,27 +91,15 @@ export function MoneySettingsCategoriesSection() {
           className="mb-8"
         />
       ) : null}
-      <SettingsSection
+      <SettingsSection variant="money"
         id="money-settings-categories"
         title="Categories"
         description="Create and organize expense and income categories. Subcategories are grouped under their parent."
       >
-        <p className="mb-4 text-sm text-muted">
-          <Link
-            href="/money/import/categories"
-            className="font-medium text-accent underline-offset-2 hover:underline"
-          >
-            Import from CSV
-          </Link>
-          <span className="mx-2 text-border">·</span>
-          <a
-            href="/api/money/export/categories"
-            download
-            className="font-medium text-accent underline-offset-2 hover:underline"
-          >
-            Export
-          </a>
-        </p>
+        <MoneySettingsTransferActions
+          importHref="/money/import/categories"
+          exportHref="/api/money/export/categories"
+        />
         <Tabs
           name="money-settings-category-kind"
           items={[
@@ -257,7 +247,7 @@ function CategoryKindPanel({
     return (
       <li
         key={c.id}
-        className={`px-4 py-3 transition-colors duration-150 hover:bg-muted-surface/60${nested ? " ml-3 border-l border-border pl-3" : ""}`}
+        className={`${MONEY_RECORD_ROW} ${MONEY_RECORD_HOVER}${nested ? " ml-3 border-l border-border pl-3" : ""}`}
       >
         {editingId === c.id ? (
           <form className="flex flex-col gap-3" onSubmit={saveEdit}>
@@ -268,19 +258,20 @@ function CategoryKindPanel({
                 required
               />
             </Field>
-            <Field label="Parent category">
-              <Select
-                value={editParentId}
-                onChange={(e) => setEditParentId(e.target.value)}
-              >
-                <option value="">Top-level category</option>
-                {parentChoices.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
+            <MoneyUsageQuickPick
+              inlineChips
+              legend="Parent category"
+              ariaLabel="Parent category"
+              items={parentChoices.map(({ id, name, usageCount }) => ({ id, label: name, usageCount }))}
+              selectedId={editParentId}
+              onSelect={setEditParentId}
+              otherLabel="Choose parent category"
+              allowEmpty
+              emptyLabel="Top-level category"
+              emptySelectedOnOther
+              compact
+              inlinePicker
+            />
             <div className="flex flex-wrap gap-2">
               <Button type="submit" variant="primary" size="sm">
                 Save
@@ -323,7 +314,7 @@ function CategoryKindPanel({
       {visible.length > 0 ? (
         <>
           <h3 className="mt-4 text-sm font-medium text-foreground">{meta.allCategoriesHeading}</h3>
-          <ul className="mt-3 divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface text-sm text-muted">
+          <ul className={`mt-3 text-sm text-muted ${MONEY_RECORD_SURFACE} ${MONEY_RECORD_LIST}`}>
             {groups.map((g) =>
               g.type === "single" ? (
                 categoryRowLi(g.category, "default", false)
@@ -348,19 +339,20 @@ function CategoryKindPanel({
                   required
                 />
               </Field>
-              <Field label="Parent (optional)">
-                <Select
-                  value={newParentId}
-                  onChange={(e) => setNewParentId(e.target.value)}
-                >
-                  <option value="">Top-level category</option>
-                  {rootCategories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
+              <MoneyUsageQuickPick
+                inlineChips
+                legend="Parent (optional)"
+                ariaLabel="Parent category"
+                items={rootCategories.map(({ id, name, usageCount }) => ({ id, label: name, usageCount }))}
+                selectedId={newParentId}
+                onSelect={setNewParentId}
+                otherLabel="Choose parent category"
+                allowEmpty
+                emptyLabel="Top-level category"
+                emptySelectedOnOther
+                compact
+                inlinePicker
+              />
               <Button type="submit" variant="primary" className="self-start">
                 Add category
               </Button>
@@ -377,19 +369,20 @@ function CategoryKindPanel({
               required
             />
           </Field>
-          <Field label="Parent (optional)">
-            <Select
-              value={newParentId}
-              onChange={(e) => setNewParentId(e.target.value)}
-            >
-              <option value="">Top-level category</option>
-              {rootCategories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          <MoneyUsageQuickPick
+            inlineChips
+            legend="Parent (optional)"
+            ariaLabel="Parent category"
+            items={rootCategories.map(({ id, name, usageCount }) => ({ id, label: name, usageCount }))}
+            selectedId={newParentId}
+            onSelect={setNewParentId}
+            otherLabel="Choose parent category"
+            allowEmpty
+            emptyLabel="Top-level category"
+            emptySelectedOnOther
+            compact
+            inlinePicker
+          />
           <Button type="submit" variant="primary" className="self-start">
             Add category
           </Button>

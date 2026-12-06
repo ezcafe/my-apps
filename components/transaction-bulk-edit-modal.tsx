@@ -124,13 +124,13 @@ export function TransactionBulkEditModal({
   const accountQuickItems = useMemo(
     () => [
       { id: NO_CHANGE, label: "No change", usageCount: 1_000_000 },
-      ...accounts.map((a) => ({ id: a.id, label: a.name, usageCount: 0 })),
+      ...accounts.map((a) => ({ id: a.id, label: a.name, usageCount: a.usageCount })),
     ],
     [accounts],
   );
 
   const categoryQuickItems = useMemo(() => {
-    const items: { id: string; label: string; usageCount: number; isChild?: boolean }[] =
+    const items: { id: string; label: string; usageCount?: number; isChild?: boolean }[] =
       [
         { id: NO_CHANGE, label: "No change", usageCount: 1_000_000 },
         { id: CLEAR, label: "Clear category", usageCount: 999_999 },
@@ -141,19 +141,19 @@ export function TransactionBulkEditModal({
           items.push({
             id: g.category.id,
             label: moneyCategoryLabel(g.category, categoryById),
-            usageCount: 0,
+            usageCount: g.category.usageCount,
           });
         } else {
           items.push({
             id: g.parent.id,
             label: `${moneyCategoryLabel(g.parent, categoryById)} (all)`,
-            usageCount: 0,
+            usageCount: g.parent.usageCount,
           });
           for (const child of g.children) {
             items.push({
               id: child.id,
               label: moneyCategoryLabel(child, categoryById),
-              usageCount: 0,
+              usageCount: child.usageCount,
               isChild: true,
             });
           }
@@ -167,7 +167,7 @@ export function TransactionBulkEditModal({
     () => [
       { id: NO_CHANGE, label: "No change", usageCount: 1_000_000 },
       { id: CLEAR, label: "Clear merchant", usageCount: 999_999 },
-      ...merchants.map((m) => ({ id: m.id, label: m.name, usageCount: 0 })),
+      ...merchants.map((m) => ({ id: m.id, label: m.name, usageCount: m.usageCount })),
     ],
     [merchants],
   );
@@ -297,6 +297,7 @@ export function TransactionBulkEditModal({
         </p>
 
         <MoneyUsageQuickPick
+          inlineChips
           legend="Account"
           ariaLabel="Account"
           items={accountQuickItems}
@@ -307,6 +308,7 @@ export function TransactionBulkEditModal({
         />
 
         <MoneyUsageQuickPick
+          inlineChips
           legend="Category"
           ariaLabel="Category"
           items={categoryQuickItems}
@@ -317,6 +319,7 @@ export function TransactionBulkEditModal({
         />
 
         <MoneyUsageQuickPick
+          inlineChips
           legend="Merchant"
           ariaLabel="Merchant"
           items={merchantQuickItems}

@@ -187,11 +187,23 @@ describe("MoneyCommandCenter 2036 device & craft upgrade", () => {
     );
   });
 
-  it("left-aligns empty hints (No merchants, No tags, No recurring templates) in FilterCheckboxList", () => {
-    assert.match(
-      analyticsFiltersSrc,
-      /<p className="px-2 py-3 text-left text-sm text-muted">\{emptyHint\}<\/p>/,
-    );
+  it("uses shared inline chips and preserves empty hints for analytics filters", () => {
+    assert.match(analyticsFiltersSrc, /<MoneyInlineChips[\s\S]*emptyMessage=\{emptyHint\}/);
+    for (const message of ["No merchants", "No tags", "No recurring templates"]) {
+      assert.ok(analyticsFiltersSrc.includes(message));
+    }
+  });
+
+  it("uses the same route navigation for every named widget", () => {
+    assert.match(commandCenterSrc, /moneyHomeUrl\(chip.id\)/);
+    assert.doesNotMatch(commandCenterSrc, /handleWidgetJump\(active \? "" : chip.command\)/);
+  });
+
+  it("shows a decorative arrow that follows the disclosure state", () => {
+    const source = readFileSync("components/money-widget-filters-button.tsx", "utf8");
+    assert.match(source, /<svg/);
+    assert.match(source, /aria-hidden/);
+    assert.match(source, /expanded && "rotate-180"/);
   });
 
   it("uses fixed size on Filters & actions buttons across Accounts, Categories, and Stream", () => {
@@ -247,4 +259,14 @@ describe("Money quick add and retired screens", () => {
       assert.match(readFileSync(path, "utf8"), /redirect\(/);
     }
   });
+});
+
+it("keeps empty category sections visible and gives each section its own empty state", () => {
+  const widget = commandCenterSrc.slice(
+    commandCenterSrc.indexOf('aria-label="Categories"'),
+    commandCenterSrc.indexOf('{intent.mode === "category-detail" ? ('),
+  );
+  assert.doesNotMatch(widget, /if \(items.length === 0\) return null/);
+  assert.match(widget, /No matching income categories/);
+  assert.match(widget, /No matching expense categories/);
 });

@@ -3,6 +3,9 @@
 import { useState } from "react";
 import { useNotify } from "@/components/notification-provider";
 import { Button } from "@/components/ui/button";
+import { MONEY_FILE_INPUT, MONEY_RECORD_HEADER, MONEY_RECORD_LIST, MONEY_RECORD_ROW, MONEY_RECORD_SURFACE } from "@/lib/money-record-styles";
+import { cn } from "@/lib/cn";
+import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { toUserFacingMessage } from "@/lib/user-facing-error";
 
@@ -25,14 +28,19 @@ export function FeatureImportAllWizard({
   previewPath,
   commitPath,
   exportAllHref,
+  className,
+  variant,
 }: {
   title: string;
   description: string;
   previewPath: string;
   commitPath: string;
   exportAllHref: string;
+  className?: string;
+  variant?: "money";
 }) {
   const notify = useNotify();
+  const money = variant === "money";
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<PreviewResponse | null>(null);
   const [busy, setBusy] = useState(false);
@@ -99,10 +107,10 @@ export function FeatureImportAllWizard({
   }
 
   return (
-    <section className="mx-auto w-full max-w-3xl overflow-hidden rounded-[var(--radius-md)] border border-border bg-surface fx-fade-in">
-      <div className="divide-y divide-border/70">
-        <div className="px-4 py-3.5">
-          <h1 className="font-display text-xl font-semibold tracking-tight text-foreground">
+    <section className={cn(MONEY_RECORD_SURFACE, "mx-auto w-full max-w-3xl fx-fade-in", className)}>
+      <div className={MONEY_RECORD_LIST}>
+        <div className={money ? MONEY_RECORD_HEADER : "px-4 py-3.5"}>
+          <h1 className={money ? "text-sm font-semibold text-foreground" : "font-display text-xl font-semibold tracking-tight text-foreground"}>
             {title}
           </h1>
           <p className="mt-1 text-sm text-muted">{description}</p>
@@ -117,12 +125,12 @@ export function FeatureImportAllWizard({
           </p>
         </div>
 
-        <div className="px-4 py-4">
+        <div className={money ? MONEY_RECORD_ROW : "px-4 py-4"}>
           <Field label="ZIP file">
-            <input
+            <Input
               type="file"
               accept=".zip,application/zip"
-              className="block w-full rounded-[var(--radius-sm)] border border-border bg-background px-3 py-2 text-sm text-foreground file:mr-3 file:rounded-[var(--radius-sm)] file:border-0 file:bg-muted-surface file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-foreground"
+              className={cn(MONEY_FILE_INPUT, !money && "rounded-[var(--radius-sm)] px-3 py-2 text-sm")}
               onChange={(e) => {
                 setFile(e.target.files?.[0] ?? null);
                 setPreview(null);
@@ -138,7 +146,7 @@ export function FeatureImportAllWizard({
               {(preview.presentKinds ?? []).map((k) => (
                 <span
                   key={k}
-                  className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-border bg-background px-2.5 py-1 text-xs font-medium text-foreground tabular-nums"
+                  className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-border bg-background px-2.5 py-1 text-sm font-medium text-foreground"
                 >
                   <span>{k}</span>
                   {preview.counts?.[k] != null ? (
@@ -148,7 +156,7 @@ export function FeatureImportAllWizard({
               ))}
             </div>
             {(preview.warnings ?? []).length > 0 ? (
-              <ul className="list-inside list-disc space-y-1 text-xs text-signal-warn">
+              <ul className="list-inside list-disc space-y-1 text-sm text-signal-warn">
                 {preview.warnings!.map((w) => (
                   <li key={w}>{w}</li>
                 ))}

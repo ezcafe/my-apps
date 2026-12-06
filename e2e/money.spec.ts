@@ -110,9 +110,67 @@ test.describe("Money e2e", () => {
     await expect(page.getByText("Transaction added", { exact: true })).toBeVisible();
   });
 
+  test("Summary tiles stay current after creating and editing transactions", async ({ page }) => {
+    test.setTimeout(180_000);
+    await gotoAppPath(page, "/money");
+    await expectMoneyWorkspaceReady(page);
+    const command = page.getByRole("textbox", { name: "Money command bar" });
+    const expense = page.getByText("Expenses", { exact: true }).locator("..").locator("p[title]");
+    const net = page.getByText("Net", { exact: true }).locator("..").locator("p[title]");
+    const income = page.getByText("Income", { exact: true }).locator("..").locator("p[title]");
+    await expect(expense).toBeVisible();
+    await expect(net).toBeVisible();
+    await expect(income).toBeVisible();
+
+    async function addTransaction(text: string, note: string) {
+      await command.fill(text);
+      const form = page.getByRole("region", { name: "Quick add transaction" });
+      await form.getByRole("button", { name: "All fields" }).click();
+      await form.getByRole("group", { name: "Extra fields" }).getByLabel("Notes").fill(note);
+      await form.getByRole("button", { name: /Confirm & Route/ }).click();
+      await expect(command).toHaveValue("");
+      await expect(page).toHaveURL("/money");
+    }
+
+    const originalExpense = await expense.getAttribute("title");
+    const originalNet = await net.getAttribute("title");
+    const originalIncome = await income.getAttribute("title");
+    const expenseNote = uniqueNote("summary-expense");
+    await addTransaction("100", expenseNote);
+    await expect(expense).not.toHaveAttribute("title", originalExpense!);
+    await expect(net).not.toHaveAttribute("title", originalNet!);
+    await expect(income).toHaveAttribute("title", originalIncome!);
+
+    const addedExpense = await expense.getAttribute("title");
+    const netBeforeEdit = await net.getAttribute("title");
+    const row = page.getByRole("button", { name: new RegExp(`^${expenseNote}`) });
+    const item = page.getByRole("listitem").filter({ has: row });
+    await row.click();
+    await item.getByRole("link", { name: "Full edit" }).click();
+    const editor = item.getByRole("region", { name: "Edit transaction" });
+    await editor.getByRole("button", { name: /^Amount:/ }).click();
+    const keypad = editor.getByRole("group", { name: "Tactile numeric keypad" });
+    await keypad.getByRole("button", { name: "Clear", exact: true }).click();
+    for (const digit of "200") {
+      await keypad.getByRole("button", { name: digit, exact: true }).click();
+    }
+    await editor.getByRole("button", { name: "Save changes" }).click();
+    await expect(editor).toHaveCount(0);
+    await expect(expense).not.toHaveAttribute("title", addedExpense!);
+    await expect(net).not.toHaveAttribute("title", netBeforeEdit!);
+
+    const netBeforeIncome = await net.getAttribute("title");
+    const expenseBeforeIncome = await expense.getAttribute("title");
+    await addTransaction("income 250", uniqueNote("summary-income"));
+    await expect(income).not.toHaveAttribute("title", originalIncome!);
+    await expect(net).not.toHaveAttribute("title", netBeforeIncome!);
+    await expect(expense).toHaveAttribute("title", expenseBeforeIncome!);
+  });
+
   test("Reports opens from the widget chips and survives reload and Back", async ({ page }) => {
     test.setTimeout(180_000);
     await gotoAppPath(page, "/money");
+    await page.waitForLoadState("networkidle");
     const bar = page.getByRole("region", { name: "Money command bar" });
     await bar.getByRole("button", { name: /^Reports/ }).click();
     await expect(page).toHaveURL(/\/money\?view=reports$/);
@@ -121,6 +179,85 @@ test.describe("Money e2e", () => {
     await expect(page.getByText("Projected Horizon", { exact: true })).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(/\/money$/);
+  });
+
+  test("Accounts and Categories open from the URL and can return to Transactions", async ({ page }) => {
+    test.setTimeout(180_000);
+    for (const [name, view] of [["Accounts", "accounts"], ["Categories", "categories"]]) {
+      await gotoAppPath(page, "/money");
+      await page.waitForLoadState("networkidle");
+      const bar = page.getByRole("region", { name: "Money command bar" });
+      const widget = page.getByRole("region", { name, exact: true });
+      await bar.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+      await expect(page).toHaveURL(`/money?view=${view}`);
+      await expect(widget).toBeVisible();
+      await page.reload();
+      await page.waitForLoadState("networkidle");
+      await expect(widget).toBeVisible();
+      await bar.getByRole("button", { name: /^Transactions/ }).click();
+      await expect(page).toHaveURL("/money?view=transactions");
+      await expect(widget).toHaveCount(0);
+      await page.getByRole("button", { name: /Filters & actions/ }).click();
+      await expect(page.getByRole("searchbox", { name: "Search transactions" })).toBeVisible();
+      await page.goBack();
+      await expect(widget).toBeVisible();
+      await page.goForward();
+      await expect(page).toHaveURL("/money?view=transactions");
+      await expect(widget).toHaveCount(0);
+
+      const command = bar.getByRole("textbox", { name: "Money command bar" });
+      await command.fill(view === "accounts" ? "a" : "c");
+      await command.press("Enter");
+      await expect(page).toHaveURL(`/money?view=${view}`);
+      await expect(widget).toBeVisible();
+    }
+  });
+
+  test("Category siblings stay together and Filters & actions has an arrow", async ({ page }) => {
+    test.setTimeout(180_000);
+    await gotoAppPath(page, "/money?view=categories");
+    await page.waitForLoadState("networkidle");
+    const categoryRegion = page.getByRole("region", { name: "Categories", exact: true });
+    const rows = categoryRegion.getByRole("region", { name: "Expense", exact: true }).getByRole("listitem");
+    const labels = rows.getByRole("paragraph");
+    await expect(labels.first()).toBeVisible();
+    const names = await labels.allTextContents();
+    const childNames = names.filter((label) => label.includes(": "));
+    const uniqueParents = new Set(childNames.map((label) => label.split(": ")[0]));
+    expect(childNames.length).toBeGreaterThan(uniqueParents.size);
+    for (const parent of uniqueParents) {
+      const siblings = names.filter((name) => name.startsWith(`${parent}: `));
+      const firstSibling = names.indexOf(siblings[0]);
+      expect(names.slice(firstSibling, firstSibling + siblings.length)).toEqual(siblings);
+    }
+
+    const filters = page.getByRole("button", { name: /Filters & actions/ });
+    const arrow = filters.locator("svg");
+    await expect(arrow).toBeVisible();
+    await expect(filters).toHaveAttribute("aria-expanded", "false");
+    await filters.click();
+    await expect(filters).toHaveAttribute("aria-expanded", "true");
+    await expect(arrow).toHaveClass(/rotate-180/);
+    const [parent, child] = childNames[0].split(": ");
+    await page.getByRole("searchbox", { name: "Search categories" }).fill(child);
+    await expect(rows.getByText(`${parent}: ${child}`, { exact: true })).toBeVisible();
+    await page.getByRole("searchbox", { name: "Search categories" }).fill(parent);
+    await expect(rows.getByText(`${parent}: ${child}`, { exact: true })).toBeVisible();
+    await page.getByRole("searchbox", { name: "Search categories" }).clear();
+    await page.getByRole("radio", { name: "Expense", exact: true }).click();
+    const income = categoryRegion.getByRole("region", { name: "Income", exact: true });
+    await expect(income).toBeVisible();
+    await expect(income.getByText("No matching income categories.")).toBeVisible();
+    await expect(rows.first()).toBeVisible();
+    const parentFilter = page.getByRole("group", { name: "Category parent" });
+    const parentChip = parentFilter.getByRole("button", { name: parent, exact: true });
+    if (!(await parentChip.isVisible())) await parentFilter.getByRole("searchbox").fill(parent);
+    await parentChip.click();
+    await expect(rows.getByText(`${parent}: ${child}`, { exact: true })).toBeVisible();
+    expect(await rows.getByRole("paragraph").allTextContents()).toEqual(
+      names.filter((name) => name === parent || name.startsWith(`${parent}: `)),
+    );
+    await expect(arrow).toBeVisible();
   });
 
   // Task 6 Settings B: one cold hub load, then each child via hub link
@@ -195,6 +332,7 @@ test.describe("Money e2e", () => {
       ["/money?view=transactions", "Transactions"],
     ] as const) {
       await gotoAppPath(page, path);
+      await page.waitForLoadState("networkidle");
       await expectMoneyWorkspaceReady(page);
       await expect(
         page.getByRole("heading", { level: 1, name: heading }),
@@ -490,8 +628,10 @@ test.describe("Money command center regressions", () => {
     await expect(editor.getByRole("button", { name: "Save changes" })).toBeVisible();
     await page.reload();
     await editor.getByRole("button", { name: "All fields" }).click();
-    await editor.getByRole("radio", { name: /Select other merchant/i }).click();
-    await editor.getByRole("option", { name: "Corner shop" }).click();
+    const merchantPicker = editor.getByRole("group", { name: "Merchant", exact: true });
+    const cornerShop = merchantPicker.getByRole("button", { name: "Corner shop" });
+    if (!(await cornerShop.isVisible())) await merchantPicker.getByRole("searchbox").fill("Corner shop");
+    await cornerShop.click();
     await editor.getByText("Groceries", { exact: true }).click();
     await editor.getByText("Exclude from Analytics and budget", { exact: true }).click();
     await expect(editor.getByRole("checkbox", { name: "Groceries" })).toBeChecked();
@@ -562,13 +702,13 @@ test.describe("Money command center regressions", () => {
 
       const row = page.getByRole("button", { name: /^Widget styling fixture/ });
       await row.click();
-      const category = page.getByRole("combobox", { name: "Quick category" });
-      await expect(category).toHaveValue("");
-      expect(await category.evaluate((element) => getComputedStyle(element).paddingBlock)).toBe("0px");
+      const category = page.getByRole("group", { name: "Quick category" });
+      await expect(category.getByRole("button", { name: "Uncategorized" })).toHaveAttribute("aria-pressed", "true");
       await testInfo.attach(`${theme}-uncategorized`, { body: await category.screenshot(), contentType: "image/png" });
-      await category.focus();
-      await category.press("f");
-      await expect(category).toHaveValue("food");
+      const food = category.getByRole("button", { name: "Food", exact: true });
+      await food.focus();
+      await food.press("Enter");
+      await expect(food).toHaveAttribute("aria-pressed", "true");
       await testInfo.attach(`${theme}-category`, { body: await category.screenshot(), contentType: "image/png" });
     }
   });

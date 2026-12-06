@@ -15,7 +15,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
-import { Select } from "@/components/ui/select";
+import { MoneyChipSelect } from "@/components/money-chip-select";
 import { MoneyQueryErrorAlert } from "@/components/money-feedback";
 import { SHELL_FULL_SPAN } from "@/lib/shell-layout";
 import { moneyGraphQLRequest } from "@/lib/gql-client";
@@ -252,23 +252,21 @@ function MoneyWorkspaceAuthenticated({ children }: { children: React.ReactNode }
             }
           }}
         >
-          <Field label="Default currency" required>
-            <Select
+          <Field group label="Default currency" required>
+            <MoneyChipSelect
               value={currencyPick}
               disabled={saving || workspaceId == null}
-              onChange={(e) =>
+              onSelect={(choice) =>
                 setCurrencyDraft({
                   workspaceId,
-                  value: e.target.value,
+                  value: choice,
                 })
               }
-            >
-              {["USD", "VND", "EUR", "GBP", "JPY"].map((currency) => (
-                <option key={currency} value={currency}>
-                  {currency}
-                </option>
-              ))}
-            </Select>
+              aria-label="Default currency"
+              items={[
+                ...["USD", "VND", "EUR", "GBP", "JPY"].map((currency) => ({ id: currency, label: currency })),
+              ]}
+            />
           </Field>
           {err ? (
             <Alert variant="error" title="Couldn’t save currency" description={err} />

@@ -1,5 +1,7 @@
 "use client";
 
+import { MONEY_RECORD_SURFACE, MONEY_RECORD_LIST, MONEY_RECORD_ROW, MONEY_RECORD_HOVER } from "@/lib/money-record-styles";
+
 import { presentClientError, toUserFacingMessage } from "@/lib/user-facing-error";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -16,7 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
+import { MoneyChipSelect } from "@/components/money-chip-select";
 import { formatMinor, minorToMajorInput, parseMajorToMinor } from "@/lib/format-money";
 import { useFormatDate } from "@/lib/format-date";
 import { moneyGraphQLRequest } from "@/lib/gql-client";
@@ -31,10 +33,10 @@ import {
   SettingsSection,
   SettingsSubsectionHeading,
 } from "@/components/settings/settings-section";
-import { SHELL_FULL_SPAN } from "@/lib/shell-layout";
+import { MONEY_CONTENT_PAGE } from "@/lib/money-content-layout";
 import { cadenceLabel, type MoneyCadence } from "@/lib/recurrence";
 
-type Account = { id: string; name: string; archived?: boolean };
+type Account = { id: string; name: string; archived?: boolean; usageCount?: number };
 
 type RecTemplate = {
   accountId: string;
@@ -92,7 +94,7 @@ export function MoneySettingsRecurrenceSection() {
       visibleAccounts.map((a) => ({
         id: a.id,
         label: a.name,
-        usageCount: 0,
+        usageCount: a.usageCount,
       })),
     [visibleAccounts],
   );
@@ -232,7 +234,7 @@ export function MoneySettingsRecurrenceSection() {
   }
 
   return (
-    <div className={`${SHELL_FULL_SPAN} @container money-foldable-safe mx-auto w-full max-w-3xl p-[clamp(0.75rem,2.5cqi,1.25rem)] fx-fade-in`}>
+    <div className={`${MONEY_CONTENT_PAGE} fx-fade-in`}>
       {bootstrapErr ? (
         <Alert
           variant="error"
@@ -241,13 +243,13 @@ export function MoneySettingsRecurrenceSection() {
           className="mb-8"
         />
       ) : null}
-      <SettingsSection
+      <SettingsSection variant="money"
         id="money-settings-recurrence-page"
         title="Recurrence"
         description="Manage existing recurring schedules. New ones are created from Add."
       >
         {recurrent.length === 0 ? (
-          <div className="rounded-[var(--radius-sm)] bg-background px-4 py-4 text-sm leading-6 text-muted">
+          <div className="rounded-[var(--radius-md)] border border-border bg-surface px-4 py-4 text-sm leading-6 text-muted">
             <p className="font-medium text-foreground">No recurring transactions yet</p>
             <p className="mt-2">
               To add one, open{" "}
@@ -281,9 +283,9 @@ export function MoneySettingsRecurrenceSection() {
           {recurrent.length === 0 ? (
             null
           ) : (
-            <ul className="mt-5 divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface text-sm">
+            <ul className={`mt-5 text-sm ${MONEY_RECORD_SURFACE} ${MONEY_RECORD_LIST}`}>
               {recurrent.map((r) => (
-                <li key={r.id} className="px-4 py-3 transition-colors duration-150 hover:bg-muted-surface/60">
+                <li key={r.id} className={`${MONEY_RECORD_ROW} ${MONEY_RECORD_HOVER}`}>
                   {editingId === r.id ? (
                     <form className="flex flex-col gap-3" onSubmit={saveEdit}>
                       <Field label="Name">
@@ -293,19 +295,17 @@ export function MoneySettingsRecurrenceSection() {
                           onChange={(e) => setEditName(e.target.value)}
                         />
                       </Field>
-                      <Field label="Cadence">
-                        <Select
+                      <Field group label="Cadence">
+                        <MoneyChipSelect
                           value={editCadence}
-                          onChange={(e) =>
-                            setEditCadence(e.target.value as MoneyCadence)
+                          onSelect={(choice) =>
+                            setEditCadence(choice as MoneyCadence)
                           }
-                        >
-                          {editCadenceOptions.map((cadence) => (
-                            <option key={cadence} value={cadence}>
-                              {cadenceLabel(cadence)}
-                            </option>
-                          ))}
-                        </Select>
+                          aria-label="Cadence"
+                          items={[
+                            ...editCadenceOptions.map((cadence) => ({ id: cadence, label: (cadenceLabel(cadence)) })),
+                          ]}
+                        />
                       </Field>
                       <MoneyDateQuickPick
                         legend="Next run"
@@ -317,6 +317,7 @@ export function MoneySettingsRecurrenceSection() {
                         }}
                       />
                       <MoneyUsageQuickPick
+                        inlineChips
                         legend="Account"
                         ariaLabel="Account"
                         required
@@ -326,17 +327,19 @@ export function MoneySettingsRecurrenceSection() {
                         otherLabel="Other account"
                         emptyMessage="No accounts yet."
                       />
-                      <Field label="Kind">
-                        <Select
+                      <Field group label="Kind">
+                        <MoneyChipSelect
                           value={editKind}
-                          onChange={(e) =>
-                            setEditKind(e.target.value as typeof editKind)
+                          onSelect={(choice) =>
+                            setEditKind(choice as typeof editKind)
                           }
-                        >
-                          <option value="expense">expense</option>
-                          <option value="income">income</option>
-                          <option value="transfer">transfer</option>
-                        </Select>
+                          aria-label="Kind"
+                          items={[
+                            { id: "expense", label: "expense" },
+                            { id: "income", label: "income" },
+                            { id: "transfer", label: "transfer" },
+                          ]}
+                        />
                       </Field>
                       <Field label="Amount">
                         <Input

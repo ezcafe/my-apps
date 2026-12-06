@@ -3,15 +3,16 @@
 import { jsonWithIdempotencyHeaders } from "@/lib/idempotency-client";
 import { toUserFacingMessage } from "@/lib/user-facing-error";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { MoneyRecordTable } from "@/components/money-record-table";
+import { MONEY_FILE_INPUT, MONEY_RECORD_HEADER, MONEY_RECORD_HOVER, MONEY_RECORD_ROW, MONEY_RECORD_SURFACE } from "@/lib/money-record-styles";
 import { MoneyUsageQuickPick } from "@/components/money-usage-quick-pick";
 import { useNotify } from "@/components/notification-provider";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
+import { MoneyChipSelect } from "@/components/money-chip-select";
 import {
-  Table,
   TableBody,
   TableCell,
   TableHead,
@@ -19,7 +20,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cn } from "@/lib/cn";
-import { SHELL_FULL_SPAN } from "@/lib/shell-layout";
+import { MONEY_CONTENT_PAGE } from "@/lib/money-content-layout";
 import { MoneyStatusEmphasis, MoneyStatusStrip } from "@/lib/money-status-strip";
 import { moneyGraphQLRequest } from "@/lib/gql-client";
 import type { UsageRankedItem } from "@/lib/money-usage-quick-pick";
@@ -269,6 +270,7 @@ function CsvFkQuickPick({
 
   return (
     <MoneyUsageQuickPick
+      inlineChips
       legend=""
       hideLegend
       compact
@@ -922,18 +924,18 @@ export function MoneyCsvImportWizard({
   }, [headers, parsedRows, preview]);
 
   return (
-    <div className={cn(SHELL_FULL_SPAN, "@container money-foldable-safe mx-auto w-full max-w-3xl min-w-0 p-[clamp(0.75rem,2.5cqi,1.25rem)] fx-fade-in")}>
+    <div className={cn(MONEY_CONTENT_PAGE, "fx-fade-in")}>
       <ImportProgress current={step} onStepClick={goToStep} />
 
       {step === "type" ? (
         <div className="mt-8">
-          <h3 className="text-sm font-medium text-foreground">Choose import type</h3>
+          <h3 className={MONEY_RECORD_HEADER}>Choose import type</h3>
           <p className="mt-1 text-sm text-muted">
             Pick what you want to import. You can change this later from the progress steps.
           </p>
           <ul
             role="list"
-            className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-px overflow-hidden rounded-[var(--radius-md)] border border-border bg-border"
+            className={cn(MONEY_RECORD_SURFACE, "mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-px bg-border")}
             aria-label="Import types"
           >
             {KINDS_ORDER.map((k) => (
@@ -941,7 +943,7 @@ export function MoneyCsvImportWizard({
                 <button
                   type="button"
                   onClick={() => handlePickKind(k)}
-                  className="relative flex w-full items-center gap-x-3 bg-surface px-4 py-5 text-left text-sm font-semibold text-foreground transition-colors duration-200 hover:bg-[color-mix(in_oklab,var(--foreground)_5%,transparent)] focus:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-foreground"
+                  className={cn(MONEY_RECORD_ROW, MONEY_RECORD_HOVER, "fx-press relative flex w-full items-center gap-x-3 bg-surface text-left text-sm font-medium text-foreground focus:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-foreground")}
                 >
                   <span className="min-w-0 flex-1">{moneyImportSectionTitle[k]}</span>
                   <ImportTypeChevron />
@@ -954,7 +956,7 @@ export function MoneyCsvImportWizard({
 
       {step === "upload" && kind ? (
         <div className="mt-8 space-y-4">
-          <h3 className="text-sm font-medium text-foreground">Upload CSV</h3>
+          <h3 className={MONEY_RECORD_HEADER}>Upload CSV</h3>
           <p className="text-sm text-muted">
             Import type: <span className="font-medium text-foreground">{moneyImportSectionTitle[kind]}</span>
             . File must include a header row.
@@ -963,7 +965,7 @@ export function MoneyCsvImportWizard({
             <Input
               type="file"
               accept=".csv,text/csv,text/plain"
-              className="cursor-pointer file:mr-3 file:cursor-pointer"
+              className={MONEY_FILE_INPUT}
               disabled={busy !== null}
               onChange={(e) => void handleCsvFile(e.target.files?.[0] ?? null)}
             />
@@ -1004,12 +1006,12 @@ export function MoneyCsvImportWizard({
           </MoneyStatusStrip>
 
           <div>
-            <h3 className="text-sm font-medium text-foreground">Match your file columns</h3>
+            <h3 className={MONEY_RECORD_HEADER}>Match your file columns</h3>
             <p className="mt-1 text-sm text-muted">
               Sample values come from the first row of your file.
             </p>
             <div className="mt-3">
-              <Table className="min-w-[32rem]">
+              <MoneyRecordTable className="min-w-[32rem]">
                 <TableHeader>
                   <TableRow>
                     <TableHead>CSV column</TableHead>
@@ -1034,28 +1036,25 @@ export function MoneyCsvImportWizard({
                           <MapArrowIcon />
                         </TableCell>
                         <TableCell>
-                          <Select
+                          <MoneyChipSelect
                             value={dbFieldByCsvCol[h] ?? ""}
-                            onChange={(e) =>
+                            onSelect={(choice) =>
                               setDbFieldByCsvCol((prev) =>
-                                setDbFieldForColumn(prev, h, e.target.value, headers),
+                                setDbFieldForColumn(prev, h, choice, headers),
                               )
                             }
-                          >
-                            <option value="">— Skip —</option>
-                            {defs.map((f) => (
-                              <option key={f.key} value={f.key}>
-                                {f.label}
-                                {f.required ? " *" : ""}
-                              </option>
-                            ))}
-                          </Select>
+                            aria-label={`Map column ${h}`}
+                            items={[
+                              { id: "", label: "— Skip —" },
+                              ...defs.map((f) => ({ id: f.key, label: (f.label) + (f.required ? " *" : "") })),
+                            ]}
+                          />
                         </TableCell>
                       </TableRow>
                     );
                   })}
                 </TableBody>
-              </Table>
+              </MoneyRecordTable>
             </div>
             {!allRequiredColumnsMapped(kind, columnByField) && missingRequiredLabels.length > 0 ? (
               <Alert
@@ -1080,7 +1079,7 @@ export function MoneyCsvImportWizard({
 
           {valueFields.length > 0 ? (
             <div className="space-y-4">
-              <h3 className="text-sm font-medium text-foreground">Fix unrecognized values</h3>
+              <h3 className={MONEY_RECORD_HEADER}>Fix unrecognized values</h3>
               {valueFields.map((f) => {
                 const entities =
                   f.fk != null
@@ -1122,7 +1121,7 @@ export function MoneyCsvImportWizard({
                         .
                       </p>
                       <div className="mt-3">
-                        <Table maxHeight="min(36rem,70vh)" className="text-sm">
+                        <MoneyRecordTable maxHeight="min(36rem,70vh)" className="text-sm">
                           <TableHeader>
                             <TableRow>
                               <TableHead>#</TableHead>
@@ -1215,7 +1214,7 @@ export function MoneyCsvImportWizard({
                               );
                             })}
                           </TableBody>
-                        </Table>
+                        </MoneyRecordTable>
                       </div>
                     </div>
                   );
@@ -1235,7 +1234,7 @@ export function MoneyCsvImportWizard({
                       {f.label}
                     </h4>
                     <div className="mt-3">
-                      <Table maxHeight="18rem" className="text-sm">
+                      <MoneyRecordTable maxHeight="18rem" className="text-sm">
                         <TableHeader>
                           <TableRow>
                             <TableHead>CSV value</TableHead>
@@ -1260,14 +1259,14 @@ export function MoneyCsvImportWizard({
                                 <TableRow key={rowKey}>
                                   <TableCell className="align-top font-mono">{csvKey}</TableCell>
                                   <TableCell className="align-top">
-                                    <Select
+                                    <MoneyChipSelect
                                       value={
                                         pick?.kind === "ignore"
                                           ? VALUE_PICK_SELECT_IGNORE
                                           : selectValue || ""
                                       }
-                                      onChange={(e) => {
-                                        const v = e.target.value;
+                                      onSelect={(choice) => {
+                                        const v = choice;
                                         setValuePicksByField((prev) => {
                                           const cur = { ...(prev[f.key] ?? {}) };
                                           if (v === VALUE_PICK_SELECT_IGNORE) {
@@ -1278,17 +1277,13 @@ export function MoneyCsvImportWizard({
                                           return { ...prev, [f.key]: cur };
                                         });
                                       }}
-                                    >
-                                      <option value="">
-                                        {isAutoFallback ? "(auto)" : "— choose —"}
-                                      </option>
-                                      {opts.map((ev) => (
-                                        <option key={ev} value={ev}>
-                                          {ev}
-                                        </option>
-                                      ))}
-                                      <option value={VALUE_PICK_SELECT_IGNORE}>Ignore</option>
-                                    </Select>
+                                      aria-label={`Map ${csvKey}`}
+                                      items={[
+                                        { id: "", label: (isAutoFallback ? "(auto)" : "— choose —") },
+                                        ...opts.map((ev) => ({ id: ev, label: (ev) })),
+                                        { id: VALUE_PICK_SELECT_IGNORE, label: "Ignore" },
+                                      ]}
+                                    />
                                   </TableCell>
                                 </TableRow>
                               );
@@ -1390,11 +1385,11 @@ export function MoneyCsvImportWizard({
                                             }
                                           />
                                         </Field>
-                                        <Field label="Account type" className="min-w-[10rem]">
-                                          <Select
+                                        <Field group label="Account type" className="min-w-[10rem]">
+                                          <MoneyChipSelect
                                             value={pick.accountType ?? ""}
-                                            onChange={(e) => {
-                                              const v = e.target.value;
+                                            onSelect={(choice) => {
+                                              const v = choice;
                                               setValuePicksByField((prev) => {
                                                 const cur = { ...(prev[f.key] ?? {}) };
                                                 const p = cur[csvKey];
@@ -1410,14 +1405,12 @@ export function MoneyCsvImportWizard({
                                                 return { ...prev, [f.key]: cur };
                                               });
                                             }}
-                                          >
-                                            <option value="">Default (other)</option>
-                                            {MONEY_IMPORT_ACCOUNT_TYPES.map((t) => (
-                                              <option key={t} value={t}>
-                                                {t}
-                                              </option>
-                                            ))}
-                                          </Select>
+                                            aria-label="Account type"
+                                            items={[
+                                              { id: "", label: "Default (other)" },
+                                              ...MONEY_IMPORT_ACCOUNT_TYPES.map((t) => ({ id: t, label: (t) })),
+                                            ]}
+                                          />
                                         </Field>
                                       </div>
                                     ) : null}
@@ -1524,7 +1517,7 @@ export function MoneyCsvImportWizard({
                             );
                           })}
                         </TableBody>
-                      </Table>
+                      </MoneyRecordTable>
                     </div>
                   </div>
                 );
@@ -1554,7 +1547,7 @@ export function MoneyCsvImportWizard({
       {step === "review" && preview && kind ? (
         <div className="mt-8 space-y-6">
           <div>
-            <h3 className="text-sm font-medium text-foreground">Review import</h3>
+            <h3 className={MONEY_RECORD_HEADER}>Review import</h3>
             <p className="mt-1 text-sm text-muted">
               Importing{" "}
               <span className="font-medium text-foreground">
@@ -1568,14 +1561,14 @@ export function MoneyCsvImportWizard({
             </p>
           </div>
 
-          <div className="grid min-w-0 grid-cols-1 divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface sm:grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] sm:divide-x sm:divide-y-0">
-            <div className="px-4 py-3">
+          <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-px overflow-clip rounded-[var(--radius-md)] border border-border bg-border">
+            <div className="bg-surface px-4 py-3">
               <p className="text-sm font-medium text-muted">Ready to import</p>
               <p className="mt-1 font-display text-2xl font-semibold tracking-tight tabular-nums text-foreground">
                 {preview.rows.length}
               </p>
             </div>
-            <div className="px-4 py-3">
+            <div className="bg-surface px-4 py-3">
               <p className="text-sm font-medium text-muted">Rows with issues</p>
               <p
                 className={cn(
@@ -1592,7 +1585,7 @@ export function MoneyCsvImportWizard({
             <div>
               <h4 className="text-sm font-medium text-foreground">Preview</h4>
               <div className="mt-3">
-                <Table className="min-w-[28rem] text-sm">
+                <MoneyRecordTable className="min-w-[28rem] text-sm">
                   <TableHeader>
                     <TableRow>
                       <TableHead>#</TableHead>
@@ -1618,7 +1611,7 @@ export function MoneyCsvImportWizard({
                       </TableRow>
                     ))}
                   </TableBody>
-                </Table>
+                </MoneyRecordTable>
               </div>
             </div>
           ) : null}

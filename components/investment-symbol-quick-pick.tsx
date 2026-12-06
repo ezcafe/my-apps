@@ -40,6 +40,7 @@ export function InvestmentSymbolQuickPick({
   onNewContractSize,
   onNewCurrency,
   createExtras,
+  inlineChips,
   emptyMessage = "No symbols yet.",
 }: {
   instruments: readonly InvestmentInstrument[];
@@ -55,6 +56,7 @@ export function InvestmentSymbolQuickPick({
   onNewContractSize: (value: string) => void;
   onNewCurrency: (value: string) => void;
   createExtras?: ReactNode;
+  inlineChips?: boolean;
   emptyMessage?: string;
 }) {
   const items = useMemo(
@@ -70,6 +72,7 @@ export function InvestmentSymbolQuickPick({
   return (
     <div className="grid min-w-0 gap-4">
       <MoneyUsageQuickPick
+        inlineChips={inlineChips}
         legend="Symbol"
         ariaLabel="Symbol"
         required

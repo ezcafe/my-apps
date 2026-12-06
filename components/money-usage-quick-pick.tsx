@@ -8,6 +8,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { MoneyInlineChips } from "@/components/money-inline-chips";
+import { MoneyPickerOption, MoneyPickerPanel } from "@/components/money-picker-panel";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
 import {
@@ -64,7 +66,6 @@ export function MoneyUsageQuickPickOtherChevron({
   return <OtherChipChevron className={className} />;
 }
 
-const chipCls = moneyQuickPickChipCls;
 const otherChipCls = moneyQuickPickOtherChipCls;
 
 function OtherPickerGlyph() {
@@ -156,7 +157,7 @@ function QuickPickChipLabel({
   );
 }
 
-export function MoneyUsageQuickPick({
+function LegacyMoneyUsageQuickPick({
   legend,
   ariaLabel,
   required,
@@ -175,6 +176,7 @@ export function MoneyUsageQuickPick({
   renderPickerRow,
   chipBudgetProgressPct,
   compact = false,
+  inlinePicker = false,
   hideLegend = false,
   n = QUICK_PICK_N,
   className,
@@ -197,6 +199,7 @@ export function MoneyUsageQuickPick({
   renderPickerRow?: (item: UsageRankedItem) => ReactNode;
   chipBudgetProgressPct?: (id: string) => number | undefined;
   compact?: boolean;
+  inlinePicker?: boolean;
   hideLegend?: boolean;
   /** Max quick chips; defaults to `QUICK_PICK_N` (5). */
   n?: number;
@@ -376,17 +379,16 @@ export function MoneyUsageQuickPick({
             ? budgetUtilizationChipFill(chipBudgetProgressPct?.(item.id))
             : null;
           return (
-            <button
+            <MoneyPickerOption
               key={item.id || "__none"}
-              type="button"
+              selected={active}
               role="radio"
               aria-checked={active}
               onClick={() => pick(item.id)}
-              className={chipCls(active)}
               title={fill ? budgetFillTitle(fill) : undefined}
             >
               <QuickPickChipLabel label={item.label} fill={fill} />
-            </button>
+            </MoneyPickerOption>
           );
         })}
         {showOther ? (
@@ -394,6 +396,7 @@ export function MoneyUsageQuickPick({
             ref={otherRef}
             className={cn(
               "relative inline-flex basis-full @md:basis-auto",
+              inlinePicker && "flex-col",
               showOtherOnly ? "w-full" : "w-full @md:w-auto",
             )}
           >
@@ -411,13 +414,15 @@ export function MoneyUsageQuickPick({
             </button>
             {/* Unmount when closed so role=dialog leaves the a11y tree. */}
             {pickerOpen ? (
-              <div
+              <MoneyPickerPanel
                 id={listboxId}
                 role="dialog"
                 aria-modal="false"
                 aria-label={otherLabel}
                 data-open="true"
-                className="absolute start-0 top-[calc(100%+0.5rem)] z-50 min-w-[min(100vw-2rem,18rem)] max-w-[min(100vw-2rem,22rem)] rounded-[var(--radius-md)] border border-border bg-surface p-2 opacity-100 shadow-[var(--shadow-md)] translate-y-0 transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none"
+                className={inlinePicker
+                  ? "mt-2 w-full"
+                  : "absolute start-0 top-[calc(100%+0.5rem)] z-50 min-w-[min(100vw-2rem,18rem)] max-w-[min(100vw-2rem,22rem)] opacity-100 shadow-[var(--shadow-md)] translate-y-0 transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none"}
               >
                 <Input
                   type="search"
@@ -449,18 +454,11 @@ export function MoneyUsageQuickPick({
                           role="option"
                           aria-selected={selected}
                         >
-                          <button
-                            type="button"
-                            onMouseDown={(e) => e.preventDefault()}
+                          <MoneyPickerOption
+                            selected={selected}
+                            onMouseDown={(event) => event.preventDefault()}
                             onClick={() => pick(item.id)}
-                            className={cn(
-                              "relative isolate flex w-full items-center justify-between gap-2 overflow-hidden rounded-[var(--radius-sm)] py-2 pr-3 text-left text-sm transition-[background-color,color] duration-150",
-                              item.isChild ? "pl-8" : "pl-3",
-                              selected ? "bg-accent" : "hover:bg-muted-surface",
-                              selected
-                                ? "text-accent-foreground"
-                                : "text-foreground",
-                            )}
+                            className={cn("w-full justify-start text-left", item.isChild && "ps-8")}
                             title={fill ? budgetFillTitle(fill) : undefined}
                           >
                             <QuickPickChipLabel
@@ -474,17 +472,89 @@ export function MoneyUsageQuickPick({
                                 {renderPickerRow(item)}
                               </span>
                             ) : null}
-                          </button>
+                          </MoneyPickerOption>
                         </li>
                       );
                     })
                   )}
                 </ul>
-              </div>
+              </MoneyPickerPanel>
             ) : null}
           </div>
         ) : null}
       </div>
+    </fieldset>
+  );
+}
+
+type MoneyUsageQuickPickProps = Parameters<typeof LegacyMoneyUsageQuickPick>[0] & {
+  inlineChips?: boolean;
+};
+
+export function MoneyUsageQuickPick({ inlineChips, ...props }: MoneyUsageQuickPickProps) {
+  return inlineChips ? <InlineUsageQuickPick {...props} /> : <LegacyMoneyUsageQuickPick {...props} />;
+}
+
+function InlineUsageQuickPick({
+  legend,
+  ariaLabel,
+  required,
+  items,
+  pickerItems: pickerItemsProp,
+  pinnedItems = [],
+  selectedId,
+  onSelect,
+  searchPlaceholder,
+  allowEmpty = false,
+  emptyLabel = "—",
+  emptyCountsAsOther = false,
+  emptyMessage = "No options yet.",
+  renderPickerRow,
+  chipBudgetProgressPct,
+  hideLegend = false,
+  n = QUICK_PICK_N,
+  className,
+}: MoneyUsageQuickPickProps) {
+  const allItems = new Map<string, UsageRankedItem>();
+  for (const item of [...items, ...(pickerItemsProp ?? []), ...pinnedItems]) {
+    allItems.set(item.id, item);
+  }
+  if ((allowEmpty || emptyCountsAsOther) && !allItems.has("")) {
+    allItems.set("", { id: "", label: emptyLabel });
+  }
+  const initialItems = [...items];
+  const empty = allItems.get("");
+  if (empty && !items.some((item) => item.id === "")) initialItems.push(empty);
+
+  return (
+    <fieldset className={cn("@container grid min-w-0 gap-2 text-sm", className)}>
+      {!hideLegend && (
+        <legend className="text-muted">
+          {required && <span aria-hidden className="text-foreground">* </span>}
+          {legend}
+        </legend>
+      )}
+      <MoneyInlineChips
+        ariaLabel={ariaLabel}
+        items={initialItems}
+        allItems={[...allItems.values()]}
+        selectedIds={[selectedId]}
+        alwaysVisibleIds={pinnedItems.map((item) => item.id)}
+        required={required}
+        onSelect={onSelect}
+        searchLabel={searchPlaceholder}
+        emptyMessage={emptyMessage}
+        n={n}
+        renderChip={(item, selected) => {
+          const fill = item.id ? budgetUtilizationChipFill(chipBudgetProgressPct?.(item.id)) : null;
+          return (
+            <>
+              <QuickPickChipLabel label={item.label} fill={fill} selected={selected} />
+              {renderPickerRow && <span className="text-sm text-muted">{renderPickerRow(item)}</span>}
+            </>
+          );
+        }}
+      />
     </fieldset>
   );
 }

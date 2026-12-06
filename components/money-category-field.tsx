@@ -25,6 +25,7 @@ export type MoneyCategoryFieldProps = {
   renderPickerRow?: (item: UsageRankedItem) => ReactNode;
   chipBudgetProgressPct?: (id: string) => number | undefined;
   compact?: boolean;
+  inlineChips?: boolean;
   hideLegend?: boolean;
   /** Max quick chips; defaults to `QUICK_PICK_N` (5). */
   n?: number;

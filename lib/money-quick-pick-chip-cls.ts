@@ -1,5 +1,27 @@
 import { cn } from "@/lib/cn";
 
+export const moneyCompactChipHeightCls = "min-h-8";
+
+const moneySmallButtonCls =
+  "rounded-[var(--radius-sm)] border border-border bg-surface font-medium text-foreground transition-[background-color,border-color,transform] duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring fx-press";
+
+export function moneyCompactChipCls(selected: boolean) {
+  return cn(
+    moneySmallButtonCls,
+    moneyCompactChipHeightCls,
+    "inline-flex max-w-full items-center gap-1.5 px-2.5 py-1 text-xs",
+    selected && "border-accent bg-accent/10 text-accent",
+  );
+}
+
+export function moneyKeypadButtonCls(selected = false) {
+  return cn(
+    moneySmallButtonCls,
+    "inline-flex min-h-10 min-w-0 items-center justify-center text-sm",
+    selected && "border-accent bg-accent/10 text-accent",
+  );
+}
+
 /** Border-box height matching Amount (`Input` / `InputGroup`: py-3 + text-base + 1px border). */
 export const quickPickChipHeightCls = "h-[calc(1.5rem+1.5em+2px)]";
 

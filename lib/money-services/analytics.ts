@@ -1,3 +1,4 @@
+import { moneyAnalyticsSqlTimezone } from "@/lib/money-analytics-timezone";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
@@ -113,7 +114,7 @@ async function loadWorkspaceTimezone(
       .from(workspace)
       .where(eq(workspace.id, workspaceId))
       .limit(1);
-    return row?.tzName ?? "UTC";
+    return moneyAnalyticsSqlTimezone(row?.tzName);
   };
   if (loaders) {
     return getOrCreate(loaders, `workspace-tz:${workspaceId}`, load);

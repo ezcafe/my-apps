@@ -94,13 +94,13 @@ describe("MoneyTransactionStreamSkeleton & MoneyLedgerPageSkeleton parity", () =
     );
   });
 
-  it("uses rounded-[var(--radius-md)] search skeleton in MoneyTransactionStreamSkeleton (no rounded-full)", () => {
+  it("shares the live Money record surface in the transaction skeleton", () => {
     const fnStart = skeletonSrc.indexOf(
       "export function MoneyTransactionStreamSkeleton",
     );
     assert.ok(fnStart >= 0, "MoneyTransactionStreamSkeleton exported");
     const fnBody = skeletonSrc.slice(fnStart, fnStart + 2000);
-    assert.match(fnBody, /rounded-\[var\(--radius-md\)\]/);
+    assert.match(fnBody, /className=\{MONEY_RECORD_SURFACE\}/);
     assert.doesNotMatch(fnBody, /h-9[^>]*rounded-full/);
   });
 });

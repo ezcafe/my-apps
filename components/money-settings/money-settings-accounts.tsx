@@ -1,7 +1,9 @@
 "use client";
 
+import { MONEY_RECORD_SURFACE, MONEY_RECORD_LIST, MONEY_RECORD_ROW, MONEY_RECORD_HOVER } from "@/lib/money-record-styles";
+
 import { presentClientError, toUserFacingMessage } from "@/lib/user-facing-error";
-import Link from "next/link";
+import { MoneySettingsTransferActions } from "@/components/money-settings/money-settings-transfer-actions";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNotify } from "@/components/notification-provider";
 import { useWorkspaceCurrency } from "@/components/money-workspace-provider";
@@ -9,7 +11,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
+import { MoneyChipSelect } from "@/components/money-chip-select";
 import {
   formatMinor,
   minorToMajorInput,
@@ -25,7 +27,7 @@ import {
 import {
   SettingsSection,
 } from "@/components/settings/settings-section";
-import { SHELL_FULL_SPAN } from "@/lib/shell-layout";
+import { MONEY_CONTENT_PAGE } from "@/lib/money-content-layout";
 
 const ACCOUNT_TYPES = [
   "checking",
@@ -179,7 +181,7 @@ export function MoneySettingsAccountsSection() {
   }
 
   return (
-    <div className={`${SHELL_FULL_SPAN} @container money-foldable-safe mx-auto w-full max-w-3xl p-[clamp(0.75rem,2.5cqi,1.25rem)] fx-fade-in`}>
+    <div className={`${MONEY_CONTENT_PAGE} fx-fade-in`}>
       {bootstrapErr ? (
         <Alert
           variant="error"
@@ -188,34 +190,22 @@ export function MoneySettingsAccountsSection() {
           className="mb-8"
         />
       ) : null}
-      <SettingsSection
+      <SettingsSection variant="money"
         id="money-settings-accounts-page"
         title="Accounts"
         description="Bank, cash, and credit accounts used when you add transactions."
       >
-        <p className="mb-4 text-sm text-muted">
-          <Link
-            href="/money/import/accounts"
-            className="font-medium text-accent underline-offset-2 hover:underline"
-          >
-            Import from CSV
-          </Link>
-          <span className="mx-2 text-border">·</span>
-          <a
-            href="/api/money/export/accounts"
-            download
-            className="font-medium text-accent underline-offset-2 hover:underline"
-          >
-            Export
-          </a>
-        </p>
+        <MoneySettingsTransferActions
+          importHref="/money/import/accounts"
+          exportHref="/api/money/export/accounts"
+        />
 
         {visibleAccounts.length > 0 ? (
           <>
             <h3 className="text-sm font-medium text-foreground">Existing accounts</h3>
-            <ul className="mt-3 divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface overflow-clip text-sm">
+            <ul className={`mt-3 text-sm ${MONEY_RECORD_SURFACE} ${MONEY_RECORD_LIST}`}>
               {visibleAccounts.map((a) => (
-                <li key={a.id} className="px-4 py-3 transition-colors duration-150 hover:bg-muted-surface/60">
+                <li key={a.id} className={`${MONEY_RECORD_ROW} ${MONEY_RECORD_HOVER}`}>
                   {editingId === a.id ? (
                     <form className="flex flex-col gap-3" onSubmit={saveEdit}>
                       <Field label="Name" required>
@@ -225,20 +215,18 @@ export function MoneySettingsAccountsSection() {
                           required
                         />
                       </Field>
-                      <Field label="Type">
-                        <Select
+                      <Field group label="Type">
+                        <MoneyChipSelect
                           value={editType}
-                          onChange={(e) =>
-                            setEditType(e.target.value as (typeof ACCOUNT_TYPES)[number])
+                          onSelect={(choice) =>
+                            setEditType(choice as (typeof ACCOUNT_TYPES)[number])
                           }
                           disabled={Boolean(a.systemKey)}
-                        >
-                          {ACCOUNT_TYPES.map((t) => (
-                            <option key={t} value={t}>
-                              {t}
-                            </option>
-                          ))}
-                        </Select>
+                          aria-label="Type"
+                          items={[
+                            ...ACCOUNT_TYPES.map((t) => ({ id: t, label: t })),
+                          ]}
+                        />
                       </Field>
                       <Field label="Balance">
                         <Input
@@ -303,19 +291,17 @@ export function MoneySettingsAccountsSection() {
                     required
                   />
                 </Field>
-                <Field label="Type">
-                  <Select
+                <Field group label="Type">
+                  <MoneyChipSelect
                     value={newAccountType}
-                    onChange={(e) =>
-                      setNewAccountType(e.target.value as (typeof ACCOUNT_TYPES)[number])
+                    onSelect={(choice) =>
+                      setNewAccountType(choice as (typeof ACCOUNT_TYPES)[number])
                     }
-                  >
-                    {ACCOUNT_TYPES.map((t) => (
-                      <option key={t} value={t}>
-                        {t}
-                      </option>
-                    ))}
-                  </Select>
+                    aria-label="Type"
+                    items={[
+                      ...ACCOUNT_TYPES.map((t) => ({ id: t, label: t })),
+                    ]}
+                  />
                 </Field>
                 <Field label="Balance" hint="Leave empty for 0.">
                   <Input
@@ -341,19 +327,17 @@ export function MoneySettingsAccountsSection() {
                 required
               />
             </Field>
-            <Field label="Type">
-              <Select
+            <Field group label="Type">
+              <MoneyChipSelect
                 value={newAccountType}
-                onChange={(e) =>
-                  setNewAccountType(e.target.value as (typeof ACCOUNT_TYPES)[number])
+                onSelect={(choice) =>
+                  setNewAccountType(choice as (typeof ACCOUNT_TYPES)[number])
                 }
-              >
-                {ACCOUNT_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </Select>
+                aria-label="Type"
+                items={[
+                  ...ACCOUNT_TYPES.map((t) => ({ id: t, label: t })),
+                ]}
+              />
             </Field>
             <Field label="Balance" hint="Leave empty for 0.">
               <Input

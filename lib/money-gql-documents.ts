@@ -206,7 +206,10 @@ export const MONEY_TRANSACTIONS_QUERY = /* GraphQL */ `
 
 export const MONEY_PARSE_CSV_MUTATION = /* GraphQL */ `
   mutation MoneyParseCsv($csv: String!) {
-    moneyParseCsv(csv: $csv)
+    moneyParseCsv(csv: $csv) {
+      headers
+      rows
+    }
   }
 `;
 
