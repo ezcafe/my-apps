@@ -28,7 +28,11 @@ Set at least:
 
 | Variable | Local value |
 |----------|-------------|
-| `DATABASE_URL` | `postgresql://money:money@localhost:5432/money` |
+| `DATABASE_URL` | `postgresql://money_app:<app-password>@localhost:5432/money` |
+| `DATABASE_MAINTENANCE_URL` | `postgresql://money_maintenance:<maintenance-password>@localhost:5432/money` |
+| `DATABASE_MIGRATION_URL` | `postgresql://money:<owner-password>@localhost:5432/money` for the local migration owner |
+| `POSTGRES_PASSWORD` | Generate a separate owner password with `openssl rand -hex 24`. Use it in the migration URL. |
+| `MONEY_APP_DB_PASSWORD` / `MONEY_MAINTENANCE_DB_PASSWORD` | Two distinct values, each generated with `openssl rand -hex 24`. Use those values in the matching URLs. |
 | `AUTH_SECRET` | `openssl rand -base64 32` |
 | `AUTH_URL` / `NEXT_PUBLIC_APP_URL` | `http://localhost:3000` |
 | `AUTH_POCKET_ID_ISSUER` | Your Pocket ID base URL |
@@ -46,7 +50,7 @@ pnpm run docker:db
 # same as: docker compose -f docker-compose-db.yml up -d
 ```
 
-This starts Postgres on `localhost:5432` (user/password/database `money`) and keeps data in the `money_pg_data` volume.
+This starts Postgres on `localhost:5432` and keeps data in the `money_pg_data` volume. The owner and database are named `money` by default.
 
 Stop it with `pnpm run docker:db:down`. Add `-v` to the Compose `down` command if you also want to wipe the volume.
 
@@ -56,7 +60,7 @@ Do not run this file and the production Compose file at the same time — both b
 
 ```bash
 pnpm install
-pnpm run db:push
+pnpm run db:migrate
 pnpm run dev
 # or: pnpm run dev:turbo
 ```
@@ -69,7 +73,7 @@ Useful while developing:
 
 ```bash
 pnpm run db:studio          # browse the local DB
-pnpm run db:migrate         # apply checked-in migrations instead of db:push
+pnpm run db:migrate         # apply checked-in migrations
 pnpm run db:reset           # wipe local schema (destructive)
 ```
 
@@ -125,8 +129,11 @@ openssl rand -base64 32   # CRON_SECRET (required for all /api/cron/*)
 | `AUTH_POCKET_ID_ISSUER` / `AUTH_POCKET_ID_ID` / `AUTH_POCKET_ID_SECRET` | Required. Compose will not start the app without them. |
 | `AUTH_URL` and `NEXT_PUBLIC_APP_URL` | Public **HTTPS** origin, e.g. `https://app.example.com`. Do not leave `http://localhost:3000` behind a tunnel or OIDC redirects break. |
 | `CRON_SECRET` | Required for every `POST /api/cron/*`. Unset → `503` `CRON_SECRET not configured`. Wrong or missing Bearer → `401 Unauthorized`. |
-| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | Override the Compose defaults (`money` / `money` / `money`) on a real server. |
-| `DATABASE_URL` | Host-oriented URL is fine in `.env`. Compose **overrides** it inside `app` and `migrate` to `…@pgbouncer:5432/…`. |
+| `POSTGRES_USER` / `POSTGRES_DB` | Default to `money`. |
+| `POSTGRES_PASSWORD` | Required. Generate a URL-safe migration-owner password with `openssl rand -hex 24`. |
+| `MONEY_APP_DB_PASSWORD` / `MONEY_MAINTENANCE_DB_PASSWORD` | Required. Generate separate URL-safe passwords with `openssl rand -hex 24`. |
+| `DATABASE_APP_URL_DOCKER` / `DATABASE_MAINTENANCE_URL_DOCKER` | Optional runtime URL overrides. The default URLs connect directly to the database with separate logins. |
+| `DATABASE_URL_DOCKER` | Optional migration-owner URL override. Only the migration service uses this connection. |
 
 In Pocket ID, add redirect URI `https://your-app.example/api/auth/callback/pocket-id` (same origin as `AUTH_URL`).
 
@@ -151,7 +158,7 @@ docker compose --env-file .env ps
 docker compose --env-file .env logs -f app
 ```
 
-Host tools can use `localhost:5432` (Postgres) or `localhost:6432` (PgBouncer). The app container talks to PgBouncer, not `localhost`.
+Runtime connections use PostgreSQL directly. Host migration tools can use `localhost:5432` (Postgres) or `localhost:6432` (PgBouncer).
 
 Stop:
 
@@ -180,24 +187,32 @@ Schedule from the **host** (the app image has no cron). Every job is `POST` with
 | `/api/cron/investment-quotes` | Refresh Yahoo quotes for instruments |
 | `/api/cron/db-housekeeping` | Prune rate-limit rows, expired import previews, old baby quick-care rows |
 
-Suggested crontab (edit times to fit your timezone; examples only):
+Suggested crontab for a UTC scheduler (edit times to fit your deployment):
 
 ```cron
 CRON_SECRET=your-generated-secret
 APP_URL=https://your-app.example
+CRON_TZ=UTC
 
 5 0 * * * curl -sS -f -X POST -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/money-recurrence" >> /var/log/money-recurrence-cron.log 2>&1
-0 8 * * * curl -sS -f -X POST -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/loan-reminders" >> /var/log/loan-reminders-cron.log 2>&1
-0 18 * * * curl -sS -f -X POST -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/investment-quotes" >> /var/log/investment-quotes-cron.log 2>&1
+*/5 8-23 * * * curl -sS -f -X POST -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/loan-reminders" >> /var/log/loan-reminders-cron.log 2>&1
+*/15 * * * * curl -sS -f -X POST -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/investment-quotes" >> /var/log/investment-quotes-cron.log 2>&1
 0 3 * * * curl -sS -f -X POST -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/db-housekeeping" >> /var/log/db-housekeeping-cron.log 2>&1
 ```
 
 **Per-job notes**
 
 - **Money recurrence** — Each run creates **at most one transaction per template** and advances the schedule (missed slots are skipped, not backfilled). Success body: `{ "processed": n, "generated": n, "errors": [] }`.
-- **Loan reminders** — Needs VAPID / web-push config for `pushSent` to rise. Success body: `{ "dueCount", "installmentsMarked", "pushSent", "pushFailed" }`.
+- **Loan reminders** — Set `LOAN_REMINDER_TIME_ZONE` on the app to match the scheduler timezone (default `UTC`). The five-minute schedule starts at 08:00 in that timezone. Each endpoint gets at most one recorded success per installment per UTC day. Transient failures retry after 5, 15, and 30 minutes within the same delivery window. Configure VAPID before enabling the schedule. Success body: `{ "dueCount", "installmentsMarked", "pushSent", "pushFailed" }`. The marked count covers installments with a newly recorded successful endpoint delivery.
 - **Investment quotes** — Refreshes Yahoo quotes for active instruments. Success body: `{ "data": { "updated": n } }`.
 - **DB housekeeping** — Prunes stale operational rows. Details and manual SQL: [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md). Success body includes `rateLimitDeleted`, `importPreviewsPruned`, `babyQuickCareDeleted`, `appleWalletIssueTokensDeleted`.
+
+**Loan reminder rollout**
+
+1. Pause the existing reminder schedule and drain in-flight workers. Migrate the database and deploy the new worker before activating the five-minute schedule.
+2. Set the scheduler timezone and `LOAN_REMINDER_TIME_ZONE` to the same IANA timezone. Confirm that same-day reminders marked by the old worker stay suppressed. Verify that later scheduled invocations pick up queued and failed deliveries.
+3. Restrict push egress to default-port HTTPS for `fcm.googleapis.com`, `updates.push.services.mozilla.com`, and provider-managed regional hosts under `push.apple.com` and `notify.windows.com`. The app also blocks redirects. Verify egress cannot reach private addresses.
+4. When rolling back to the old worker, leave reminders paused until the next UTC day unless the same-day delivery records have been reconciled with the old worker's installment markers.
 
 Verify one job:
 

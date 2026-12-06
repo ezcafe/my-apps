@@ -31,6 +31,57 @@ test.describe("Money e2e", () => {
     "needs E2E_STORAGE_STATE — Money routes redirect to /login without a session",
   );
 
+  test("recurrence settings send the displayed slot and refresh a stale schedule", async ({ page }) => {
+    const expectedSlots = ["2026-12-06T08:00:00.000Z", "2026-12-07T08:00:00.000Z"];
+    const submittedSlots: unknown[] = [];
+    const id = "22222222-2222-4222-8222-222222222222";
+
+    await page.route("**/api/graphql", async (route) => {
+      const body = route.request().postDataJSON() as {
+        query?: string;
+        variables?: Record<string, unknown>;
+      } | null;
+      if (body?.query?.includes("query MoneyListRecurrence")) {
+        return route.fulfill({ json: { data: {
+          moneyRecurrenceTemplates: [{
+            id, name: "Recurring test", cadence: "daily", active: true,
+            nextRunAt: expectedSlots[Math.min(submittedSlots.length, 1)],
+            template: { accountId: id, kind: "expense", amountMinor: 300 },
+          }],
+        } } });
+      }
+      if (body?.query?.includes("mutation MoneyRecurrenceGenerate")) {
+        submittedSlots.push(body.variables?.expectedNextRunAt);
+        if (submittedSlots.length === 1) {
+          return route.fulfill({ json: { errors: [{
+            message: "The schedule changed. Refresh recurring transactions and try again.",
+            extensions: { code: "CONFLICT" },
+          }] } });
+        }
+        return route.fulfill({ json: { data: {
+          moneyRecurrenceGenerate: { transaction: {}, nextRunAt: expectedSlots[1] },
+        } } });
+      }
+      return route.continue();
+    });
+
+    await gotoAppPath(page, "/money/settings/recurrence");
+    const generate = page.getByRole("button", { name: "Generate now" });
+    const refreshed = page.waitForResponse((response) =>
+      submittedSlots.length === 1
+      && response.url().endsWith("/api/graphql")
+      && Boolean(response.request().postData()?.includes("query MoneyListRecurrence")),
+    );
+    await generate.click();
+    await expect(page.getByText("Couldn’t generate transaction")).toBeVisible();
+    await refreshed;
+    await expect.poll(() => submittedSlots).toEqual([expectedSlots[0]]);
+    await expect(page.getByText("Recurring test")).toBeVisible();
+    await generate.click();
+    await expect(page.getByText("Transaction generated from recurrence.")).toBeVisible();
+    expect(submittedSlots).toEqual(expectedSlots);
+  });
+
   test("home shows Spending heading", async ({ page }) => {
     test.setTimeout(180_000);
     await gotoAppPath(page, "/money");

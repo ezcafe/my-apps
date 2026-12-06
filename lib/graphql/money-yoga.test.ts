@@ -1,43 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { sql } from "drizzle-orm";
-import { responseCacheSessionKey } from "@/lib/graphql/money-yoga";
 
-describe("money yoga createYoga module", () => {
-  it("imports cleanly", async () => {
-    const mod = await import("@/lib/graphql/money-yoga");
-    assert.equal(typeof mod.responseCacheSessionKey, "function");
-  });
-});
-
-describe("responseCacheSessionKey", () => {
-  it("keys api tokens by token fingerprint", () => {
-    const request = new Request("http://localhost/api/graphql", {
-      headers: {
-        authorization: "Bearer mny_1234567890abcdefghijklmnopqrstuvwxyz",
-      },
-    });
-    const key = responseCacheSessionKey(request);
-    assert.ok(key?.startsWith("api:"));
-  });
-
-  it("includes workspace cookie for session requests", () => {
-    const request = new Request("http://localhost/api/graphql", {
-      headers: {
-        cookie:
-          "ctx_workspace_money=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa; authjs.session-token=session-1",
-      },
-    });
-    const key = responseCacheSessionKey(request);
-    assert.ok(key?.startsWith("cookie:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa:"));
-  });
-
-  it("returns null when request is anonymous", () => {
-    const request = new Request("http://localhost/api/graphql");
-    assert.equal(responseCacheSessionKey(request), null);
-  });
-
-  it("handleMoneyGraphQL executes query through response-cache and armor pipeline", async () => {
+describe("Money Yoga", () => {
+  it("handleMoneyGraphQL executes query through the authorization and armor pipeline", async () => {
     const { handleMoneyGraphQL } = await import("@/lib/graphql/money-yoga");
     const anonPreResolvedAuth = {
       method: null,

@@ -15,12 +15,15 @@ services:
       - "5432:5432"
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-money}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-money}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-money}
+      MONEY_APP_DB_PASSWORD: ${MONEY_APP_DB_PASSWORD:?Set MONEY_APP_DB_PASSWORD in .env}
+      MONEY_MAINTENANCE_DB_PASSWORD: ${MONEY_MAINTENANCE_DB_PASSWORD:?Set MONEY_MAINTENANCE_DB_PASSWORD in .env}
     # postgres:18+ — mount parent dir only (see https://github.com/docker-library/postgres/pull/1259).
     volumes:
       - money_pg_data:/var/lib/postgresql
       - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./docker/postgres-role-passwords.sh:/docker-entrypoint-initdb.d/02-role-passwords.sh:ro
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
@@ -34,7 +37,7 @@ services:
     ports:
       - "6432:5432"
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-money}:${POSTGRES_PASSWORD:-money}@db:5432/${POSTGRES_DB:-money}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-money}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-money}
       POOL_MODE: transaction
       MAX_CLIENT_CONN: "1000"
       DEFAULT_POOL_SIZE: "25"
@@ -54,7 +57,7 @@ services:
       - path: .env
         required: false
     environment:
-      DATABASE_URL: ${DATABASE_URL_DOCKER:-postgresql://${POSTGRES_USER:-money}:${POSTGRES_PASSWORD:-money}@pgbouncer:5432/${POSTGRES_DB:-money}}
+      DATABASE_MIGRATION_URL: ${DATABASE_URL_DOCKER:-postgresql://${POSTGRES_USER:-money}:${POSTGRES_PASSWORD}@pgbouncer:5432/${POSTGRES_DB:-money}}
     depends_on:
       pgbouncer:
         condition: service_started
@@ -71,11 +74,12 @@ services:
       - path: .env
         required: false
     environment:
-      # Override host-oriented DATABASE_URL from .env for in-compose networking.
-      # Local Compose keeps the owner role through PgBouncer (single-user auth).
-      # Production should use `money_app` (no BYPASSRLS); see docs/API.md.
-      DATABASE_URL: ${DATABASE_URL_DOCKER:-postgresql://${POSTGRES_USER:-money}:${POSTGRES_PASSWORD:-money}@pgbouncer:5432/${POSTGRES_DB:-money}}
-      PG_STARTUP_TIMEOUTS: "0"
+      # PgBouncer in this stack only accepts the migration login.
+      DATABASE_URL: ${DATABASE_APP_URL_DOCKER:-postgresql://money_app:${MONEY_APP_DB_PASSWORD}@db:5432/${POSTGRES_DB:-money}}
+      DATABASE_MAINTENANCE_URL: ${DATABASE_MAINTENANCE_URL_DOCKER:-postgresql://money_maintenance:${MONEY_MAINTENANCE_DB_PASSWORD}@db:5432/${POSTGRES_DB:-money}}
+      DATABASE_MIGRATION_URL: ""
+      DATABASE_URL_DOCKER: ""
+      POSTGRES_PASSWORD: ""
       # Public URL must match the browser origin (Cloudflare Tunnel hostname, not localhost).
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
       AUTH_URL: ${AUTH_URL:-http://localhost:3000}

@@ -75,6 +75,28 @@ test.describe("Investments e2e", () => {
     await expect(expanded).toBeVisible({ timeout: 45_000 });
   });
 
+  test("portfolio accepts a bounded date range and rejects invalid calendar dates", async ({ page }) => {
+    await gotoAppPath(page, "/investments/insights");
+    await expectMoneyWorkspaceReady(page);
+    const fetchSeries = (from: string) => page.evaluate(async (startDate) => {
+      const response = await fetch("/api/graphql", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          query: "query Series($from: String!, $to: String!) { investmentPortfolioValueSeries(from: $from, to: $to) { date totalMinor } }",
+          variables: { from: startDate, to: "2026-03-02" },
+        }),
+      });
+      return response.json();
+    }, from);
+    await expect.poll(async () => {
+      const valid = await fetchSeries("2026-03-01");
+      return valid.data?.investmentPortfolioValueSeries?.map((row: { date: string }) => row.date);
+    }).toEqual(["2026-03-01", "2026-03-02"]);
+    const invalid = await fetchSeries("2026-02-29");
+    expect(invalid.errors[0].extensions.code).toBe("BAD_REQUEST");
+  });
+
   test("import entry shows Import statement", async ({ page }) => {
     test.setTimeout(180_000);
     await gotoAppPath(page, "/investments/import");

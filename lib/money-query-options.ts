@@ -2,7 +2,7 @@ import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import {
   filterQueryToGraphQLAnalyticsInput,
 } from "@/lib/analytics-graphql-filters";
-import { moneyGraphQLRequest } from "@/lib/gql-client";
+import { moneyGraphQLRequest, moneyGraphQLRequestWithPartialData } from "@/lib/gql-client";
 import {
   MONEY_ANALYTICS_ATF_QUERY,
   MONEY_ANALYTICS_BUDGETS_QUERY,
@@ -17,6 +17,7 @@ import {
   MONEY_ANALYTICS_SUMMARY_QUERY,
   MONEY_ANALYTICS_SANKEY_QUERY,
   MONEY_BOOTSTRAP_QUERY,
+  MONEY_COMMAND_REPORTS_QUERY,
   MONEY_FORM_BUDGET_STATUS_QUERY,
   MONEY_FORM_LOOKUPS_QUERY,
   MONEY_LIST_RECURRENCE_QUERY,
@@ -40,7 +41,7 @@ import type {
   MoneyWorkspaceBootstrapData,
   MoneyWorkspaceCoreData,
 } from "@/lib/money-workspace-bootstrap-data";
-import { invalidateInvestmentWorkspaceQueries } from "@/lib/investment-query-options";
+import { invalidateInvestmentActivityQueries, invalidateInvestmentWorkspaceQueries, investmentKeys } from "@/lib/investment-query-options";
 import type { TransactionListSortKey } from "@/lib/validators/money";
 
 export type MoneyAccountLookup = {
@@ -129,6 +130,35 @@ export async function invalidateMoneyWorkspaceQueries(queryClient: QueryClient) 
     }),
     invalidateInvestmentWorkspaceQueries(queryClient),
   ]);
+}
+
+/** Transactions change balances, lookups ranked by usage, reports and ledger pages. */
+export async function invalidateMoneyTransactionQueries(
+  queryClient: QueryClient,
+  { includeInvestmentJournal = false } = {},
+) {
+  const money = queryClient.invalidateQueries({
+    queryKey: moneyRootQueryKey,
+    predicate: ({ queryKey }) => {
+      const section = queryKey[1];
+      return typeof section === "string" && (
+        section.startsWith("analytics") ||
+        ["bootstrap", "commandReports", "formLookups", "formBudgetStatus", "transaction", "transactions"].includes(section)
+      );
+    },
+    refetchType: "active",
+  });
+  const investment = includeInvestmentJournal
+    ? invalidateInvestmentActivityQueries(queryClient)
+    : queryClient.invalidateQueries({
+        queryKey: [...investmentKeys.all, "insightsAtf"],
+        refetchType: "active",
+      });
+  await Promise.all([money, investment]);
+}
+
+export function invalidateLinkedInvestmentActivityQueries(queryClient: QueryClient) {
+  return invalidateMoneyTransactionQueries(queryClient, { includeInvestmentJournal: true });
 }
 
 /** Refetch form chip budget utilization after posting an expense. */
@@ -333,6 +363,38 @@ export type MoneyAnalyticsLeadersQueryResult = {
   moneyAnalyticsLeaders: MoneyAnalyticsLeadersPayload;
 };
 
+type MoneyCommandReports = {
+  summary: MoneyAnalyticsSummaryPayload | null;
+  overview: MoneyAnalyticsOverviewPayload | null;
+  distribution: MoneyAnalyticsDistributionPayload | null;
+  budgets: MoneyAnalyticsBudgetPayload | null;
+  sankey: MoneyAnalyticsSankeyPayload | null;
+};
+
+export function moneyCommandReportsQueryOptions(workspaceKey: string, filterQuery: string) {
+  const filters = filterQueryToGraphQLAnalyticsInput(filterQuery);
+
+  return queryOptions({
+    queryKey: ["money", "commandReports", workspaceKey, filterQuery] as const,
+    queryFn: async ({ signal }) => {
+      const response = await moneyGraphQLRequestWithPartialData<{
+        moneyCommandReports: MoneyCommandReports;
+      }>(MONEY_COMMAND_REPORTS_QUERY, { filters }, signal, (data) => data?.moneyCommandReports != null);
+      const sectionErrors = new Set<string>();
+      for (const error of response.errors ?? []) {
+        const [root, section] = error.path ?? [];
+        if (root === "moneyCommandReports" && typeof section === "string") {
+          sectionErrors.add(section);
+        }
+      }
+      return { reports: response.data.moneyCommandReports, sectionErrors };
+    },
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[2] === workspaceKey ? previousData : undefined,
+    staleTime: 20_000,
+  });
+}
+
 export function moneyAnalyticsSummaryQueryOptions(
   workspaceKey: string,
   filterQuery: string,
@@ -346,10 +408,11 @@ export function moneyAnalyticsSummaryQueryOptions(
       workspaceKey,
       filterQuery,
     ] as const,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await moneyGraphQLRequest<MoneyAnalyticsSummaryQueryResult>(
         MONEY_ANALYTICS_SUMMARY_QUERY,
         { filters },
+        signal,
       );
       return res;
     },
@@ -446,10 +509,11 @@ export function moneyAnalyticsOverviewQueryOptions(
       workspaceKey,
       filterQuery,
     ] as const,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await moneyGraphQLRequest<MoneyAnalyticsOverviewQueryResult>(
         MONEY_ANALYTICS_OVERVIEW_QUERY,
         { filters },
+        signal,
       );
       return res;
     },
@@ -498,10 +562,11 @@ export function moneyAnalyticsDistributionQueryOptions(
       workspaceKey,
       filterQuery,
     ] as const,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await moneyGraphQLRequest<MoneyAnalyticsDistributionQueryResult>(
         MONEY_ANALYTICS_DISTRIBUTION_QUERY,
         { filters },
+        signal,
       );
       return res;
     },
@@ -523,10 +588,11 @@ export function moneyAnalyticsBudgetsQueryOptions(
       workspaceKey,
       filterQuery,
     ] as const,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await moneyGraphQLRequest<MoneyAnalyticsBudgetQueryResult>(
         MONEY_ANALYTICS_BUDGETS_QUERY,
         { filters },
+        signal,
       );
       return res;
     },
@@ -548,10 +614,11 @@ export function moneyAnalyticsSankeyQueryOptions(
       workspaceKey,
       filterQuery,
     ] as const,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await moneyGraphQLRequest<MoneyAnalyticsSankeyQueryResult>(
         MONEY_ANALYTICS_SANKEY_QUERY,
         { filters },
+        signal,
       );
       return res;
     },

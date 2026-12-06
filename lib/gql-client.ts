@@ -1,4 +1,4 @@
-import { graphqlRequestWithCircuit } from "@/lib/gql-request-with-circuit";
+import { graphqlRequestWithCircuit, graphqlRequestWithPartialData } from "@/lib/gql-request-with-circuit";
 
 /** graphql-request resolves the endpoint with `new URL()`; relative paths throw in the browser without a base. */
 function resolveMoneyGraphQLEndpoint(): string {
@@ -15,11 +15,30 @@ function resolveMoneyGraphQLEndpoint(): string {
 export async function moneyGraphQLRequest<T extends Record<string, unknown>>(
   document: string,
   variables?: Record<string, unknown>,
+  signal?: AbortSignal,
 ): Promise<T> {
   return graphqlRequestWithCircuit<T>(
     "moneyGraphQLRequest",
     resolveMoneyGraphQLEndpoint(),
     document,
     variables,
+    signal,
+  );
+}
+
+
+export function moneyGraphQLRequestWithPartialData<T>(
+  query: string,
+  variables: Record<string, unknown>,
+  signal: AbortSignal,
+  hasData: (data: T | undefined) => boolean,
+) {
+  return graphqlRequestWithPartialData(
+    "moneyGraphQLRequest",
+    resolveMoneyGraphQLEndpoint(),
+    query,
+    variables,
+    signal,
+    hasData,
   );
 }

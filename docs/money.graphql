@@ -71,6 +71,14 @@ scalar JSONObject
     nextRunAt: String!
   }
 
+  type MoneyCommandReports {
+    summary: JSONObject
+    overview: JSONObject
+    distribution: JSONObject
+    budgets: JSONObject
+    sankey: JSONObject
+  }
+
   type Query {
     moneyBootstrap: MoneyBootstrapPayload!
     moneyAnalytics(filters: AnalyticsFiltersInput!): JSONObject!
@@ -121,7 +129,8 @@ scalar JSONObject
     moneyRecurrenceCreate(input: MoneyRecurrenceCreateInput!): JSONObject!
     moneyRecurrenceUpdate(id: ID!, input: MoneyRecurrenceUpdateInput!): JSONObject!
     moneyRecurrenceDelete(id: ID!): MoneyOk!
-    moneyRecurrenceGenerate(id: ID!): MoneyRecurrenceGenerateResult!
+    # Pass the exact nextRunAt from moneyRecurrenceTemplates. Refresh on CONFLICT.
+    moneyRecurrenceGenerate(id: ID!, expectedNextRunAt: String): MoneyRecurrenceGenerateResult!
 
     moneyTransactionCreate(input: MoneyTransactionCreateInput!): JSONObject!
     moneyTransactionUpdate(id: ID!, input: MoneyTransactionUpdateInput!): JSONObject!

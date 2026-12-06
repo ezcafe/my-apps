@@ -9,9 +9,9 @@
 import "dotenv/config";
 import postgres from "postgres";
 
-const url = process.env.DATABASE_URL;
+const url = process.env.DATABASE_MIGRATION_URL || process.env.DATABASE_URL;
 if (!url) {
-  console.error("DATABASE_URL is not set");
+  console.error("DATABASE_MIGRATION_URL is not set");
   process.exit(1);
 }
 if (process.env.ALLOW_DESTRUCTIVE_DB_RESET !== "1") {

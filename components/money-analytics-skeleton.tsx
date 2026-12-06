@@ -76,7 +76,7 @@ export function MoneyAnalyticsFiltersBarSkeleton({
         {Array.from({ length: triggerCount }, (_, index) => (
           <Skeleton
             key={`analytics-filter-trigger-${index}`}
-            className="h-9 w-24 shrink-0 rounded-[var(--radius-sm)]"
+            className="h-8 w-24 shrink-0 rounded-[var(--radius-sm)]"
           />
         ))}
         <div className="flex shrink-0 items-center gap-2">
@@ -704,7 +704,7 @@ export function MoneyQuickAddSkeleton({
       <div className="space-y-4 rounded-[var(--radius-md)] border border-border bg-surface p-5">
         {showInput ? <Skeleton className="h-7 w-full rounded-[var(--radius-sm)]" /> : null}
         <div className="flex flex-wrap gap-2">
-          {["w-20", "w-24", "w-24", "w-24", "w-24"].map((width, index) => (
+          {["w-20", "w-24", "w-24", "w-24", ...(editing ? ["w-24"] : []), "w-24"].map((width, index) => (
             <Skeleton key={index} className={cn("h-8 rounded-[var(--radius-sm)]", width)} />
           ))}
         </div>

@@ -129,6 +129,9 @@ export async function updateInvestmentInstrument(
         ? { symbol: input.symbol.trim(), name: input.symbol.trim() }
         : {}),
       ...(input.currency !== undefined ? { currency: input.currency } : {}),
+      ...(input.yahooSymbol !== undefined || input.currency !== undefined
+        ? { quoteRefreshAfter: null, quoteHistoryThrough: null }
+        : {}),
       ...(input.yahooSymbol !== undefined
         ? { yahooSymbol: input.yahooSymbol }
         : {}),
@@ -136,7 +139,7 @@ export async function updateInvestmentInstrument(
         ? { contractSize: input.contractSize.trim() }
         : {}),
       ...(input.archived !== undefined
-        ? { archived: input.archived ? 1 : 0 }
+        ? { archived: input.archived ? 1 : 0, quoteRefreshAfter: null }
         : {}),
       ...(input.moneyAccountId !== undefined
         ? { moneyAccountId: input.moneyAccountId }

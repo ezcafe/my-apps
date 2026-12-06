@@ -8,6 +8,7 @@ import {
   preloadTransactionEditForm,
 } from "@/components/transaction-edit-form-load";
 import { Modal } from "@/components/ui/modal";
+import { MoneyRowPickerSkeleton } from "@/components/money-dashboard-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
 import { moneyFormLookupsQueryOptions } from "@/lib/money-query-options";
 import { useWorkspaceCurrency } from "@/components/money-workspace-provider";
@@ -29,6 +30,13 @@ const TransactionEditForm = dynamic(loadTransactionEditForm, {
           <Skeleton className="h-4 w-16 rounded-[var(--radius-sm)]" />
           <Skeleton className="h-12 w-full rounded-[var(--radius-md)]" />
         </div>
+        <div className="p-4"><MoneyRowPickerSkeleton appearance="filter" legend="Category" /></div>
+        <div className="p-4"><MoneyRowPickerSkeleton appearance="filter" legend="Account" required /></div>
+        <div className="grid gap-1.5 p-4">
+          <Skeleton className="h-4 w-12 rounded-[var(--radius-sm)]" />
+          <Skeleton className="h-11 w-full rounded-[var(--radius-md)]" />
+        </div>
+        <div className="p-4"><MoneyRowPickerSkeleton appearance="filter" legend="Merchant" /></div>
         <div className="space-y-2 p-4">
           <Skeleton className="h-4 w-16 rounded-[var(--radius-sm)]" />
           <Skeleton className="h-24 w-full rounded-[var(--radius-md)]" />

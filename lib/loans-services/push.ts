@@ -58,10 +58,3 @@ export async function deleteLoanPushSubscription(
 
   return { ok: true };
 }
-
-export async function listPushSubscriptionsForUser(userSub: string) {
-  return db
-    .select()
-    .from(loanPushSubscription)
-    .where(eq(loanPushSubscription.userSub, userSub));
-}

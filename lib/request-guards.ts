@@ -8,36 +8,43 @@ function getContentLength(request: Request): number | null {
   return n;
 }
 
-async function readBodyTextBounded(
+async function readBodyBounded(
   request: Request,
   maxBytes: number,
-): Promise<string> {
+): Promise<Uint8Array<ArrayBuffer>> {
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) {
+    throw new Error("Invalid request size limit");
+  }
   const length = getContentLength(request);
   if (length != null && length > maxBytes) {
     throw new Error(`Payload too large (max ${maxBytes} bytes)`);
   }
 
   if (!request.body) {
-    return "";
+    return new Uint8Array(0);
   }
 
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (!value?.byteLength) continue;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      try {
-        await reader.cancel();
-      } catch {
-        /* ignore cancel errors */
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value?.byteLength) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        try {
+          await reader.cancel();
+        } catch {
+          /* ignore cancel errors */
+        }
+        throw new Error(`Payload too large (max ${maxBytes} bytes)`);
       }
-      throw new Error(`Payload too large (max ${maxBytes} bytes)`);
+      chunks.push(value);
     }
-    chunks.push(value);
+  } finally {
+    reader.releaseLock();
   }
 
   const merged = new Uint8Array(total);
@@ -46,8 +53,25 @@ async function readBodyTextBounded(
     merged.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return new TextDecoder().decode(merged);
+  return merged;
 }
+
+async function readBodyTextBounded(request: Request, maxBytes: number): Promise<string> {
+  return new TextDecoder().decode(await readBodyBounded(request, maxBytes));
+}
+
+export async function readFormDataBounded(
+  request: Request,
+  maxBytes: number,
+): Promise<FormData> {
+  const body = await readBodyBounded(request, maxBytes);
+  return new Response(body, {
+    headers: { "content-type": request.headers.get("content-type") ?? "" },
+  }).formData();
+}
+
+/** Extra room for the boundary, filename and form fields around an import file. */
+export const IMPORT_FORM_OVERHEAD_BYTES = 256 * 1024;
 
 export async function readJsonBounded(
   request: Request,

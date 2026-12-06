@@ -5,6 +5,9 @@ import { describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MoneyNLInputBar } from "@/components/money-nl-input-bar";
+import { moneyFilterPillCls } from "@/components/money-filter-chrome";
+import { moneyCompactChipCls } from "@/lib/money-quick-pick-chip-cls";
+import { MoneyRowPicker } from "@/components/money-row-picker";
 import { MoneyInlineChips } from "@/components/money-inline-chips";
 import { formatDateDDMMYYYY } from "@/lib/money-date-calendar";
 import type { ParsedTransactionNL } from "@/lib/money-nl-parser";
@@ -87,20 +90,26 @@ describe("MoneyNLInputBar pill labels & inline pickers", () => {
   it("uses mutually-exclusive activePanel state and aria-expanded on all 4 picker pills", () => {
     assert.match(
       barSrc,
-      /type ActivePanel = "keypad" \| "category" \| "account" \| "date" \| null/,
+      /type ActivePanel = "keypad" \| "category" \| "account" \| "merchant" \| "date" \| null/,
     );
     assert.match(barSrc, /const \[activePanel, setActivePanel\] = useState<ActivePanel>\(null\)/);
     assert.doesNotMatch(barSrc, /keypadOpen/);
 
     assert.match(barSrc, /aria-expanded=\{activePanel === "keypad"\}/);
-    assert.match(barSrc, /aria-expanded=\{activePanel === "category"\}/);
-    assert.match(barSrc, /aria-expanded=\{activePanel === "account"\}/);
+    assert.match(barSrc, /open=\{activePanel === "category"\}/);
+    assert.match(barSrc, /open=\{activePanel === "account"\}/);
     assert.match(barSrc, /aria-expanded=\{activePanel === "date"\}/);
 
     assert.match(barSrc, /aria-label="Tactile numeric keypad"/);
-    assert.match(barSrc, /aria-label="Category picker"/);
-    assert.match(barSrc, /aria-label="Account picker"/);
+    assert.match(barSrc, /MoneyRowPicker kind="category"/);
+    assert.match(barSrc, /MoneyRowPicker kind="account"/);
     assert.match(barSrc, /aria-label="Date picker"/);
+  });
+
+  it("keeps picker panels in the transaction layout", () => {
+    const picker = readFileSync(resolve("components/money-row-picker.tsx"), "utf8");
+    assert.doesNotMatch(picker, /<Modal|<Popover/);
+    assert.match(picker, /aria-controls=\{open \? panelId/);
   });
 
   it("renders inline Account and Category suggestion chips when typing partial text", () => {
@@ -167,4 +176,38 @@ it("shows only the three highest-usage choices before search", () => {
   assert.deepEqual([...html.matchAll(/data-money-chip-id="([^"]*)"/g)].map((match) => match[1]), ["5", "4", "3"]);
   assert.match(html, /\+2 more items available<\/p>.*type="search"/);
   assert.match(html, /aria-describedby=/);
+});
+
+it("shows category search even when all choices fit in the chip group", () => {
+  const html = renderToStaticMarkup(createElement(MoneyInlineChips, {
+    ariaLabel: "Filter by categories",
+    items: [{ id: "food", label: "Food" }],
+    selectedIds: [],
+    onSelect: () => {},
+    alwaysSearch: true,
+    searchLabel: "Search categories…",
+  }));
+  assert.match(html, /type="search"/);
+  assert.match(html, /aria-label="Search categories…"/);
+});
+
+
+it("shows search in quick-add account pickers even with one account", () => {
+  const html = renderToStaticMarkup(createElement(MoneyRowPicker, {
+    kind: "account",
+    label: "Account",
+    rows: [{ id: "cash", label: "Cash" }],
+    selectedId: "cash",
+    onSelect: () => {},
+    open: true,
+    alwaysSearch: true,
+  }));
+  assert.match(html, /role="combobox"/);
+  assert.match(html, /aria-label="Search accounts"/);
+});
+
+it("shares the expense button styling with filter and transaction picker triggers", () => {
+  for (const active of [false, true]) {
+    assert.ok(moneyFilterPillCls(active).startsWith(moneyCompactChipCls(active)));
+  }
 });

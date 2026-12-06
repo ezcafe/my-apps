@@ -15,6 +15,13 @@ import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
+import {
+  MoneyFilterChevron as ChevronDown,
+  moneyFilterPillCls,
+  moneyFilterTrayCls,
+  moneyFilterTrayDoneCls,
+  moneyFilterTrayHeaderCls,
+} from "@/components/money-filter-chrome";
 import { MoneyInlineChips } from "@/components/money-inline-chips";
 import { MoneyUsageMultiQuickPick } from "@/components/money-usage-multi-quick-pick";
 import { MoneyChipSelect } from "@/components/money-chip-select";
@@ -103,33 +110,6 @@ function workspaceOptionLabel(
   );
 }
 
-function ChevronDown({
-  className,
-  open,
-}: {
-  className?: string;
-  open?: boolean;
-}) {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      fill="currentColor"
-      aria-hidden
-      className={cn(
-        "size-4 shrink-0 transition-transform duration-200",
-        open && "rotate-180",
-        className,
-      )}
-    >
-      <path
-        fillRule="evenodd"
-        d="M5.22 7.22a.75.75 0 0 1 1.06 0L10 10.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.28a.75.75 0 0 1 0-1.06Z"
-        clipRule="evenodd"
-      />
-    </svg>
-  );
-}
-
 function FilterPillTrigger({
   id,
   label,
@@ -152,12 +132,7 @@ function FilterPillTrigger({
       aria-expanded={open}
       aria-controls={open ? `analytics-filter-tray-${id}` : undefined}
       onClick={() => onOpenMenu(open ? null : id)}
-      className={cn(
-        "fx-press inline-flex min-h-9 max-w-[14rem] shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] border px-3 py-1.5 text-sm font-medium transition-[border-color,background-color,color] duration-150 focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring",
-        open || isActive
-          ? "border-accent bg-[color-mix(in_oklab,var(--accent)_16%,var(--surface))] text-foreground"
-          : "border-border bg-surface text-muted hover:border-foreground/30 hover:text-foreground",
-      )}
+      className={moneyFilterPillCls(open || Boolean(isActive))}
     >
       <span className="truncate">{label}</span>
       {activeCount != null && activeCount > 0 ? (
@@ -276,12 +251,7 @@ function FilterMenu({
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => onOpenMenu(open ? null : id)}
-        className={cn(
-          "fx-press inline-flex min-h-9 max-w-[14rem] items-center gap-1.5 rounded-[var(--radius-sm)] border px-3 py-1.5 text-sm font-medium transition-[border-color,background-color,color] duration-150 focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring",
-          open || isActive
-            ? "border-accent bg-[color-mix(in_oklab,var(--accent)_16%,var(--surface))] text-foreground"
-            : "border-border bg-surface text-muted hover:border-foreground/30 hover:text-foreground",
-        )}
+        className={moneyFilterPillCls(open || Boolean(isActive))}
       >
         <span className="truncate">{label}</span>
         {activeCount != null && activeCount > 0 ? (
@@ -300,6 +270,7 @@ function FilterChipList({
   onChange,
   emptyHint = "Nothing to choose",
   searchable = true,
+  alwaysSearch = false,
   searchPlaceholder = "Search…",
   "aria-label": ariaLabel,
 }: {
@@ -308,6 +279,7 @@ function FilterChipList({
   onChange: (next: string[]) => void;
   emptyHint?: string;
   searchable?: boolean;
+  alwaysSearch?: boolean;
   searchPlaceholder?: string;
   "aria-label"?: string;
 }) {
@@ -318,6 +290,7 @@ function FilterChipList({
       selectedIds={value}
       onSelect={(id) => onChange(value.includes(id) ? value.filter((item) => item !== id) : [...value, id])}
       searchLabel={searchPlaceholder === "Search…" ? undefined : searchPlaceholder}
+      alwaysSearch={alwaysSearch}
       emptyMessage={emptyHint}
       n={searchable ? undefined : items.length}
     />
@@ -1002,14 +975,14 @@ export function AnalyticsFiltersBar({
       {openMenu ? (
         <div
           id={`analytics-filter-tray-${openMenu}`}
-          className="mt-3 overflow-clip rounded-[var(--radius-md)] border border-border bg-background/60 fx-fade-in"
+          className={cn("mt-3", moneyFilterTrayCls)}
         >
-          <div className="flex items-center justify-between border-b border-border bg-surface/95 px-3 py-2 text-sm font-medium">
+          <div className={moneyFilterTrayHeaderCls}>
             <span className="text-muted">{activeTrayTitle}</span>
             <button
               type="button"
               onClick={() => setOpenMenu(null)}
-              className="fx-press text-sm font-medium text-muted transition-colors hover:text-foreground"
+              className={moneyFilterTrayDoneCls}
             >
               Done
             </button>
@@ -1072,6 +1045,7 @@ export function AnalyticsFiltersBar({
                 value={value.categoryIds}
                 onChange={(next) => onChange({ ...value, categoryIds: next })}
                 emptyHint="No categories"
+                alwaysSearch
                 searchPlaceholder="Search categories…"
                 aria-label="Filter by categories"
               />

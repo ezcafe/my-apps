@@ -84,6 +84,7 @@ import { investmentResolvers } from "@/lib/graphql/investment-resolvers";
 import {
   parseMoneyAppKey,
   requireAuth,
+  requireBootstrapSession,
   requireMoneyWorkspace,
   requireSessionAuth,
   requireWriteScope,
@@ -508,19 +509,6 @@ const moneyMutations = withMutationGuard(
         mapServiceError(e);
       }
     },
-    moneyRecurrenceGenerate: async (
-      _: unknown,
-      args: { id: string },
-      ctx: MoneyGraphQLContext,
-    ) => {
-      try {
-        const ctxw = requireMoneyWorkspace(ctx);
-        return await generateMoneyRecurrenceOccurrence(ctxw, args.id);
-      } catch (e) {
-        mapServiceError(e);
-      }
-    },
-
     moneyTransactionCreate: async (
       _: unknown,
       args: { input: Record<string, unknown> },
@@ -583,18 +571,129 @@ const moneyMutations = withMutationGuard(
   },
 );
 
+type ReportArgs = { filters: Record<string, unknown> };
+
+const reportResolvers = {
+  moneyAnalyticsSummary: async (
+    _: unknown,
+    args: ReportArgs,
+    ctx: MoneyGraphQLContext,
+  ) => {
+    try {
+      const { workspaceId } = requireMoneyWorkspace(ctx);
+      const filters = filtersFromInput(args.filters);
+      return await computeMoneyAnalyticsSummary(
+        workspaceId,
+        filters,
+        ctx.loaders,
+      );
+    } catch (e) {
+      mapServiceError(e);
+    }
+  },
+
+  moneyAnalyticsOverview: async (
+    _: unknown,
+    args: ReportArgs,
+    ctx: MoneyGraphQLContext,
+  ) => {
+    try {
+      const { workspaceId } = requireMoneyWorkspace(ctx);
+      const filters = filtersFromInput(args.filters);
+      return await computeMoneyAnalyticsOverview(
+        workspaceId,
+        filters,
+        ctx.loaders,
+      );
+    } catch (e) {
+      mapServiceError(e);
+    }
+  },
+
+  moneyAnalyticsDistribution: async (
+    _: unknown,
+    args: ReportArgs,
+    ctx: MoneyGraphQLContext,
+  ) => {
+    try {
+      const { workspaceId } = requireMoneyWorkspace(ctx);
+      const filters = filtersFromInput(args.filters);
+      return await computeMoneyAnalyticsDistribution(
+        workspaceId,
+        filters,
+        ctx.loaders,
+      );
+    } catch (e) {
+      mapServiceError(e);
+    }
+  },
+
+  moneyAnalyticsBudgets: async (
+    _: unknown,
+    args: ReportArgs,
+    ctx: MoneyGraphQLContext,
+  ) => {
+    try {
+      const { workspaceId } = requireMoneyWorkspace(ctx);
+      const filters = filtersFromInput(args.filters);
+      return await computeMoneyAnalyticsBudgets(
+        workspaceId,
+        filters,
+        ctx.loaders,
+      );
+    } catch (e) {
+      mapServiceError(e);
+    }
+  },
+
+  moneyAnalyticsSankey: async (
+    _: unknown,
+    args: ReportArgs,
+    ctx: MoneyGraphQLContext,
+  ) => {
+    try {
+      const { workspaceId } = requireMoneyWorkspace(ctx);
+      const filters = filtersFromInput(args.filters);
+      return await computeMoneyAnalyticsSankey(
+        workspaceId,
+        filters,
+        ctx.loaders,
+      );
+    } catch (e) {
+      mapServiceError(e);
+    }
+  },
+};
+
+function resolveReportSection(
+  handler: (parent: unknown, args: ReportArgs, ctx: MoneyGraphQLContext) => Promise<unknown>,
+) {
+  const resolve = withWorkspaceRlsHandler(handler);
+  return (parent: ReportArgs, _: unknown, ctx: MoneyGraphQLContext) =>
+    resolve(null, parent, ctx);
+}
+
 export const moneyResolvers = {
   BigInt: BigIntResolver,
   JSONObject: GraphQLJSONObject,
 
   Query: {
+    moneyCommandReports: (_: unknown, args: ReportArgs, ctx: MoneyGraphQLContext) => {
+      try {
+        requireMoneyWorkspace(ctx);
+        return args;
+      } catch (error) {
+        mapServiceError(error);
+      }
+    },
     ...withQueryWorkspaceRls({
+    ...reportResolvers,
     moneyBootstrap: async (
       _: unknown,
       __: unknown,
       ctx: MoneyGraphQLContext,
     ) => {
-      const userSub = requireAuth(ctx);
+      const userSub = requireBootstrapSession(ctx);
       const result = await fetchMoneyBootstrapSafe(userSub);
       if (!result.ok) {
         if (result.code === "db_unavailable") mapServiceError(new Error("DB_UNAVAILABLE"));
@@ -608,49 +707,13 @@ export const moneyResolvers = {
       __: unknown,
       ctx: MoneyGraphQLContext,
     ) => {
-      const userSub = requireAuth(ctx);
+      const userSub = requireBootstrapSession(ctx);
       const result = await fetchMoneyWorkspaceStateSafe(userSub);
       if (!result.ok) {
         if (result.code === "db_unavailable") mapServiceError(new Error("DB_UNAVAILABLE"));
         gqlErr(result.message, "WORKSPACE_ERROR");
       }
       return result.data;
-    },
-
-    moneyAnalyticsOverview: async (
-      _: unknown,
-      args: { filters: Record<string, unknown> },
-      ctx: MoneyGraphQLContext,
-    ) => {
-      try {
-        const { workspaceId } = requireMoneyWorkspace(ctx);
-        const filters = filtersFromInput(args.filters);
-        return await computeMoneyAnalyticsOverview(
-          workspaceId,
-          filters,
-          ctx.loaders,
-        );
-      } catch (e) {
-        mapServiceError(e);
-      }
-    },
-
-    moneyAnalyticsSummary: async (
-      _: unknown,
-      args: { filters: Record<string, unknown> },
-      ctx: MoneyGraphQLContext,
-    ) => {
-      try {
-        const { workspaceId } = requireMoneyWorkspace(ctx);
-        const filters = filtersFromInput(args.filters);
-        return await computeMoneyAnalyticsSummary(
-          workspaceId,
-          filters,
-          ctx.loaders,
-        );
-      } catch (e) {
-        mapServiceError(e);
-      }
     },
 
     moneyAnalyticsAtf: async (
@@ -680,60 +743,6 @@ export const moneyResolvers = {
         const { workspaceId } = requireMoneyWorkspace(ctx);
         const filters = filtersFromInput(args.filters);
         return await computeMoneyAnalyticsInsights(
-          workspaceId,
-          filters,
-          ctx.loaders,
-        );
-      } catch (e) {
-        mapServiceError(e);
-      }
-    },
-
-    moneyAnalyticsDistribution: async (
-      _: unknown,
-      args: { filters: Record<string, unknown> },
-      ctx: MoneyGraphQLContext,
-    ) => {
-      try {
-        const { workspaceId } = requireMoneyWorkspace(ctx);
-        const filters = filtersFromInput(args.filters);
-        return await computeMoneyAnalyticsDistribution(
-          workspaceId,
-          filters,
-          ctx.loaders,
-        );
-      } catch (e) {
-        mapServiceError(e);
-      }
-    },
-
-    moneyAnalyticsBudgets: async (
-      _: unknown,
-      args: { filters: Record<string, unknown> },
-      ctx: MoneyGraphQLContext,
-    ) => {
-      try {
-        const { workspaceId } = requireMoneyWorkspace(ctx);
-        const filters = filtersFromInput(args.filters);
-        return await computeMoneyAnalyticsBudgets(
-          workspaceId,
-          filters,
-          ctx.loaders,
-        );
-      } catch (e) {
-        mapServiceError(e);
-      }
-    },
-
-    moneyAnalyticsSankey: async (
-      _: unknown,
-      args: { filters: Record<string, unknown> },
-      ctx: MoneyGraphQLContext,
-    ) => {
-      try {
-        const { workspaceId } = requireMoneyWorkspace(ctx);
-        const filters = filtersFromInput(args.filters);
-        return await computeMoneyAnalyticsSankey(
           workspaceId,
           filters,
           ctx.loaders,
@@ -892,8 +901,29 @@ export const moneyResolvers = {
     ...investmentResolvers.Query,
   },
 
+  MoneyCommandReports: {
+    summary: resolveReportSection(reportResolvers.moneyAnalyticsSummary),
+    overview: resolveReportSection(reportResolvers.moneyAnalyticsOverview),
+    distribution: resolveReportSection(reportResolvers.moneyAnalyticsDistribution),
+    budgets: resolveReportSection(reportResolvers.moneyAnalyticsBudgets),
+    sankey: resolveReportSection(reportResolvers.moneyAnalyticsSankey),
+  },
+
   Mutation: {
     ...moneyMutations,
+    moneyRecurrenceGenerate: async (
+      _: unknown,
+      args: { id: string; expectedNextRunAt?: string | null },
+      ctx: MoneyGraphQLContext,
+    ) => {
+      try {
+        requireWriteScope(ctx);
+        const workspace = requireMoneyWorkspace(ctx);
+        return await generateMoneyRecurrenceOccurrence(workspace, args.id, args.expectedNextRunAt);
+      } catch (error) {
+        mapServiceError(error, ctx);
+      }
+    },
     ...loansResolvers.Mutation,
     ...investmentResolvers.Mutation,
   },

@@ -1,7 +1,6 @@
 /* Envelop/Yoga plugin factories — not React hooks (eslint react-hooks/rules-of-hooks). */
 /* eslint-disable react-hooks/rules-of-hooks */
 import { randomUUID } from "node:crypto";
-import { useResponseCache } from "@graphql-yoga/plugin-response-cache";
 import { maxDepthPlugin } from "@escape.tech/graphql-armor-max-depth";
 import { maxTokensPlugin } from "@escape.tech/graphql-armor-max-tokens";
 import { makeExecutableSchema } from "@graphql-tools/schema";
@@ -9,7 +8,6 @@ import { GraphQLError, visit } from "graphql";
 import { createYoga, type Plugin } from "graphql-yoga";
 import { moneyTypeDefs } from "@/lib/graphql/money-typeDefs";
 import { moneyResolvers } from "@/lib/graphql/money-resolvers";
-import { apiTokenLogFingerprint, isApiTokenSecret } from "@/lib/api-auth";
 import type { ResolvedRequestAuth } from "@/lib/api-auth";
 import {
   createMoneyGraphQLContext,
@@ -25,41 +23,6 @@ const schema = makeExecutableSchema({
 
 const responseHeadersByRequest = new WeakMap<Request, Headers>();
 const preResolvedAuthByRequest = new WeakMap<Request, ResolvedRequestAuth>();
-const MONEY_WORKSPACE_COOKIE = "ctx_workspace_money";
-
-function getCookieValue(cookieHeader: string, name: string): string | null {
-  const prefix = `${name}=`;
-  for (const part of cookieHeader.split(";")) {
-    const cookie = part.trim();
-    if (!cookie.startsWith(prefix)) continue;
-    return cookie.slice(prefix.length);
-  }
-  return null;
-}
-
-/** Cache key segment to prevent cross-tenant cache collisions. */
-export function responseCacheSessionKey(request: Request): string | null {
-  const authorization = request.headers.get("authorization");
-  if (authorization) {
-    const match = /^Bearer\s+(.+)$/i.exec(authorization.trim());
-    const token = match?.[1]?.trim();
-    if (token && isApiTokenSecret(token)) {
-      return `api:${apiTokenLogFingerprint(token)}`;
-    }
-  }
-
-  const cookie = request.headers.get("cookie");
-  if (!cookie) return null;
-  const workspace = getCookieValue(cookie, MONEY_WORKSPACE_COOKIE) ?? "none";
-  const sessionToken =
-    getCookieValue(cookie, "__Secure-authjs.session-token") ??
-    getCookieValue(cookie, "authjs.session-token") ??
-    getCookieValue(cookie, "__Secure-next-auth.session-token") ??
-    getCookieValue(cookie, "next-auth.session-token");
-  if (!sessionToken) return `cookie:${workspace}:anon`;
-  return `cookie:${workspace}:${apiTokenLogFingerprint(sessionToken)}`;
-}
-
 function useServerTimingPlugin(): Plugin {
   return {
     onExecute({ args }) {
@@ -148,27 +111,6 @@ const yoga = createYoga({
   },
   maskedErrors: process.env.NODE_ENV === "production",
   plugins: [
-    useResponseCache({
-      session: responseCacheSessionKey,
-      ttl: 0,
-      ttlPerSchemaCoordinate: {
-        // Transaction mutations return JSON, so Yoga cannot invalidate this
-        // response by entity when the dashboard refetches after a save.
-        "Query.moneyAnalyticsSummary": 0,
-        "Query.moneyAnalyticsAtf": 45_000,
-        "Query.moneyAnalyticsOverview": 30_000,
-        "Query.moneyAnalyticsInsights": 20_000,
-        "Query.moneyAnalyticsBudgets": 30_000,
-        "Query.moneyFormBudgetStatus": 0,
-        "Query.moneyAnalyticsSankey": 30_000,
-        "Query.moneyAnalyticsDistribution": 30_000,
-        "Query.moneyAnalyticsLeaders": 30_000,
-        "Query.moneyBootstrap": 60_000,
-        "Query.loansBootstrap": 60_000,
-        "Query.investmentBootstrap": 60_000,
-      },
-      invalidateViaMutation: true,
-    }),
     maxDepthPlugin({ n: 10 }),
     maxTokensPlugin({ n: 1000 }),
     maxAliasesPlugin({ n: 15 }),

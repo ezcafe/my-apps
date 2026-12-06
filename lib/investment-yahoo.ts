@@ -50,6 +50,14 @@ async function getYahooFinance(): Promise<YahooFinanceClient> {
     yahooFinancePromise = import("yahoo-finance2").then(
       ({ default: YahooFinance }) =>
         new YahooFinance({
+          queue: { concurrency: 4 },
+          fetch: (input, options) => {
+            const deadline = AbortSignal.timeout(8_000);
+            const signal = options?.signal
+              ? AbortSignal.any([deadline, options.signal])
+              : deadline;
+            return globalThis.fetch(input, { ...options, signal });
+          },
           suppressNotices: ["ripHistorical", "yahooSurvey"],
         }),
     );

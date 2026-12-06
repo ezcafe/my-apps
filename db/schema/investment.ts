@@ -1,10 +1,13 @@
+import { sql } from "drizzle-orm";
 import {
   bigint,
+  doublePrecision,
   index,
   integer,
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -31,6 +34,8 @@ export const investmentInstrument = pgTable(
     currency: text("currency").notNull().default("USD"),
     symbol: text("symbol").notNull(),
     yahooSymbol: text("yahoo_symbol"),
+    quoteRefreshAfter: timestamp("quote_refresh_after", { withTimezone: true }),
+    quoteHistoryThrough: text("quote_history_through"),
     contractSize: numeric("contract_size", { precision: 24, scale: 8 })
       .notNull()
       .default("1"),
@@ -45,7 +50,12 @@ export const investmentInstrument = pgTable(
       .defaultNow()
       .notNull(),
   },
-  (t) => [index("investment_instrument_workspace_idx").on(t.workspaceId)],
+  (t) => [
+    index("investment_instrument_workspace_idx").on(t.workspaceId),
+    index("investment_instrument_quote_refresh_idx")
+      .on(t.quoteRefreshAfter.asc().nullsFirst(), t.id)
+      .where(sql`${t.archived} = 0`),
+  ],
 );
 
 export const investmentQuote = pgTable(
@@ -77,6 +87,17 @@ export const investmentQuoteDaily = pgTable(
     ),
     index("investment_quote_daily_instrument_idx").on(t.instrumentId),
   ],
+);
+
+export const investmentFxQuote = pgTable(
+  "investment_fx_quote",
+  {
+    fromCurrency: text("from_currency").notNull(),
+    toCurrency: text("to_currency").notNull(),
+    rate: doublePrecision("rate").notNull(),
+    asOf: timestamp("as_of", { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.fromCurrency, t.toCurrency] })],
 );
 
 export const investmentTradeJournalStatusEnum = pgEnum(

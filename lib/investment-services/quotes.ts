@@ -1,6 +1,8 @@
-import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
-import { db } from "@/db";
+import { and, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { db, runInWorkspace, withBypassRls } from "@/db";
+import { workspace } from "@/db/schema/workspace";
 import {
+  investmentFxQuote,
   investmentInstrument,
   investmentQuote,
   investmentQuoteDaily,
@@ -11,7 +13,6 @@ import {
   majorToMinor,
 } from "@/lib/investment-yahoo";
 import { yahooFxSymbol } from "@/lib/investment-fx";
-import { listActiveMarketInstruments } from "@/lib/investment-services/instruments";
 
 const QUOTE_REFRESH_COOLDOWN_MS = 60_000;
 const FX_CACHE_TTL_MS = 5 * 60_000;
@@ -69,39 +70,64 @@ function setFxCache(
   fxCache.set(cacheKey, entry);
 }
 
-export async function refreshQuotesForWorkspace(workspaceId: string) {
-  const last = workspaceRefreshAt.get(workspaceId) ?? 0;
-  if (Date.now() - last < QUOTE_REFRESH_COOLDOWN_MS) {
-    return { updated: 0, skipped: true as const };
-  }
-  setWorkspaceRefresh(workspaceId, Date.now());
+type QuoteInstrument = { id: string; currency: string; yahooSymbol: string | null };
+type QuoteWrite = typeof investmentQuote.$inferInsert;
 
-  const instruments = await db
-    .select()
-    .from(investmentInstrument)
-    .where(eq(investmentInstrument.workspaceId, workspaceId));
+export async function refreshQuoteBatch(
+  discover: () => Promise<QuoteInstrument[]>,
+  persist: (rows: QuoteWrite[], instruments: QuoteInstrument[]) => Promise<number>,
+  fetchQuotes = fetchYahooQuotes,
+): Promise<number> {
+  const instruments = await discover();
+  const symbols = [...new Set(instruments.flatMap((instrument) =>
+    instrument.yahooSymbol ? [instrument.yahooSymbol] : [],
+  ))];
+  const quotes = await fetchQuotes(symbols);
+  const rows = instruments.flatMap((instrument) => {
+    const quote = instrument.yahooSymbol && quotes.get(instrument.yahooSymbol);
+    return quote ? [{
+      instrumentId: instrument.id,
+      priceMinor: majorToMinor(quote.priceMajor, instrument.currency),
+      asOf: quote.asOf,
+      source: "yahoo",
+    }] : [];
+  });
+  return rows.length > 0 ? persist(rows, instruments) : 0;
+}
 
-  const active = instruments.filter((i) => i.archived === 0 && i.yahooSymbol);
-  const symbols = active.map((i) => i.yahooSymbol!);
-  const quotes = await fetchYahooQuotes(symbols);
-
-  const rows = active
-    .map((inst) => {
-      const q = quotes.get(inst.yahooSymbol!);
-      if (!q) return null;
-      return {
-        instrumentId: inst.id,
-        priceMinor: majorToMinor(q.priceMajor, inst.currency),
-        asOf: q.asOf,
-        source: "yahoo" as const,
-      };
+async function persistLatestQuotes(
+  rows: QuoteWrite[],
+  instruments: QuoteInstrument[],
+  leaseUntil?: Date,
+): Promise<number> {
+  const expected = new Map(instruments.map((instrument) => [instrument.id, instrument]));
+  let updated = 0;
+  for (let start = 0; start < rows.length; start += 200) {
+    const batch = rows.slice(start, start + 200);
+    const current = await db.select({
+      id: investmentInstrument.id,
+      currency: investmentInstrument.currency,
+      yahooSymbol: investmentInstrument.yahooSymbol,
     })
-    .filter((r): r is NonNullable<typeof r> => r != null);
+      .from(investmentInstrument)
+      .where(and(
+        inArray(investmentInstrument.id, batch.map((row) => row.instrumentId)),
+        eq(investmentInstrument.archived, 0),
+        leaseUntil ? eq(investmentInstrument.quoteRefreshAfter, leaseUntil) : undefined,
+      ))
+      .orderBy(investmentInstrument.id)
+      .for("share");
+    const valid = new Set(current.filter((instrument) => {
+      const previous = expected.get(instrument.id);
+      return previous?.currency === instrument.currency &&
+        previous.yahooSymbol === instrument.yahooSymbol;
+    }).map((instrument) => instrument.id));
+    const writable = batch.filter((row) => valid.has(row.instrumentId));
+    if (writable.length === 0) continue;
 
-  if (rows.length > 0) {
-    await db
+    const written = await db
       .insert(investmentQuote)
-      .values(rows)
+      .values(writable)
       .onConflictDoUpdate({
         target: investmentQuote.instrumentId,
         set: {
@@ -109,154 +135,231 @@ export async function refreshQuotesForWorkspace(workspaceId: string) {
           asOf: sql`excluded.as_of`,
           source: sql`excluded.source`,
         },
-      });
+        setWhere: sql`excluded.as_of >= ${investmentQuote.asOf}`,
+      })
+      .returning({ instrumentId: investmentQuote.instrumentId });
+    updated += written.length;
   }
-
-  return { updated: rows.length, skipped: false as const };
+  return updated;
 }
 
-export async function refreshAllWorkspaceQuotesCron() {
-  const instruments = await listActiveMarketInstruments();
-  const bySymbol = new Map<string, typeof instruments>();
-  for (const i of instruments) {
-    if (!i.yahooSymbol) continue;
-    const list = bySymbol.get(i.yahooSymbol) ?? [];
-    list.push(i);
-    bySymbol.set(i.yahooSymbol, list);
+export async function refreshQuotesForWorkspace(workspaceId: string) {
+  const last = workspaceRefreshAt.get(workspaceId) ?? 0;
+  if (Date.now() - last < QUOTE_REFRESH_COOLDOWN_MS) {
+    return { updated: 0, skipped: true as const };
   }
-  const quotes = await fetchYahooQuotes([...bySymbol.keys()]);
-  const rows: {
-    instrumentId: string;
-    priceMinor: number;
-    asOf: Date;
-    source: "yahoo";
-  }[] = [];
-  for (const [symbol, insts] of bySymbol) {
-    const q = quotes.get(symbol);
-    if (!q) continue;
-    for (const inst of insts) {
-      rows.push({
-        instrumentId: inst.id,
-        priceMinor: majorToMinor(q.priceMajor, inst.currency),
-        asOf: q.asOf,
-        source: "yahoo",
-      });
-    }
-  }
-  if (rows.length > 0) {
-    // Chunk to avoid oversized statements.
-    const chunkSize = 200;
-    for (let i = 0; i < rows.length; i += chunkSize) {
-      const chunk = rows.slice(i, i + chunkSize);
-      await db
-        .insert(investmentQuote)
-        .values(chunk)
-        .onConflictDoUpdate({
-          target: investmentQuote.instrumentId,
-          set: {
-            priceMinor: sql`excluded.price_minor`,
-            asOf: sql`excluded.as_of`,
-            source: sql`excluded.source`,
-          },
-        });
-    }
-  }
-  return { updated: rows.length };
-}
+  setWorkspaceRefresh(workspaceId, Date.now());
 
-export async function backfillDailyQuotes(
-  instrumentId: string,
-  yahooSymbol: string,
-  currency: string,
-  from: string,
-  to: string,
-) {
-  const hist = await fetchYahooHistoricalCloses(yahooSymbol, from, to);
-  if (hist.length === 0) return;
-  const rows = hist.map((h) => ({
-    instrumentId,
-    date: h.date,
-    closePriceMinor: majorToMinor(h.closeMajor, currency),
-  }));
-  const chunkSize = 200;
-  for (let i = 0; i < rows.length; i += chunkSize) {
-    const chunk = rows.slice(i, i + chunkSize);
-    await db
-      .insert(investmentQuoteDaily)
-      .values(chunk)
-      .onConflictDoUpdate({
-        target: [investmentQuoteDaily.instrumentId, investmentQuoteDaily.date],
-        set: { closePriceMinor: sql`excluded.close_price_minor` },
-      });
-  }
-}
-
-/** Fetch Yahoo history for instruments in range that have fewer than 3 stored daily closes. */
-export async function ensureDailyQuotesForInstruments(
-  instruments: Array<{ id: string; yahooSymbol?: string | null; currency: string }>,
-  from: string,
-  to: string,
-) {
-  const active = instruments.filter(
-    (inst): inst is typeof inst & { yahooSymbol: string } =>
-      Boolean(inst.yahooSymbol),
-  );
-  if (active.length === 0) return;
-
-  const instrumentIds = active.map((i) => i.id);
-  const counts = await db
-    .select({
-      instrumentId: investmentQuoteDaily.instrumentId,
-      cnt: sql<number>`count(*)::int`,
-    })
-    .from(investmentQuoteDaily)
-    .where(
-      and(
-        inArray(investmentQuoteDaily.instrumentId, instrumentIds),
-        gte(investmentQuoteDaily.date, from),
-        lte(investmentQuoteDaily.date, to),
-      ),
-    )
-    .groupBy(investmentQuoteDaily.instrumentId);
-
-  const countByInst = new Map(counts.map((c) => [c.instrumentId, c.cnt]));
-  const missing = active.filter((inst) => (countByInst.get(inst.id) ?? 0) < 3);
-
-  if (missing.length === 0) return;
-
-  await Promise.all(
-    missing.map((inst) =>
-      backfillDailyQuotes(
-        inst.id,
-        inst.yahooSymbol,
-        inst.currency,
-        from,
-        to,
-      ),
+  const updated = await refreshQuoteBatch(
+    () => runInWorkspace(workspaceId, () =>
+      db.select({
+        id: investmentInstrument.id,
+        currency: investmentInstrument.currency,
+        yahooSymbol: investmentInstrument.yahooSymbol,
+      })
+        .from(investmentInstrument)
+        .where(and(
+          eq(investmentInstrument.workspaceId, workspaceId),
+          eq(investmentInstrument.archived, 0),
+          isNotNull(investmentInstrument.yahooSymbol),
+        )),
     ),
+    (rows, instruments) => runInWorkspace(workspaceId, () => persistLatestQuotes(rows, instruments)),
   );
+  return { updated, skipped: false as const };
 }
 
-/** Fetch Yahoo history when this range has almost no stored daily closes. */
-export async function ensureDailyQuotesForRange(
-  instrumentId: string,
-  yahooSymbol: string,
-  currency: string,
-  from: string,
-  to: string,
+const CRON_BATCH_SIZE = 24;
+const HISTORY_CONCURRENCY = 4;
+const HISTORY_LOOKBACK_DAYS = 1_826;
+const DAY_MS = 86_400_000;
+
+async function claimQuoteRefreshBatch(now: Date, leaseUntil: Date) {
+  return withBypassRls(async () => {
+    const rows = await db
+      .select({
+        id: investmentInstrument.id,
+        currency: investmentInstrument.currency,
+        yahooSymbol: investmentInstrument.yahooSymbol,
+        historyThrough: investmentInstrument.quoteHistoryThrough,
+        workspaceCurrency: workspace.defaultCurrency,
+      })
+      .from(investmentInstrument)
+      .innerJoin(workspace, eq(workspace.id, investmentInstrument.workspaceId))
+      .where(and(
+        eq(investmentInstrument.archived, 0),
+        or(
+          isNotNull(investmentInstrument.yahooSymbol),
+          sql`upper(${investmentInstrument.currency}) <> upper(coalesce(${workspace.defaultCurrency}, 'USD'))`,
+        ),
+        or(isNull(investmentInstrument.quoteRefreshAfter), lte(investmentInstrument.quoteRefreshAfter, now)),
+      ))
+      .orderBy(sql`${investmentInstrument.quoteRefreshAfter} ASC NULLS FIRST`, investmentInstrument.id)
+      .limit(CRON_BATCH_SIZE)
+      .for("update", { of: investmentInstrument, skipLocked: true });
+    if (rows.length > 0) {
+      await db.update(investmentInstrument)
+        .set({ quoteRefreshAfter: leaseUntil })
+        .where(inArray(investmentInstrument.id, rows.map((row) => row.id)));
+    }
+    return rows;
+  });
+}
+
+type ClaimedQuote = Awaited<ReturnType<typeof claimQuoteRefreshBatch>>[number];
+
+async function persistHistory(
+  instruments: ClaimedQuote[],
+  history: Awaited<ReturnType<typeof fetchYahooHistoricalCloses>>,
+  through: string,
+  leaseUntil: Date,
+  nextRefresh: Date,
 ) {
-  const existing = await db
-    .select({ date: investmentQuoteDaily.date })
-    .from(investmentQuoteDaily)
-    .where(
-      and(
-        eq(investmentQuoteDaily.instrumentId, instrumentId),
-        gte(investmentQuoteDaily.date, from),
-        lte(investmentQuoteDaily.date, to),
-      ),
-    );
-  if (existing.length >= 3) return;
-  await backfillDailyQuotes(instrumentId, yahooSymbol, currency, from, to);
+  for (const instrument of instruments) {
+    await withBypassRls(async () => {
+      const [claim] = await db.update(investmentInstrument)
+        .set({
+          quoteRefreshAfter: nextRefresh,
+          ...(history.length > 0 ? { quoteHistoryThrough: through } : {}),
+        })
+        .where(and(
+          eq(investmentInstrument.id, instrument.id),
+          eq(investmentInstrument.archived, 0),
+          eq(investmentInstrument.quoteRefreshAfter, leaseUntil),
+        ))
+        .returning({ id: investmentInstrument.id });
+      if (!claim) return;
+
+      const rows = history.map((row) => ({
+        instrumentId: instrument.id,
+        date: row.date,
+        closePriceMinor: majorToMinor(row.closeMajor, instrument.currency),
+      }));
+      for (let start = 0; start < rows.length; start += 200) {
+        await db.insert(investmentQuoteDaily)
+          .values(rows.slice(start, start + 200))
+          .onConflictDoUpdate({
+            target: [investmentQuoteDaily.instrumentId, investmentQuoteDaily.date],
+            set: { closePriceMinor: sql`excluded.close_price_minor` },
+          });
+      }
+    });
+  }
+}
+
+export async function refreshAllWorkspaceQuotesCron({
+  fetchQuotes = fetchYahooQuotes,
+  fetchHistory = fetchYahooHistoricalCloses,
+}: {
+  fetchQuotes?: typeof fetchYahooQuotes;
+  fetchHistory?: typeof fetchYahooHistoricalCloses;
+} = {}) {
+  const now = new Date();
+  const leaseUntil = new Date(now.getTime() + 15 * 60_000);
+  const instruments = await claimQuoteRefreshBatch(now, leaseUntil);
+  if (instruments.length === 0) return { updated: 0 };
+
+  const fxPairs = new Map<string, { fromCurrency: string; toCurrency: string }>();
+  for (const instrument of instruments) {
+    const fromCurrency = instrument.currency.toUpperCase();
+    const toCurrency = (instrument.workspaceCurrency ?? "USD").toUpperCase();
+    if (fromCurrency !== toCurrency) {
+      fxPairs.set(`${fromCurrency}:${toCurrency}`, { fromCurrency, toCurrency });
+    }
+  }
+
+  const refreshedFx = new Set<string>();
+  const updated = await refreshQuoteBatch(
+    async () => instruments,
+    (rows) => withBypassRls(() => persistLatestQuotes(rows, instruments, leaseUntil)),
+    async (symbols) => {
+      const currencySymbols = [...fxPairs.values()].flatMap(({ fromCurrency, toCurrency }) => [
+        yahooFxSymbol(fromCurrency, toCurrency), yahooFxSymbol(toCurrency, fromCurrency),
+      ]);
+      const quotes = await fetchQuotes([...symbols, ...currencySymbols]);
+      const fxRows = [...fxPairs.values()].flatMap((pair) => {
+        const direct = quotes.get(yahooFxSymbol(pair.fromCurrency, pair.toCurrency));
+        const inverse = quotes.get(yahooFxSymbol(pair.toCurrency, pair.fromCurrency));
+        if (direct && Number.isFinite(direct.priceMajor) && direct.priceMajor > 0) {
+          return [{ ...pair, rate: direct.priceMajor, asOf: direct.asOf }];
+        }
+        if (inverse && Number.isFinite(inverse.priceMajor) && inverse.priceMajor > 0) {
+          const rate = 1 / inverse.priceMajor;
+          if (Number.isFinite(rate)) return [{ ...pair, rate, asOf: inverse.asOf }];
+        }
+        return [];
+      });
+      if (fxRows.length > 0) {
+        await withBypassRls(async () => {
+          await db.insert(investmentFxQuote)
+            .values(fxRows)
+            .onConflictDoUpdate({
+              target: [investmentFxQuote.fromCurrency, investmentFxQuote.toCurrency],
+              set: { rate: sql`excluded.rate`, asOf: sql`excluded.as_of` },
+              setWhere: sql`excluded.as_of >= ${investmentFxQuote.asOf}`,
+            });
+        });
+      }
+      for (const pair of fxRows) refreshedFx.add(`${pair.fromCurrency}:${pair.toCurrency}`);
+      return quotes;
+    },
+  );
+
+  for (const instrument of instruments) {
+    if (instrument.yahooSymbol) continue;
+    const pair = `${instrument.currency.toUpperCase()}:${(instrument.workspaceCurrency ?? "USD").toUpperCase()}`;
+    const nextRefresh = new Date(now.getTime() + (refreshedFx.has(pair) ? DAY_MS : 60 * 60_000));
+    await withBypassRls(async () => {
+      await db.update(investmentInstrument)
+        .set({ quoteRefreshAfter: nextRefresh })
+        .where(and(
+          eq(investmentInstrument.id, instrument.id),
+          eq(investmentInstrument.quoteRefreshAfter, leaseUntil),
+        ));
+    });
+  }
+
+  const today = now.toISOString().slice(0, 10);
+  const through = new Date(now.getTime() - DAY_MS).toISOString().slice(0, 10);
+  const earliest = new Date(now.getTime() - HISTORY_LOOKBACK_DAYS * DAY_MS).toISOString().slice(0, 10);
+  const groups = new Map<string, { symbol: string; from: string; instruments: ClaimedQuote[] }>();
+  for (const instrument of instruments) {
+    if (!instrument.yahooSymbol) continue;
+    const from = instrument.historyThrough && instrument.historyThrough > earliest
+      ? instrument.historyThrough
+      : earliest;
+    const key = JSON.stringify([instrument.yahooSymbol, from]);
+    const group = groups.get(key) ?? { symbol: instrument.yahooSymbol, from, instruments: [] };
+    group.instruments.push(instrument);
+    groups.set(key, group);
+  }
+
+  const historyBatches = [...groups.values()];
+  for (let start = 0; start < historyBatches.length; start += HISTORY_CONCURRENCY) {
+    await Promise.all(historyBatches.slice(start, start + HISTORY_CONCURRENCY).map(async (group) => {
+      const history = await fetchHistory(group.symbol, group.from, today);
+      const nextRefresh = new Date(now.getTime() + (history.length > 0 ? DAY_MS : 60 * 60_000));
+      await persistHistory(group.instruments, history, through, leaseUntil, nextRefresh);
+    }));
+  }
+  return { updated };
+}
+
+export async function getStoredInvestmentFxRates(currencies: string[], workspaceCurrency: string) {
+  const rates = new Map([[workspaceCurrency, 1]]);
+  const otherCurrencies = currencies.filter((currency) => currency !== workspaceCurrency);
+  if (otherCurrencies.length === 0) return rates;
+  const rows = await db.select({
+    currency: investmentFxQuote.fromCurrency,
+    rate: investmentFxQuote.rate,
+  })
+    .from(investmentFxQuote)
+    .where(and(
+      eq(investmentFxQuote.toCurrency, workspaceCurrency),
+      inArray(investmentFxQuote.fromCurrency, otherCurrencies),
+    ));
+  for (const row of rows) rates.set(row.currency, row.rate);
+  return rates;
 }
 
 export async function getLatestQuotesForInstruments(instrumentIds: string[]) {

@@ -23,6 +23,7 @@ export function MoneyInlineChips<T extends UsageRankedItem & { disabled?: boolea
   alwaysVisibleIds = [],
   onSelect,
   searchLabel,
+  alwaysSearch = false,
   emptyMessage = "No options yet.",
   disabled,
   required,
@@ -38,6 +39,7 @@ export function MoneyInlineChips<T extends UsageRankedItem & { disabled?: boolea
   alwaysVisibleIds?: readonly string[];
   onSelect: (id: string) => void;
   searchLabel?: string;
+  alwaysSearch?: boolean;
   emptyMessage?: string;
   disabled?: boolean;
   required?: boolean;
@@ -60,13 +62,15 @@ export function MoneyInlineChips<T extends UsageRankedItem & { disabled?: boolea
   const moreCount = topThree
     ? remaining.filter((item) => item.id !== "" && !item.disabled).length
     : 0;
-  const showSearch = topThree || allItems.length > n || remaining.length > 0;
+  const showSearch = alwaysSearch || topThree || allItems.length > n || remaining.length > 0;
   const term = foldDiacritics(query.trim()).toLowerCase();
   const searchName = searchLabel ??
     (ariaLabel ? `Search ${ariaLabel.replace(/^filter by /i, "").toLowerCase()}` : "Search choices");
   const matchesLabel = (item: T) => foldDiacritics(item.label).toLowerCase().includes(term);
-  const matches = term ? remaining.filter(matchesLabel) : remaining;
-  const visibleMatches = Boolean(term) && visible.some(matchesLabel);
+  const filteringAll = alwaysSearch && Boolean(term);
+  const searchItems = filteringAll ? allItems : remaining;
+  const matches = term ? searchItems.filter(matchesLabel) : remaining;
+  const visibleMatches = !filteringAll && Boolean(term) && visible.some(matchesLabel);
 
   useLayoutEffect(() => {
     const id = activatedChipId.current;
@@ -124,7 +128,7 @@ export function MoneyInlineChips<T extends UsageRankedItem & { disabled?: boolea
 
   return (
     <div ref={groupRef} role="group" aria-label={ariaLabel} className={cn("grid min-w-0 gap-2", className)}>
-      {visible.length > 0 ? (
+      {!filteringAll && visible.length > 0 ? (
         <div className={moneyQuickPickGroupCls}>{visible.map(chip)}</div>
       ) : allItems.length === 0 ? (
         <p className="text-sm text-muted">{emptyMessage}</p>

@@ -3,10 +3,12 @@ import {
   bigint,
   boolean,
   check,
+  date,
   index,
   integer,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -147,5 +149,36 @@ export const loanPushSubscription = pgTable(
       t.endpoint,
     ),
     index("loan_push_subscription_user_idx").on(t.userSub),
+  ],
+);
+
+export const loanReminderDelivery = pgTable(
+  "loan_reminder_delivery",
+  {
+    scheduleInstallmentId: uuid("schedule_installment_id")
+      .notNull()
+      .references(() => loanScheduleInstallment.id, { onDelete: "cascade" }),
+    subscriptionId: uuid("subscription_id")
+      .notNull()
+      .references(() => loanPushSubscription.id, { onDelete: "cascade" }),
+    notificationDay: date("notification_day").notNull(),
+    status: text("status", { enum: ["pending", "sent", "terminal"] })
+      .notNull()
+      .default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
+    leaseToken: uuid("lease_token"),
+    leaseUntil: timestamp("lease_until", { withTimezone: true }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.notificationDay, t.scheduleInstallmentId, t.subscriptionId] }),
+    index("loan_reminder_delivery_claim_idx")
+      .on(t.notificationDay, t.nextAttemptAt, t.scheduleInstallmentId, t.subscriptionId)
+      .where(sql`${t.status} = 'pending'`),
+    index("loan_reminder_delivery_installment_idx").on(t.scheduleInstallmentId),
+    index("loan_reminder_delivery_subscription_idx").on(t.subscriptionId),
+    check("loan_reminder_delivery_status_ck", sql`${t.status} IN ('pending', 'sent', 'terminal')`),
+    check("loan_reminder_delivery_attempts_ck", sql`${t.attempts} BETWEEN 0 AND 4`),
+    check("loan_reminder_delivery_lease_ck", sql`(${t.leaseToken} IS NULL) = (${t.leaseUntil} IS NULL)`),
   ],
 );

@@ -48,7 +48,7 @@ import {
 } from "@/lib/money-gql-documents";
 import type { MoneyLedgerEmptyState } from "@/lib/money-ledger-presets";
 import {
-  invalidateMoneyWorkspaceQueries,
+  invalidateMoneyTransactionQueries,
   moneyTransactionsQueryOptions,
   moneyTransactionQueryOptions,
 } from "@/lib/money-query-options";
@@ -296,7 +296,7 @@ export function MoneyTransactionStream({
         id: rowId,
         input: { categoryId: categoryId || null },
       });
-      await invalidateMoneyWorkspaceQueries(queryClient);
+      await invalidateMoneyTransactionQueries(queryClient, { includeInvestmentJournal: true });
       notify.success("Category updated", "Saved inline.");
     } catch (err: unknown) {
       notify.error("Update failed", toUserFacingMessage(err, "Try again."));
@@ -315,7 +315,7 @@ export function MoneyTransactionStream({
           id: rowId,
         });
         if (rowId === editId) closeEdit(true);
-        await invalidateMoneyWorkspaceQueries(queryClient);
+        await invalidateMoneyTransactionQueries(queryClient, { includeInvestmentJournal: true });
         setExpandedId((cur) => (cur === rowId ? null : cur));
         setSelectedIds((prev) => {
           if (!prev.has(rowId)) return prev;
@@ -344,7 +344,7 @@ export function MoneyTransactionStream({
       const deletedIds = ids.filter((_, index) => results[index].status === "fulfilled");
       const failed = ids.length - deletedIds.length;
       if (editId && deletedIds.includes(editId)) closeEdit(true);
-      await invalidateMoneyWorkspaceQueries(queryClient);
+      await invalidateMoneyTransactionQueries(queryClient, { includeInvestmentJournal: true });
       clearSelection();
       setDeleteConfirm(null);
       if (failed === 0) {

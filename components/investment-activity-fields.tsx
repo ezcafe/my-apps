@@ -35,7 +35,7 @@ import {
 import { convertSignedMajorToMinor } from "@/lib/investment-fx";
 import { previewTradeResult } from "@/lib/investment-realized-pnl";
 import {
-  invalidateMoneyWorkspaceQueries,
+  invalidateLinkedInvestmentActivityQueries,
   moneyFormLookupsQueryOptions,
 } from "@/lib/money-query-options";
 import { toUserFacingMessage } from "@/lib/user-facing-error";
@@ -311,7 +311,7 @@ export function InvestmentActivityFields({
       });
       notify.success("Trade saved", "P&L was posted to Money.");
 
-      await invalidateMoneyWorkspaceQueries(queryClient);
+      await invalidateLinkedInvestmentActivityQueries(queryClient);
       resetAmounts();
     },
   }));

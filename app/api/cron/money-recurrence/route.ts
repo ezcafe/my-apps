@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { withBypassRls } from "@/db";
 import { cronAuthResponse, verifyCronRequest } from "@/lib/cron-auth";
 import { isDbUnreachable } from "@/lib/db-errors";
 import { processDueMoneyRecurrenceTemplates } from "@/lib/money-services/recurrence";
@@ -11,7 +10,7 @@ export async function POST(request: Request) {
   if (denied) return denied;
 
   try {
-    const result = await withBypassRls(() => processDueMoneyRecurrenceTemplates());
+    const result = await processDueMoneyRecurrenceTemplates();
     return NextResponse.json(result);
   } catch (e: unknown) {
     if (isDbUnreachable(e)) {

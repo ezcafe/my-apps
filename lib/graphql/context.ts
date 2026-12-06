@@ -8,6 +8,7 @@ import {
   type RequestAuthMethod,
   type ResolvedRequestAuth,
 } from "@/lib/api-auth";
+import { mapServiceError } from "@/lib/graphql/map-service-error";
 import { isDbUnreachable } from "@/lib/db-errors";
 import { parseWorkspaceAppKey } from "@/lib/workspace-context";
 
@@ -203,4 +204,15 @@ export function requireSessionAuth(ctx: MoneyGraphQLContext): string {
     throw new Error("FORBIDDEN");
   }
   return userSub;
+}
+
+/** Bootstrap can select and initialize a browser's active workspace. */
+export function requireBootstrapSession(ctx: MoneyGraphQLContext): string {
+  try {
+    const userSub = requireSessionAuth(ctx);
+    if (ctx.authMethod !== "session") throw new Error("UNAUTHORIZED");
+    return userSub;
+  } catch (error) {
+    mapServiceError(error, ctx.requestId);
+  }
 }

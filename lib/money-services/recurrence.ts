@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, lte } from "drizzle-orm";
-import { db, runInWorkspace } from "@/db";
+import { db, runInWorkspace, withBypassRls } from "@/db";
 import {
   moneyAccount,
   moneyRecurrentTemplate,
@@ -167,66 +167,90 @@ export async function deleteMoneyRecurrenceTemplate(
   return deleted.length > 0;
 }
 
+const RECURRENCE_SLOT_CONFLICT =
+  "CONFLICT: The schedule changed. Refresh recurring transactions and try again.";
+
 export async function generateMoneyRecurrenceOccurrence(
   ctx: MoneyWorkspaceCtx,
   id: string,
+  expectedNextRunAt?: string | null,
 ) {
-  const row = await db
-    .select()
-    .from(moneyRecurrentTemplate)
-    .where(
-      and(
-        eq(moneyRecurrentTemplate.id, id),
-        eq(moneyRecurrentTemplate.workspaceId, ctx.workspaceId),
-      ),
-    )
-    .limit(1);
-
-  const tplRow = row[0];
-  if (!tplRow) throw new Error("NOT_FOUND");
-  if (!tplRow.active) throw new Error("Template inactive");
-
-  const parsedTpl = recurrentTemplateBodySchema.safeParse(tplRow.template);
-  if (!parsedTpl.success) {
-    throw new Error("Invalid stored template");
+  const slot = new Date(expectedNextRunAt ?? NaN);
+  if (!Number.isFinite(slot.getTime()) || slot.toISOString() !== expectedNextRunAt) {
+    throw new Error("BAD_REQUEST: Refresh recurring transactions before generating a transaction.");
   }
+  return postRecurrenceOccurrence(ctx, id, slot);
+}
 
-  const t = parsedTpl.data;
-
-  const accountOk = await db
-    .select({ id: moneyAccount.id })
-    .from(moneyAccount)
-    .where(
-      and(
-        eq(moneyAccount.id, t.accountId),
-        eq(moneyAccount.workspaceId, ctx.workspaceId),
-      ),
-    )
-    .limit(1);
-
-  if (!accountOk.length) throw new Error("Invalid template account");
-
-  const tagIds = [...new Set(t.tagIds ?? [])];
-  if (tagIds.length) {
-    const tagsOk = await db
-      .select({ id: moneyTag.id })
-      .from(moneyTag)
+async function postRecurrenceOccurrence(
+  ctx: MoneyWorkspaceCtx,
+  id: string,
+  expectedNextRunAt: Date,
+  through?: Date,
+) {
+  return runInWorkspace(ctx.workspaceId, async (tx) => {
+    const row = await tx
+      .select()
+      .from(moneyRecurrentTemplate)
       .where(
         and(
-          eq(moneyTag.workspaceId, ctx.workspaceId),
-          inArray(moneyTag.id, tagIds),
+          eq(moneyRecurrentTemplate.id, id),
+          eq(moneyRecurrentTemplate.workspaceId, ctx.workspaceId),
         ),
-      );
-    if (tagsOk.length !== tagIds.length) {
-      throw new Error("Invalid template tags");
+      )
+      .limit(1)
+      .for("update");
+
+    const tplRow = row[0];
+    if (!tplRow) throw new Error("NOT_FOUND");
+    if (!tplRow.active || tplRow.nextRunAt.getTime() !== expectedNextRunAt.getTime()) {
+      throw new Error(RECURRENCE_SLOT_CONFLICT);
     }
-  }
 
-  const occurredAt = tplRow.nextRunAt;
+    const parsedTpl = recurrentTemplateBodySchema.safeParse(tplRow.template);
+    if (!parsedTpl.success) {
+      throw new Error("Invalid stored template");
+    }
 
-  const next = addCadence(tplRow.nextRunAt, tplRow.cadence as MoneyCadence);
+    const t = parsedTpl.data;
 
-  const created = await db.transaction(async (tx) => {
+    const accountOk = await tx
+      .select({ id: moneyAccount.id })
+      .from(moneyAccount)
+      .where(
+        and(
+          eq(moneyAccount.id, t.accountId),
+          eq(moneyAccount.workspaceId, ctx.workspaceId),
+        ),
+      )
+      .limit(1);
+
+    if (!accountOk.length) throw new Error("Invalid template account");
+
+    const tagIds = [...new Set(t.tagIds ?? [])];
+    if (tagIds.length) {
+      const tagsOk = await tx
+        .select({ id: moneyTag.id })
+        .from(moneyTag)
+        .where(
+          and(
+            eq(moneyTag.workspaceId, ctx.workspaceId),
+            inArray(moneyTag.id, tagIds),
+          ),
+        );
+      if (tagsOk.length !== tagIds.length) {
+        throw new Error("Invalid template tags");
+      }
+    }
+
+    const occurredAt = tplRow.nextRunAt;
+
+    const cadence = tplRow.cadence as MoneyCadence;
+    let next = addCadence(occurredAt, cadence);
+    for (let step = 0; through && next <= through && step < MAX_FAST_FORWARD_STEPS; step += 1) {
+      next = addCadence(next, cadence);
+    }
+
     const [inserted] = await tx
       .insert(moneyTransaction)
       .values({
@@ -240,12 +264,14 @@ export async function generateMoneyRecurrenceOccurrence(
         notes: t.notes ?? null,
         createdBySub: ctx.userSub,
         recurrenceSourceId: tplRow.id,
+        recurrenceScheduledAt: occurredAt,
         excludeFromAnalyticsAndBudget: t.excludeFromAnalyticsAndBudget ?? false,
       })
+      .onConflictDoNothing()
       .returning();
 
     if (!inserted) {
-      throw new Error("Recurrence insert returned no row");
+      throw new Error(RECURRENCE_SLOT_CONFLICT);
     }
 
     const balanceRow: TxRowForBalance = {
@@ -271,21 +297,24 @@ export async function generateMoneyRecurrenceOccurrence(
     await tx
       .update(moneyRecurrentTemplate)
       .set({ nextRunAt: next })
-      .where(eq(moneyRecurrentTemplate.id, id));
+      .where(
+        and(
+          eq(moneyRecurrentTemplate.id, id),
+          eq(moneyRecurrentTemplate.workspaceId, ctx.workspaceId),
+        ),
+      );
 
-    return inserted;
+    return {
+      transaction: {
+        ...inserted,
+        occurredAt: inserted.occurredAt.toISOString(),
+        createdAt: inserted.createdAt.toISOString(),
+        updatedAt: inserted.updatedAt.toISOString(),
+        tagIds,
+      },
+      nextRunAt: next.toISOString(),
+    };
   });
-
-  return {
-    transaction: {
-      ...created,
-      occurredAt: created.occurredAt.toISOString(),
-      createdAt: created.createdAt.toISOString(),
-      updatedAt: created.updatedAt.toISOString(),
-      tagIds,
-    },
-    nextRunAt: next.toISOString(),
-  };
 }
 
 const MAX_TEMPLATES_PER_RUN = 500;
@@ -300,22 +329,23 @@ export type ProcessDueRecurrenceResult = {
 
 export async function processDueMoneyRecurrenceTemplates(): Promise<ProcessDueRecurrenceResult> {
   const now = new Date();
-  const dueRows = await db
-    .select({
-      id: moneyRecurrentTemplate.id,
-      workspaceId: moneyRecurrentTemplate.workspaceId,
-      cadence: moneyRecurrentTemplate.cadence,
-      nextRunAt: moneyRecurrentTemplate.nextRunAt,
-    })
-    .from(moneyRecurrentTemplate)
-    .where(
-      and(
-        eq(moneyRecurrentTemplate.active, true),
-        lte(moneyRecurrentTemplate.nextRunAt, now),
-      ),
-    )
-    .orderBy(asc(moneyRecurrentTemplate.nextRunAt))
-    .limit(MAX_TEMPLATES_PER_RUN);
+  const dueRows = await withBypassRls(() =>
+    db
+      .select({
+        id: moneyRecurrentTemplate.id,
+        workspaceId: moneyRecurrentTemplate.workspaceId,
+        nextRunAt: moneyRecurrentTemplate.nextRunAt,
+      })
+      .from(moneyRecurrentTemplate)
+      .where(
+        and(
+          eq(moneyRecurrentTemplate.active, true),
+          lte(moneyRecurrentTemplate.nextRunAt, now),
+        ),
+      )
+      .orderBy(asc(moneyRecurrentTemplate.nextRunAt))
+      .limit(MAX_TEMPLATES_PER_RUN),
+  );
 
   const result: ProcessDueRecurrenceResult = {
     processed: 0,
@@ -326,60 +356,17 @@ export async function processDueMoneyRecurrenceTemplates(): Promise<ProcessDueRe
   for (const due of dueRows) {
     result.processed += 1;
     try {
-      await runInWorkspace(due.workspaceId, async () => {
-        const ctx: MoneyWorkspaceCtx = {
-          workspaceId: due.workspaceId,
-          userSub: "system:recurrence-cron",
-        };
-
-        const beforeRow = await db
-          .select({
-            active: moneyRecurrentTemplate.active,
-            nextRunAt: moneyRecurrentTemplate.nextRunAt,
-            cadence: moneyRecurrentTemplate.cadence,
-          })
-          .from(moneyRecurrentTemplate)
-          .where(
-            and(
-              eq(moneyRecurrentTemplate.id, due.id),
-              eq(moneyRecurrentTemplate.workspaceId, due.workspaceId),
-            ),
-          )
-          .limit(1);
-        const before = beforeRow[0];
-        if (!before?.active || before.nextRunAt > now) {
-          return;
-        }
-
-        const genResult = await generateMoneyRecurrenceOccurrence(ctx, due.id);
-        result.generated += 1;
-
-        let fastForwardSteps = 0;
-        let nextRunAtAfterGenerate = new Date(genResult.nextRunAt);
-        while (
-          fastForwardSteps < MAX_FAST_FORWARD_STEPS &&
-          nextRunAtAfterGenerate <= now
-        ) {
-          nextRunAtAfterGenerate = addCadence(
-            nextRunAtAfterGenerate,
-            before.cadence as MoneyCadence,
-          );
-          fastForwardSteps += 1;
-        }
-
-        if (fastForwardSteps > 0) {
-          await db
-            .update(moneyRecurrentTemplate)
-            .set({ nextRunAt: nextRunAtAfterGenerate })
-            .where(
-              and(
-                eq(moneyRecurrentTemplate.id, due.id),
-                eq(moneyRecurrentTemplate.workspaceId, due.workspaceId),
-              ),
-            );
-        }
-      });
+      await postRecurrenceOccurrence(
+        { workspaceId: due.workspaceId, userSub: "system:recurrence-cron" },
+        due.id,
+        due.nextRunAt,
+        now,
+      );
+      result.generated += 1;
     } catch (e: unknown) {
+      if (e instanceof Error && (e.message === RECURRENCE_SLOT_CONFLICT || e.message === "NOT_FOUND")) {
+        continue;
+      }
       result.errors.push({
         templateId: due.id,
         message: e instanceof Error ? e.message : String(e),

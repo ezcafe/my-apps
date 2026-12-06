@@ -82,6 +82,18 @@ export const MONEY_ANALYTICS_OVERVIEW_QUERY = /* GraphQL */ `
   }
 `;
 
+export const MONEY_COMMAND_REPORTS_QUERY = /* GraphQL */ `
+  query MoneyCommandReports($filters: AnalyticsFiltersInput!) {
+    moneyCommandReports(filters: $filters) {
+      summary
+      overview
+      distribution
+      budgets
+      sankey
+    }
+  }
+`;
+
 export const MONEY_ANALYTICS_SUMMARY_QUERY = /* GraphQL */ `
   query MoneyAnalyticsSummary($filters: AnalyticsFiltersInput!) {
     moneyAnalyticsSummary(filters: $filters)
@@ -405,8 +417,8 @@ export const MONEY_RECURRENCE_DELETE_MUTATION = /* GraphQL */ `
 `;
 
 export const MONEY_RECURRENCE_GENERATE_MUTATION = /* GraphQL */ `
-  mutation MoneyRecurrenceGenerate($id: ID!) {
-    moneyRecurrenceGenerate(id: $id) {
+  mutation MoneyRecurrenceGenerate($id: ID!, $expectedNextRunAt: String!) {
+    moneyRecurrenceGenerate(id: $id, expectedNextRunAt: $expectedNextRunAt) {
       transaction
       nextRunAt
     }

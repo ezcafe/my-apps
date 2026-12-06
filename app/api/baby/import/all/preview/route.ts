@@ -7,7 +7,7 @@ import {
 import { parseBabyImportAllZip } from "@/lib/baby-import-all";
 import { stashBabyImportPreview } from "@/lib/baby-import-preview-store";
 import { enforceRateLimit } from "@/lib/rate-limit";
-import { assertSameOriginStrict } from "@/lib/request-guards";
+import { assertSameOriginStrict, IMPORT_FORM_OVERHEAD_BYTES, readFormDataBounded } from "@/lib/request-guards";
 
 export const dynamic = "force-dynamic";
 
@@ -44,8 +44,11 @@ export async function POST(req: Request) {
 
   let form: FormData;
   try {
-    form = await req.formData();
-  } catch {
+    form = await readFormDataBounded(req, MAX_ZIP_BYTES + IMPORT_FORM_OVERHEAD_BYTES);
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith("Payload too large")) {
+      return badRequest(error.message);
+    }
     return badRequest("Invalid form data");
   }
 

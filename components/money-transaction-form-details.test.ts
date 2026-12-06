@@ -49,12 +49,11 @@ describe("/money/new form details merge", () => {
     );
   });
 
-  it("passes chip n=2 when details off and QUICK_PICK_N when on", () => {
-    assert.match(
-      formSrc,
-      /quickPickN\s*=\s*showDetails\s*\?\s*QUICK_PICK_N\s*:\s*2/,
-    );
-    assert.match(formSrc, /n=\{quickPickN\}/);
+  it("uses one picker trigger and matching loading placeholder per field", () => {
+    for (const [kind, label] of [["category", "Category"], ["account", "Account"], ["merchant", "Merchant"]]) {
+      assert.match(formSrc, new RegExp(`rowPicker="${kind}"`));
+      assert.match(formSrc, new RegExp(`<MoneyRowPickerSkeleton legend="${label}"`));
+    }
   });
 
   it("keeps occurredAt defaulting to today for hidden Date submit", () => {
@@ -88,7 +87,7 @@ describe("/money/new form details merge", () => {
 });
 
 describe("/money/new skeleton details-off parity", () => {
-  it("omits Date / Notes / extras and uses two-chip density", () => {
+  it("omits Date, Notes, and extra fields in the initial loading state", () => {
     const dashFn = skeletonSrc.slice(
       skeletonSrc.indexOf("export function MoneyDashboardSkeleton"),
     );
@@ -136,6 +135,13 @@ describe("MoneyTransactionForm recurrence 2036 & TransactionEditForm hairline sh
       /divide-y divide-border rounded-\[var\(--radius-md\)\] border border-border bg-surface/,
     );
     assert.doesNotMatch(editFormSrc, /bg-surface-raised/);
+  });
+
+  it("uses filter-picker styling in inline and standalone transaction edits", () => {
+    assert.match(editFormSrc, /<MoneyNLInputBar\s+pickerAppearance="filter"/);
+    for (const kind of ["category", "account", "merchant"]) {
+      assert.match(editFormSrc, new RegExp(`rowPicker="${kind}"\\s+rowPickerAppearance="filter"`));
+    }
   });
 
   it("uses the inline quick-add skeleton for Full edit and keeps the modal skeleton", () => {

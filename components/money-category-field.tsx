@@ -26,6 +26,7 @@ export type MoneyCategoryFieldProps = {
   chipBudgetProgressPct?: (id: string) => number | undefined;
   compact?: boolean;
   inlineChips?: boolean;
+  rowPicker?: "category";
   hideLegend?: boolean;
   /** Max quick chips; defaults to `QUICK_PICK_N` (5). */
   n?: number;

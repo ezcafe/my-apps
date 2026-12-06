@@ -8,6 +8,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { MoneyRowPicker } from "@/components/money-row-picker";
+import type { MoneyPickerKind } from "@/lib/money-row-picker";
 import { MoneyInlineChips } from "@/components/money-inline-chips";
 import { MoneyPickerOption, MoneyPickerPanel } from "@/components/money-picker-panel";
 import { Input } from "@/components/ui/input";
@@ -489,9 +491,31 @@ function LegacyMoneyUsageQuickPick({
 
 type MoneyUsageQuickPickProps = Parameters<typeof LegacyMoneyUsageQuickPick>[0] & {
   inlineChips?: boolean;
+  rowPicker?: MoneyPickerKind;
+  rowPickerAppearance?: "filter";
 };
 
-export function MoneyUsageQuickPick({ inlineChips, ...props }: MoneyUsageQuickPickProps) {
+export function MoneyUsageQuickPick({ inlineChips, rowPicker, rowPickerAppearance, ...props }: MoneyUsageQuickPickProps) {
+  if (rowPicker) {
+    const byId = new Map([...props.items, ...(props.pinnedItems ?? [])].map((item) => [item.id, item]));
+    for (const item of props.pickerItems ?? []) {
+      byId.set(item.id, { ...byId.get(item.id), ...item });
+    }
+    if (!props.required && (props.allowEmpty || props.emptyCountsAsOther)) {
+      byId.set("", { id: "", label: props.emptyLabel ?? (rowPicker === "merchant" ? "No merchant" : "No category") });
+    }
+    const rows = [...byId.values()].map((item) => {
+      const percent = item.id ? props.chipBudgetProgressPct?.(item.id) : undefined;
+      return { ...item, ...(percent == null ? {} : { detail: `${Math.round(percent)}%` }) };
+    });
+    return (
+      <fieldset className={cn("grid min-w-0 gap-1.5 text-sm", props.className)}>
+        {!props.hideLegend && <legend className="text-muted">{props.legend}{props.required && <span aria-hidden> *</span>}</legend>}
+        <MoneyRowPicker kind={rowPicker} label={props.ariaLabel} rows={rows} appearance={rowPickerAppearance}
+          selectedId={props.selectedId} onSelect={props.onSelect} emptyMessage={props.emptyMessage} />
+      </fieldset>
+    );
+  }
   return inlineChips ? <InlineUsageQuickPick {...props} /> : <LegacyMoneyUsageQuickPick {...props} />;
 }
 

@@ -3,7 +3,7 @@
  * mock.module suites in a separate process with --experimental-test-module-mocks.
  *
  * Blast radius: the experimental flag never applies to the default unit pool.
- * Only the four listed files run under that flag (dedicated process).
+ * Only the files listed below run under that flag (dedicated process).
  */
 import { spawnSync } from "node:child_process";
 import { readdirSync, statSync } from "node:fs";
@@ -18,6 +18,7 @@ const MODULE_MOCK_FILES = new Set([
   "lib/investment-rest-hardening.test.ts",
   "lib/http-idempotency-route.test.ts",
   "lib/api-foods-auth.test.ts",
+  "lib/graphql/money-yoga-authorization.test.ts",
 ]);
 
 function collectTests(dir, out = []) {

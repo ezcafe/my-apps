@@ -27,8 +27,12 @@ test("Bills and Savings reserve space for their summary", () => {
 test("Reports explains partial months and retries breakdowns that could not load", () => {
   const reports = read("components/money-command-reports-widget.tsx");
   assert.match(reports, /includes partial months/);
-  for (const query of ["distributionQuery", "sankeyQuery", "overviewQuery", "budgetsQuery"]) {
-    assert.match(reports, new RegExp(`<ReportChartError[\\s\\S]*?onRetry=\\{\\(\\) => void ${query}\\.refetch\\(\\)\\}`));
+  assert.match(reports, /const retryReports = \(\) => void reportsQuery\.refetch\(\)/);
+  for (const section of ["distribution", "sankey", "overview", "budgets"]) {
+    assert.match(
+      reports,
+      new RegExp(String.raw`hasSectionError\("${section}"\)[^<]*<ReportChartError[^>]*onRetry=\{retryReports\}`),
+    );
   }
 });
 

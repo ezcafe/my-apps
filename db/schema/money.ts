@@ -207,6 +207,8 @@ export const moneyTransaction = pgTable(
       () => moneyRecurrentTemplate.id,
       { onDelete: "set null" },
     ),
+    /** Original scheduled slot. Editing occurredAt does not change this value. */
+    recurrenceScheduledAt: timestamp("recurrence_scheduled_at", { withTimezone: true }),
     excludeFromAnalyticsAndBudget: boolean("exclude_from_analytics_and_budget")
       .notNull()
       .default(false),
@@ -244,6 +246,9 @@ export const moneyTransaction = pgTable(
       t.recurrenceSourceId,
       t.occurredAt,
     ),
+    uniqueIndex("money_tx_recurrence_slot_uq")
+      .on(t.workspaceId, t.recurrenceSourceId, t.recurrenceScheduledAt)
+      .where(sql`${t.recurrenceSourceId} IS NOT NULL AND ${t.recurrenceScheduledAt} IS NOT NULL`),
     index("money_tx_workspace_transfer_pair_idx")
       .on(t.workspaceId, t.transferPairId)
       .where(sql`${t.transferPairId} IS NOT NULL`),

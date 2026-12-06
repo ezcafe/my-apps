@@ -216,9 +216,18 @@ export const moneyTypeDefs = /* GraphQL */ `
     excludeFromAnalyticsAndBudget: Boolean
   }
 
+  type MoneyCommandReports {
+    summary: JSONObject
+    overview: JSONObject
+    distribution: JSONObject
+    budgets: JSONObject
+    sankey: JSONObject
+  }
+
   type Query {
     moneyBootstrap: MoneyBootstrapPayload!
     moneyWorkspaceState: MoneyWorkspaceStatePayload!
+    moneyCommandReports(filters: AnalyticsFiltersInput!): MoneyCommandReports
     moneyAnalyticsSummary(filters: AnalyticsFiltersInput!): JSONObject!
     moneyAnalyticsOverview(filters: AnalyticsFiltersInput!): JSONObject!
     moneyAnalyticsAtf(filters: AnalyticsFiltersInput!): JSONObject!
@@ -275,7 +284,7 @@ export const moneyTypeDefs = /* GraphQL */ `
     moneyRecurrenceCreate(input: MoneyRecurrenceCreateInput!): JSONObject!
     moneyRecurrenceUpdate(id: ID!, input: MoneyRecurrenceUpdateInput!): JSONObject!
     moneyRecurrenceDelete(id: ID!): MoneyOk!
-    moneyRecurrenceGenerate(id: ID!): MoneyRecurrenceGenerateResult!
+    moneyRecurrenceGenerate(id: ID!, expectedNextRunAt: String): MoneyRecurrenceGenerateResult!
 
     moneyTransactionCreate(input: MoneyTransactionCreateInput!): JSONObject!
     moneyTransactionUpdate(id: ID!, input: MoneyTransactionUpdateInput!): JSONObject!

@@ -280,3 +280,13 @@ it("offers direct entry and describes the recent ledger", () => {
   assert.match(commandCenterSrc, /Recent transactions/);
   assert.match(commandCenterSrc, /View all transactions/);
 });
+
+it("uses filter styling for Quick Add pickers and the transfer destination", () => {
+  assert.match(commandCenterSrc, /<MoneyNLInputBar\s+hideInput\s+pickerAppearance="filter"/);
+  assert.match(commandCenterSrc, /<MoneyRowPicker kind="account" label="To account"[^>]*appearance="filter"/);
+});
+
+it("places the Quick Add Merchant picker inside Details", () => {
+  assert.doesNotMatch(commandCenterSrc, /merchantPicker=\{\{/);
+  assert.match(commandCenterSrc, /id=\{extraFieldsId\} role="group" aria-label="Details"[\s\S]{0,450}<MoneyRowPicker\s+kind="merchant"/);
+});

@@ -70,12 +70,14 @@ SSR page seeds call [`lib/money-ssr-seed.ts`](../lib/money-ssr-seed.ts) (Postgre
 
 | Mechanism | Config |
 |-----------|--------|
-| Response cache | In-memory via `@graphql-yoga/plugin-response-cache`; session = cookie fingerprint + workspace; analytics TTLs 30–45 s; `moneyBootstrap` 60 s; `invalidateViaMutation: true` |
+| Response cache | Private Money responses are uncached at the server so each operation passes current authorization. GraphQL parsing and validation caching remain enabled. |
 | Rate limit | `MONEY_GRAPHQL_RPM` (default 60/min per `userSub`, else trusted IP); falls back to in-memory buckets if DB unreachable (not fail-open) |
 | Query guards | max depth 10, max tokens 1000, max aliases 15 (`graphql-armor`) |
 | CSRF | POST-only; cookie sessions require matching `Origin` |
 | DB pool | `PG_POOL_MAX` (default 10), `statement_timeout` 5 s |
 | Balances | Incremental updates in app code; full-recompute trigger removed (use `npm run db:recompute-balances` if needed) |
+
+Money Command Reports reads its five sections in one GraphQL operation per workspace and filter set. A section error leaves successful sections visible. Filter changes cancel obsolete browser requests. Use the operation name `MoneyCommandReports` to compare request counts and timings in DevTools.
 
 ### Server-Timing
 
@@ -99,6 +101,7 @@ Expect fast 429s at `-c 500` when rate limit is hit; repeat requests should hit 
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `PG_POOL_MAX` | `10` | Max Postgres connections per Node process |
+| `PG_MAINTENANCE_POOL_MAX` | `3` | Max connections in the separate maintenance pool per Node process |
 | `MONEY_GRAPHQL_RPM` | `60` | GraphQL requests per minute per user or IP |
 | `TRUSTED_PROXIES` | unset | When set, `x-forwarded-for` is used for rate-limit principals |
 | `CRON_SECRET` | required | Bearer secret for all `/api/cron/*` routes |

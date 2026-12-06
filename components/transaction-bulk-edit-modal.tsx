@@ -20,7 +20,7 @@ import {
   type MoneyCategoryRow,
 } from "@/lib/money-category-ui";
 import {
-  invalidateMoneyWorkspaceQueries,
+  invalidateMoneyTransactionQueries,
   moneyAnalyticsMerchantLookupsQueryOptions,
   type MoneyTransactionListRow,
 } from "@/lib/money-query-options";
@@ -257,7 +257,7 @@ export function TransactionBulkEditModal({
       );
 
       const failed = results.filter((r) => r.status === "rejected").length;
-      await invalidateMoneyWorkspaceQueries(queryClient);
+      await invalidateMoneyTransactionQueries(queryClient, { includeInvestmentJournal: true });
 
       if (failed > 0) {
         setErr(

@@ -42,6 +42,119 @@ test.describe("Money 2036 settings and imports", () => {
   }
 });
 
+for (const mobile of [false, true]) {
+  test(`Money 2036 inline pickers can be used on ${mobile ? "mobile" : "desktop"}`, async ({ page }) => {
+    test.skip(!hasAuthStorage(), "requires an authenticated Money workspace");
+    test.setTimeout(75_000);
+    page.setDefaultTimeout(15_000);
+    await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1280, height: 850 });
+    await page.route("**/api/graphql", async (route) => {
+      if (route.request().postDataJSON()?.query?.includes("query MoneyAnalyticsMerchantLookups")) {
+        await route.fulfill({ json: { data: {
+          moneyMerchants: [{ id: "style-shop", name: "Style shop", usageCount: 1 }],
+        } } });
+        return;
+      }
+      await route.fallback();
+    });
+    const layoutStyle = (locator: Locator) => locator.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return [style.minHeight, style.fontSize, style.padding, style.borderRadius];
+    });
+    await gotoAppPath(page, "/money?view=transactions");
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: "Filters & actions" }).click();
+    const filters = page.getByRole("region", { name: "Analytics filters" });
+    const accountFilter = filters.getByRole("button", { name: "Accounts", exact: true });
+    const expectedPillStyle = await layoutStyle(accountFilter);
+    await accountFilter.click();
+    const expectedChipStyle = await layoutStyle(
+      filters.getByRole("group", { name: "Filter by accounts" }).getByRole("button").first(),
+    );
+
+    await gotoAppPath(page, "/money?view=quick-add");
+    await page.waitForLoadState("networkidle");
+    const quickAdd = page.getByRole("region", { name: "Quick add transaction" });
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((value) => {
+        document.documentElement.dataset.style = "2036";
+        document.documentElement.classList.toggle("dark", value === "dark");
+      }, theme);
+
+      const expenseButton = quickAdd.getByRole("button", { name: "Transaction kind: expense" });
+      expect(await layoutStyle(expenseButton)).toEqual(expectedPillStyle);
+
+      for (const name of ["Account", "Category"]) {
+        expect(await layoutStyle(quickAdd.getByRole("button", { name: new RegExp(`^${name}:`) })))
+          .toEqual(expectedPillStyle);
+      }
+
+      const category = quickAdd.getByRole("button", { name: /^Category:/ });
+      await category.click();
+      const categoryPicker = quickAdd.getByRole("group", { name: "Category picker" });
+      const autoCategory = categoryPicker.getByRole("option", { name: "Auto", exact: true });
+      await expect(autoCategory).toBeVisible();
+      expect(await layoutStyle(autoCategory)).toEqual(expectedChipStyle);
+      await expect(categoryPicker.getByRole("button", { name: "Done" })).toBeVisible();
+      const date = quickAdd.getByRole("button", { name: /^Date:/ });
+      expect((await categoryPicker.boundingBox())!.y).toBeGreaterThan((await date.boundingBox())!.y);
+      await expect(quickAdd.getByRole("dialog")).toHaveCount(0);
+      const search = categoryPicker.getByRole("combobox", { name: "Search categories" });
+      await expect(search).toBeFocused();
+      await search.fill("no-such-category-2036");
+      await expect(categoryPicker.getByRole("status")).toHaveText("No matching choices.");
+      await search.press("Escape");
+      await expect(categoryPicker).toHaveCount(0);
+      await expect(category).toBeFocused();
+
+      const account = quickAdd.getByRole("button", { name: /^Account:/ });
+      await account.click();
+      const accountPicker = quickAdd.getByRole("group", { name: "Account picker" });
+      const accountSearch = accountPicker.getByRole("combobox", { name: "Search accounts" });
+      await expect(accountSearch).toBeFocused();
+      const accountName = await account.getAttribute("aria-label");
+      await accountSearch.fill("no-such-account-2036");
+      await expect(accountPicker.getByRole("status")).toHaveText("No matching choices.");
+      await expect(accountPicker.getByRole("option")).toHaveCount(0);
+      await expect(account).toHaveAttribute("aria-label", accountName!);
+      await accountSearch.clear();
+      const choice = accountPicker.getByRole("option").first();
+      await expect(choice).toBeVisible();
+      expect(await layoutStyle(choice)).toEqual(expectedChipStyle);
+      await choice.click();
+      await expect(account).toBeFocused();
+
+      await expect(quickAdd.getByRole("button", { name: /^Merchant:/ })).toHaveCount(0);
+      await quickAdd.getByRole("button", { name: "Details", exact: true }).click();
+      const details = quickAdd.getByRole("group", { name: "Details", exact: true });
+      const merchant = details.getByRole("button", { name: /^Merchant:/ });
+      expect(await layoutStyle(merchant)).toEqual(expectedPillStyle);
+      await merchant.click();
+      const merchantPicker = details.getByRole("group", { name: "Merchant picker" });
+      const merchantSearch = merchantPicker.getByRole("combobox", { name: "Search merchants" });
+      const shop = merchantPicker.getByRole("option", { name: "Style shop" });
+      await expect(shop).toBeVisible();
+      expect(await layoutStyle(shop)).toEqual(expectedChipStyle);
+      await merchantSearch.fill("style");
+      await merchantSearch.press("ArrowUp");
+      await merchantSearch.press("ArrowDown");
+      await merchantSearch.press("Enter");
+      await expect(merchant).toHaveAccessibleName("Merchant: Style shop");
+      await merchant.click();
+      await expect(merchantPicker.getByRole("option", { name: "Style shop" }))
+        .toHaveAttribute("aria-selected", "true");
+      await quickAdd.getByRole("button", { name: "Hide details", exact: true }).click();
+      await expect(merchant).toHaveCount(0);
+      await quickAdd.getByRole("button", { name: "Details", exact: true }).click();
+      await expect(merchant).toHaveAccessibleName("Merchant: Style shop");
+      await expect(merchantPicker).toHaveCount(0);
+      await merchant.click();
+      await merchantPicker.getByRole("option", { name: "No merchant" }).click();
+      await quickAdd.getByRole("button", { name: "Hide details", exact: true }).click();
+    }
+  });
+}
+
 async function controlStyle(locator: Locator) {
   await expect(locator).toBeVisible();
   return locator.evaluate((element) => {
@@ -50,35 +163,12 @@ async function controlStyle(locator: Locator) {
   });
 }
 
-test("Money 2036 account and category pickers and text fields share dashboard styles", async ({ page }) => {
+test("Money 2036 keypad, date, and details keep their dashboard styles", async ({ page }) => {
   test.skip(!hasAuthStorage(), "requires an authenticated Money workspace");
   test.setTimeout(180_000);
-  await page.route("**/api/graphql", async (route) => {
-    if (route.request().postDataJSON()?.query?.includes("query MoneyAnalyticsMerchantLookups")) {
-      await route.fulfill({ json: { data: {
-        moneyMerchants: [{ id: "style-shop", name: "Style shop", usageCount: 1 }],
-      } } });
-      return;
-    }
-    await route.fallback();
-  });
   await gotoAppPath(page, "/money");
-  await page.waitForLoadState("networkidle");
   await page.getByRole("textbox", { name: "Money command bar" }).fill("250");
   const quickAdd = page.getByRole("region", { name: "Quick add transaction" });
-  await quickAdd.getByRole("button", { name: /^Category:/ }).click();
-  const dashboardPicker = quickAdd.getByRole("group", { name: "Category picker" });
-  await expect(dashboardPicker).toBeVisible();
-  const option = dashboardPicker.getByRole("button").first();
-  await option.click();
-  await quickAdd.getByRole("button", { name: /^Category:/ }).click();
-  const optionStyle = await controlStyle(dashboardPicker.getByRole("button", { pressed: true }).first());
-  await quickAdd.getByRole("button", { name: /^Account:/ }).click();
-  const accountOption = quickAdd.getByRole("group", { name: "Account picker" }).getByRole("button").first();
-  const accountStyles = await controlStyle(accountOption);
-  const quickButton = quickAdd.getByRole("button", { name: /^Account:/ });
-  expect(accountStyles.slice(1)).toEqual((await controlStyle(quickButton)).slice(1));
-
   await quickAdd.getByRole("button", { name: /^Amount:/ }).click();
   const keypad = quickAdd.getByRole("group", { name: "Tactile numeric keypad" });
   const digitStyle = await controlStyle(keypad.getByRole("button", { name: "1", exact: true }));
@@ -94,10 +184,6 @@ test("Money 2036 account and category pickers and text fields share dashboard st
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
 
   await quickAdd.getByRole("button", { name: "Details" }).click();
-  for (const field of ["Merchant", "Repeat this transaction"]) {
-    const option = quickAdd.getByRole("group", { name: field, exact: true }).getByRole("button").first();
-    expect((await controlStyle(option)).slice(1)).toEqual(accountStyles.slice(1));
-  }
   const inputStyle = await controlStyle(quickAdd.getByRole("textbox", { name: "Tags" }));
 
   await gotoAppPath(page, "/money/settings/categories");
@@ -105,7 +191,7 @@ test("Money 2036 account and category pickers and text fields share dashboard st
   expect(await controlStyle(page.getByRole("textbox", { name: "Name", exact: true }).last())).toEqual(inputStyle);
   const settingsPicker = page.getByRole("group", { name: "Parent category" }).last();
   const topLevel = settingsPicker.getByRole("button", { name: "Top-level category" });
-  expect(await controlStyle(topLevel)).toEqual(optionStyle);
+  await expect(topLevel).toBeVisible();
   await topLevel.click();
   await expect(topLevel).toHaveAttribute("aria-pressed", "true");
 
@@ -116,7 +202,6 @@ test("Money 2036 account and category pickers and text fields share dashboard st
     .getByRole("button", { name: "Account", exact: true }).click();
   const budgetAccount = page.getByRole("group", { name: "Account", exact: true }).first().getByRole("button").first();
   await expect(budgetAccount).toBeVisible();
-  expect((await controlStyle(budgetAccount)).slice(1)).toEqual(accountStyles.slice(1));
 });
 
 test.describe("Money 2036 page actions", () => {
@@ -368,21 +453,79 @@ test("Money transaction filters stay visible when collapsed and can be cleared f
   await expect(page.getByText(`Search · ${query}`, { exact: true })).toHaveCount(0);
 });
 
-test("Money Reports keeps actuals visible when a breakdown fails", async ({ page }) => {
-  test.skip(!hasAuthStorage(), "requires local Money auth state");
-  await page.route("**/api/graphql", async (route) => {
-    const query = route.request().postDataJSON()?.query;
-    if (typeof query === "string" && /query MoneyAnalyticsDistribution\b/.test(query)) {
-      await route.fulfill({ json: { errors: [{ message: "Test report failure" }] } });
-      return;
+for (const theme of ["light", "dark"]) {
+  test(`Money Reports loads one request and keeps actuals visible when a breakdown fails in ${theme}`, async ({ page }) => {
+    test.skip(!hasAuthStorage(), "requires local Money auth state");
+    await page.addInitScript((preference) => {
+      localStorage.setItem("workspace_theme", preference);
+    }, theme);
+    let reportRequests = 0;
+    let standaloneRequests = 0;
+    await page.route("**/api/graphql", async (route) => {
+      const query = route.request().postDataJSON()?.query;
+      if (typeof query === "string" && /query MoneyCommandReports\b/.test(query)) {
+        reportRequests += 1;
+        const response = await route.fetch();
+        const result = await response.json();
+        result.data.moneyCommandReports.distribution = null;
+        result.errors = [
+          ...(result.errors ?? []),
+          { message: "Test report failure", path: ["moneyCommandReports", "distribution"] },
+        ];
+        await route.fulfill({ response, json: result });
+        return;
+      }
+      if (typeof query === "string" && /query MoneyAnalytics(?:Summary|Overview|Distribution|Budgets|Sankey)\b/.test(query)) {
+        standaloneRequests += 1;
+      }
+      await route.continue();
+    });
+    await gotoAppPath(page, "/money?view=reports");
+    await expect(page.getByRole("region", { name: "Actual cash flow" }).getByText("Net cash flow")).toBeVisible();
+    await expect(page.getByText("Spending by category unavailable")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Retry Spending by category" })).toBeVisible();
+    await expect(page.getByText(/includes partial months/)).toBeVisible();
+    if (theme === "dark") {
+      await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    } else {
+      await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
     }
-    await route.continue();
+    expect(reportRequests).toBe(1);
+    expect(standaloneRequests).toBe(0);
   });
-  await gotoAppPath(page, "/money?view=reports");
-  await expect(page.getByRole("region", { name: "Actual cash flow" }).getByText("Net cash flow")).toBeVisible();
-  await expect(page.getByText("Spending by category unavailable")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Retry Spending by category" })).toBeVisible();
-  await expect(page.getByText(/includes partial months/)).toBeVisible();
+}
+
+test("Money multipart preview accepts a normal file and rejects an oversized file", async ({ page }) => {
+  test.skip(!hasAuthStorage(), "requires local Money auth state");
+  await gotoAppPath(page, "/money/import");
+
+  const result = await page.evaluate(async () => {
+    async function preview(contents: BlobPart) {
+      const form = new FormData();
+      form.set("type", "accounts");
+      form.set("file", new File([contents], "accounts.csv", { type: "text/csv" }));
+      const response = await fetch("/api/money/import/preview", { method: "POST", body: form });
+      return { status: response.status, body: await response.json() };
+    }
+
+    const valid = await preview("name,type,currency\nPreview account,cash,VND\n");
+    const previewId = valid.body.data?.previewId;
+    if (previewId) {
+      await fetch("/api/money/import/abandon", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ previewId }),
+      });
+    }
+    const oversized = await preview(new Uint8Array(6 * 1024 * 1024));
+    return { valid, oversized };
+  });
+
+  expect(result.valid.status).toBe(200);
+  expect(result.valid.body.data.previewId).toBeTruthy();
+  expect(result.oversized.status).toBe(400);
+  expect(result.oversized.body.code).toBe("bad_request");
+  expect(result.oversized.body.error).toMatch(/too large/);
 });
 
 test.describe("Money mobile controls", () => {
@@ -422,7 +565,7 @@ test.describe("Money mobile controls", () => {
     await expect(item.getByRole("button", { name: "Duplicate" })).toHaveCount(0);
   });
 
-  test("Quick Add uses three ranked choices and equal-height controls", async ({ page }) => {
+  test("Quick Add ranks merchant choices and keeps equal-height keypad and calendar controls", async ({ page }) => {
     const items = (label: string) => [1, 5, 2, 4, 3].map((usageCount) => ({
       id: `${label}-${usageCount}`, name: `${label} ${usageCount}`, usageCount,
     }));
@@ -436,24 +579,17 @@ test.describe("Money mobile controls", () => {
     await gotoAppPath(page, "/money?view=quick-add");
     await page.waitForLoadState("networkidle");
     const quickAdd = page.getByRole("region", { name: "Quick add transaction" });
-    for (const field of ["Account", "Category"]) {
-      const trigger = quickAdd.getByRole("button", { name: new RegExp(`^${field}:`) });
-      await trigger.click();
-      const picker = quickAdd.getByRole("group", { name: `${field} picker`, exact: true });
-      await expect(picker.getByRole("button")).toHaveCount(3);
-      const search = picker.getByRole("searchbox");
-      await search.fill("not a matching choice");
-      await expect(picker.getByRole("status")).toHaveText("No matching choices.");
-      await trigger.click();
-    }
     await quickAdd.getByRole("button", { name: "Details", exact: true }).click();
-    const merchants = quickAdd.getByRole("group", { name: "Merchant", exact: true });
-    await expect(merchants.getByRole("button")).toHaveText(["Shop 5", "Shop 4", "Shop 3"]);
-    await expect(merchants.getByText("+2 more items available", { exact: true })).toBeVisible();
-    const merchantSearch = merchants.getByRole("searchbox");
-    await expect(merchantSearch).toHaveAccessibleDescription("+2 more items available");
+    const merchant = quickAdd.getByRole("group", { name: "Details", exact: true })
+      .getByRole("button", { name: /^Merchant:/ });
+    await merchant.click();
+    const merchants = quickAdd.getByRole("group", { name: "Merchant picker", exact: true });
+    await expect.poll(async () => (await merchants.getByRole("option").allTextContents())
+      .slice(0, 4)).toEqual(["No merchant", "Shop 5", "Shop 4", "Shop 3"]);
+    const merchantSearch = merchants.getByRole("combobox", { name: "Search merchants" });
     await merchantSearch.fill("Shop 1");
-    await merchants.getByRole("button", { name: "Shop 1", exact: true }).click();
+    await merchants.getByRole("option", { name: "Shop 1", exact: true }).click();
+    await expect(merchant).toHaveAccessibleName("Merchant: Shop 1");
 
     const heights = (group: Locator, labels: string[]) =>
       Promise.all(labels.map(async (name) => (await group.getByRole("button", { name, exact: true }).boundingBox())!.height));
@@ -464,4 +600,114 @@ test.describe("Money mobile controls", () => {
     const date = quickAdd.getByRole("group", { name: "Date picker" });
     expect(new Set(await heights(date, ["Today", "Yesterday", "Previous month", "Next month"])).size).toBe(1);
   });
+});
+
+test("Edit transaction uses filter pill and chip styles and keeps choices single-select", async ({ page }) => {
+  test.skip(!hasAuthStorage(), "requires an authenticated Money workspace");
+  await page.clock.setFixedTime(Date.now() + 10 * 60_000);
+  const transaction = {
+    id: "33085213-c228-4df4-8df7-2912ca3b510a",
+    accountId: "edit-cash",
+    kind: "expense",
+    amountMinor: 48_000,
+    occurredAt: new Date().toISOString(),
+    categoryId: "edit-food",
+    merchantId: null,
+    notes: "Picker styling fixture",
+    tagIds: [],
+    excludeFromAnalyticsAndBudget: false,
+  };
+  const lookups = {
+    moneyAccounts: [
+      { id: "edit-cash", name: "Cash", currency: "VND", type: "cash", balanceMinor: 100_000 },
+      { id: "edit-bank", name: "Bank", currency: "VND", type: "checking", balanceMinor: 200_000 },
+    ],
+    moneyCategories: [{ id: "edit-food", name: "Food", parentId: null, kind: "expense" }],
+    moneyMerchants: [{ id: "edit-shop", name: "Coffee shop", usageCount: 1 }],
+    moneyTags: [],
+    moneyTopAmounts: [],
+  };
+  const writes: string[] = [];
+  await page.route("**/api/graphql", async (route) => {
+    const { query = "" } = route.request().postDataJSON();
+    if (/mutation MoneyTransaction(?:Create|Update|Delete)/.test(query)) {
+      writes.push(query);
+      return route.fulfill({ json: { errors: [{ message: "Unexpected transaction write" }] } });
+    }
+    if (query.includes("query MoneyTransactions")) {
+      return route.fulfill({ json: { data: { moneyTransactions: {
+        data: [transaction], total: 1, hasMore: false, page: 1, pageSize: 40,
+      } } } });
+    }
+    if (query.includes("query MoneyTransactionById")) {
+      return route.fulfill({ json: { data: { moneyTransaction: transaction } } });
+    }
+    if (/query Money(?:AnalyticsChart|Form)Lookups/.test(query)) {
+      return route.fulfill({ json: { data: lookups } });
+    }
+    return route.fallback();
+  });
+
+  await gotoAppPath(page, "/money?view=transactions");
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Filters & actions" }).click();
+  const filters = page.getByRole("region", { name: "Analytics filters" });
+  await filters.getByRole("button", { name: "Categories", exact: true }).click();
+  const categoryFilter = filters.getByRole("group", { name: "Filter by categories" });
+  const search = categoryFilter.getByRole("searchbox", { name: "Search categories…" });
+  const firstCategory = await categoryFilter.getByRole("button").first().innerText();
+  await expect(search).toBeVisible();
+  await search.fill("no-such-category-2036");
+  await expect(categoryFilter.getByRole("status")).toHaveText("No matching choices.");
+  await expect(categoryFilter.getByRole("button")).toHaveCount(0);
+  await search.fill(firstCategory);
+  const matchingCategory = categoryFilter.getByRole("button", { name: firstCategory, exact: true });
+  await expect(matchingCategory).toBeVisible();
+  await matchingCategory.click();
+  await expect(matchingCategory).toHaveAttribute("aria-pressed", "true");
+  await matchingCategory.click();
+  await expect(matchingCategory).toHaveAttribute("aria-pressed", "false");
+  await filters.getByRole("button", { name: "Done", exact: true }).click();
+  const accountFilter = filters.getByRole("button", { name: "Accounts", exact: true });
+  await accountFilter.click();
+  const filterChip = filters.getByRole("group", { name: "Filter by accounts" }).getByRole("button").first();
+
+  const row = page.getByRole("button", { name: /^Picker styling fixture/ });
+  await row.click();
+  const item = page.getByRole("listitem").filter({ has: row });
+  await item.getByRole("link", { name: "Full edit" }).click();
+  const editor = item.getByRole("region", { name: "Edit transaction" });
+  const layoutStyle = (locator: Locator) => locator.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return [style.minHeight, style.fontSize, style.padding, style.borderRadius];
+  });
+
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate((value) => {
+      document.documentElement.dataset.style = "2036";
+      document.documentElement.classList.toggle("dark", value === "dark");
+    }, theme);
+
+    const expectedPillStyle = await layoutStyle(accountFilter);
+    for (const [name, choice, next] of [
+      ["Account", "Bank", "Bank"],
+      ["Category", "No category", "No category"],
+      ["Merchant", "Coffee shop", "Coffee shop"],
+    ]) {
+      const trigger = editor.getByRole("button", { name: new RegExp(`^${name}:`) });
+      await expect(trigger).toBeVisible();
+      expect(await layoutStyle(trigger)).toEqual(expectedPillStyle);
+      await trigger.click();
+      const picker = editor.getByRole("group", { name: `${name} picker` });
+      await expect(picker.getByRole("button", { name: "Done" })).toBeVisible();
+      const option = picker.getByRole("option", { name: new RegExp(`^${choice}`) });
+      expect(await layoutStyle(option)).toEqual(await layoutStyle(filterChip));
+      await option.click();
+      await expect(trigger).toHaveAccessibleName(`${name}: ${next}`);
+      await expect(picker).toHaveCount(0);
+    }
+  }
+
+  await editor.getByRole("button", { name: "Cancel" }).click();
+  expect(writes).toEqual([]);
 });

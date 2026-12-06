@@ -46,6 +46,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { MoneyRowPicker } from "@/components/money-row-picker";
 import { MoneyChipSelect } from "@/components/money-chip-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
@@ -76,6 +77,7 @@ import {
 } from "@/lib/money-ledger-presets";
 import { foldDiacritics, parseTransactionNL } from "@/lib/money-nl-parser";
 import {
+  invalidateMoneyTransactionQueries,
   invalidateMoneyWorkspaceQueries,
   moneyAnalyticsAdvancedLookupsQueryOptions,
   moneyAnalyticsBudgetsQueryOptions,
@@ -308,9 +310,10 @@ export function MoneyCommandCenter({
     return parseMoneyCommand(view || commandInput, { accounts, categories });
   }, [initialView, commandInput, accounts, categories]);
   const quickAdd = intent.mode === "add-transaction" && !specializedCreate;
+  const [merchantPickerOpen, setMerchantPickerOpen] = useState(false);
   const merchantQuery = useQuery({
     ...moneyAnalyticsMerchantLookupsQueryOptions(activeWorkspaceId),
-    enabled: quickAdd && showAllFields && canRunMoneyQueries && workspaceReady &&
+    enabled: quickAdd && ((showAllFields && merchantPickerOpen) || Boolean(merchantId)) && canRunMoneyQueries && workspaceReady &&
       !workspaceSyncPending && Boolean(activeWorkspaceId),
   });
   const selectedMerchantName = merchantQuery.data?.moneyMerchants.find(
@@ -400,6 +403,7 @@ export function MoneyCommandCenter({
     setOverrideAccountId(null);
     setDateValue(todayLocalDateString());
     setShowAllFields(false);
+    setMerchantPickerOpen(false);
     setMerchantId("");
     setTagInput("");
     setNotes(null);
@@ -665,7 +669,7 @@ export function MoneyCommandCenter({
       );
       notify.success("Transaction added", "Your entry was saved.");
       handleClearCommand();
-      void invalidateMoneyWorkspaceQueries(queryClient);
+      void invalidateMoneyTransactionQueries(queryClient);
     } catch (err) {
       notify.error(
         "Unable to save transaction",
@@ -1352,7 +1356,8 @@ export function MoneyCommandCenter({
             >
               <MoneyNLInputBar
                 hideInput
-                topThree
+                pickerAppearance="filter"
+                alwaysSearchAccounts
                 value={commandInput}
                 onChange={handleSetCommand}
                 parsed={nlParsed}
@@ -1361,13 +1366,14 @@ export function MoneyCommandCenter({
                 amountMajor={effectiveAmount}
                 onChangeAmount={setOverrideAmount}
                 currency={defaultCurrency}
-                categoryLabel={effectiveCategoryLabel}
+                categoryLabel={effectiveCategoryId ? effectiveCategoryLabel : ""}
                 accountLabel={effectiveAccountLabel}
                 dateLabel={dateValue}
                 categories={categories.map((c) => ({
                   id: c.id,
                   kind: c.kind,
-                  name: moneyCategoryLabel(c, categoryById),
+                  name: c.name,
+                  parentName: c.parentId ? categoryById.get(c.parentId)?.name : undefined,
                   usageCount: c.usageCount,
                 }))}
                 selectedCategoryId={effectiveCategoryId}
@@ -1389,46 +1395,43 @@ export function MoneyCommandCenter({
                 onChangeDate={setDateValue}
                 onSubmitShortcut={() => quickFormRef.current?.requestSubmit()}
                 showAllFields={showAllFields}
-                onToggleAllFields={() => setShowAllFields((v) => !v)}
+                onToggleAllFields={() => {
+                  if (showAllFields) setMerchantPickerOpen(false);
+                  setShowAllFields(!showAllFields);
+                }}
                 extraFieldsId={extraFieldsId}
                 submitting={submittingTx}
                 submitDisabled={submittingTx || !accountReady}
               />
               {effectiveKind === "transfer" ? (
                 <Field group label="To account" required>
-                  <MoneyChipSelect value={effectiveToAccountId} onSelect={(choice) => setToAccountId(choice)}
-                    aria-label="To account"
-                    required
-                    topThree
-                    items={[
-                      { id: "", label: "Choose an account" },
-                      ...accounts
-                        .filter((account) => account.id !== effectiveAccountId)
-                        .map((account) => ({
-                          id: account.id,
-                          label: account.name,
-                          usageCount: account.usageCount,
-                        })),
-                    ]}
+                  <MoneyRowPicker kind="account" label="To account" appearance="filter" selectedId={effectiveToAccountId} alwaysSearch
+                    onSelect={setToAccountId} emptyMessage="Add another account to create transfers."
+                    rows={accounts.filter((account) => account.id !== effectiveAccountId).map((account) => ({
+                      id: account.id, label: account.name, group: account.type,
+                      detail: formatMinor(account.balanceMinor, account.currency),
+                    }))}
                   />
                 </Field>
               ) : null}
               <div id={extraFieldsId} role="group" aria-label="Details" hidden={!showAllFields}>
                 <div className="grid gap-4 rounded-[var(--radius-md)] border border-border bg-surface p-5">
-                  <Field
-                    group
-                    label="Merchant"
-                    hint={selectedMerchantName ? `Selected: ${selectedMerchantName}` : undefined}
-                  >
-                    <MoneyChipSelect value={merchantId} onSelect={(choice) => setMerchantId(choice)}
-                      aria-label="Merchant"
-                      topThree
-                      items={[
+                  <Field group label="Merchant">
+                    <MoneyRowPicker
+                      kind="merchant"
+                      label="Merchant"
+                      appearance="filter"
+                      trigger={selectedMerchantName ?? "No merchant"}
+                      triggerLabel={`Merchant: ${selectedMerchantName ?? "No merchant"}`}
+                      open={merchantPickerOpen}
+                      onOpenChange={setMerchantPickerOpen}
+                      selectedId={merchantId}
+                      onSelect={setMerchantId}
+                      emptyMessage={merchantQuery.isError ? "Could not load merchants." : merchantQuery.isFetching ? "Loading merchants…" : "No merchants yet."}
+                      rows={[
                         { id: "", label: "No merchant" },
                         ...(merchantQuery.data?.moneyMerchants ?? []).map((merchant) => ({
-                          id: merchant.id,
-                          label: merchant.name,
-                          usageCount: merchant.usageCount,
+                          id: merchant.id, label: merchant.name, usageCount: merchant.usageCount,
                         })),
                       ]}
                     />

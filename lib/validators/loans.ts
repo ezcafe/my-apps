@@ -1,3 +1,4 @@
+import { isLoanPushEndpointAllowed } from "@/lib/loan-push-endpoint";
 import { z } from "zod";
 
 const loanTermsFields = {
@@ -69,7 +70,7 @@ export const loanInstallmentPayWithTransactionSchema = z.object({
 });
 
 export const loanPushSubscriptionSaveSchema = z.object({
-  endpoint: z.string().url(),
+  endpoint: z.string().url().refine(isLoanPushEndpointAllowed, "Unsupported push provider"),
   p256dh: z.string().min(1),
   auth: z.string().min(1),
 });

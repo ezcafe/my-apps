@@ -5,7 +5,7 @@ import { MAX_IMPORT_BYTES, parseMoneyImportCsv } from "@/lib/money-import-csv";
 import { stashImportPreview } from "@/lib/money-import-preview-store";
 import { moneyImportTypeSchema } from "@/lib/money-import-types";
 import { enforceRateLimit } from "@/lib/rate-limit";
-import { assertSameOriginStrict } from "@/lib/request-guards";
+import { assertSameOriginStrict, IMPORT_FORM_OVERHEAD_BYTES, readFormDataBounded } from "@/lib/request-guards";
 
 export const dynamic = "force-dynamic";
 
@@ -40,8 +40,11 @@ export async function POST(req: Request) {
 
   let form: FormData;
   try {
-    form = await req.formData();
-  } catch {
+    form = await readFormDataBounded(req, MAX_IMPORT_BYTES + IMPORT_FORM_OVERHEAD_BYTES);
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith("Payload too large")) {
+      return badRequest(error.message);
+    }
     return badRequest("Invalid form data");
   }
 
@@ -78,15 +81,15 @@ export async function POST(req: Request) {
     }
   }
 
+  if (file.size > MAX_IMPORT_BYTES) {
+    return badRequest(`File too large (max ${MAX_IMPORT_BYTES} bytes)`);
+  }
+
   let buf: ArrayBuffer;
   try {
     buf = await file.arrayBuffer();
   } catch {
     return badRequest("Could not read file");
-  }
-
-  if (buf.byteLength > MAX_IMPORT_BYTES) {
-    return badRequest(`File too large (max ${MAX_IMPORT_BYTES} bytes)`);
   }
 
   const text = new TextDecoder("utf-8").decode(buf);

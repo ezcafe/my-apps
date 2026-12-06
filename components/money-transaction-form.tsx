@@ -9,7 +9,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   InvestmentActivityFieldsSkeleton,
-  MoneyLookupQuickPickSkeleton,
+  MoneyRowPickerSkeleton,
   MoneyTagsFieldSkeleton,
 } from "@/components/money-dashboard-skeleton";
 import {
@@ -58,7 +58,6 @@ import {
   minorToMajorInput,
   parseMajorToMinor,
 } from "@/lib/format-money";
-import { QUICK_PICK_N } from "@/lib/money-usage-quick-pick";
 import { appendVndAmountSuffix } from "@/lib/vnd-amount-suffix";
 import { moneyGraphQLRequest } from "@/lib/gql-client";
 import {
@@ -82,7 +81,7 @@ import {
   moneyCategorySelectGroups,
 } from "@/lib/money-category-ui";
 import {
-  invalidateMoneyWorkspaceQueries,
+  invalidateMoneyTransactionQueries,
   moneyBootstrapQueryOptions,
   moneyFormBudgetStatusQueryOptions,
   moneyFormLookupsQueryOptions,
@@ -382,7 +381,6 @@ export function MoneyTransactionForm({
     useState<RecurrenceFormCadence>("monthly");
   const [showDetails, setShowDetails] =
     useMoneyDetailsDisclosure(isRecurrenceMode);
-  const quickPickN = showDetails ? QUICK_PICK_N : 2;
   const use2036Form = !isRecurrenceMode &&
     !instrumentPrefillId &&
     parseMoneyFormKind(initialKind) !== "investment" &&
@@ -457,14 +455,6 @@ export function MoneyTransactionForm({
       return formBudgetPctById.categories.get(id);
     },
     [formBudgetPctById, kind],
-  );
-
-  const accountChipBudgetProgressPct = useCallback(
-    (id: string) => {
-      if (!id || !formBudgetPctById) return undefined;
-      return formBudgetPctById.accounts.get(id);
-    },
-    [formBudgetPctById],
   );
 
   const tagChipBudgetProgressPct = useCallback(
@@ -690,35 +680,22 @@ export function MoneyTransactionForm({
   }, [instrumentLedgerDefaults, investmentPnlMajor, kind]);
 
   const accountQuickItems = useMemo(
-    () =>
-      accounts.map((a) => ({
-        id: a.id,
-        label: a.name,
-        usageCount: a.usageCount,
-      })),
-    [accounts],
-  );
-  const accountBalanceById = useMemo(
-    () => new Map(accounts.map((a) => [a.id, a.balanceMinor] as const)),
+    () => accounts.map((account) => ({
+      id: account.id,
+      label: account.name,
+      group: account.type,
+      detail: formatMinor(account.balanceMinor, account.currency),
+    })),
     [accounts],
   );
   const categoryQuickItems = useMemo(
-    () =>
-      visibleCategories.map((c) => ({
-        id: c.id,
-        label: moneyCategoryLabel(c, categoryById),
-        usageCount: c.usageCount,
-      })),
+    () => visibleCategories.map((category) => ({
+      id: category.id,
+      label: category.name,
+      group: category.parentId ? categoryById.get(category.parentId)?.name : undefined,
+      usageCount: category.usageCount,
+    })),
     [visibleCategories, categoryById],
-  );
-  const categoryPickerItems = useMemo(
-    () =>
-      categoryOptions.map((option) => ({
-        id: option.id,
-        label: option.label,
-        isChild: option.isChild,
-      })),
-    [categoryOptions],
   );
   const merchantQuickItems = useMemo(
     () =>
@@ -941,7 +918,7 @@ export function MoneyTransactionForm({
         onSuccess?.();
         void Promise.all([
           queryClient.invalidateQueries({ queryKey: loansKeys.all }),
-          invalidateMoneyWorkspaceQueries(queryClient),
+          invalidateMoneyTransactionQueries(queryClient),
         ]).catch(() => {
           // Write already succeeded; lists refresh on next visit.
         });
@@ -1034,7 +1011,7 @@ export function MoneyTransactionForm({
       // Cache refresh after toast — do not gate success feedback on refetch.
       void (async () => {
         try {
-          await invalidateMoneyWorkspaceQueries(queryClient);
+          await invalidateMoneyTransactionQueries(queryClient);
           if (kind === "expense") {
             await refetchMoneyFormBudgetStatus(queryClient, activeWorkspaceId);
           }
@@ -1425,22 +1402,14 @@ export function MoneyTransactionForm({
 
           {kind !== "transfer" && !isInvestmentKind ? (
             lookupSkeletonVisible ? (
-              <MoneyLookupQuickPickSkeleton
-                inlineSearch
-                legend="Category"
-                withPct
-                chips={quickPickN}
-                otherChipLabel="Select other category"
-                className="[grid-column:1/-1]"
-              />
+              <MoneyRowPickerSkeleton legend="Category" className="[grid-column:1/-1]" />
             ) : (
               <MoneyCategoryField
-                inlineChips
+                rowPicker="category"
                 legend="Category"
                 ariaLabel="Category"
                 className="[grid-column:1/-1]"
                 items={categoryQuickItems}
-                pickerItems={categoryPickerItems}
                 selectedId={categoryId}
                 onSelect={handleManualCategorySelect}
                 otherLabel="Select other category"
@@ -1448,26 +1417,17 @@ export function MoneyTransactionForm({
                 emptySelectedOnOther={categoryOtherSelected}
                 emptyMessage={categoryEmptyMessage}
                 chipBudgetProgressPct={categoryChipBudgetProgressPct}
-                n={quickPickN}
               />
             )
           ) : null}
 
           {lookupSkeletonVisible ? (
-            <MoneyLookupQuickPickSkeleton
-              inlineSearch
-              legend="Account"
-              required
-              withPct
-              chips={quickPickN}
-              otherChipLabel="Other account"
-              className="[grid-column:1/-1]"
-            />
+            <MoneyRowPickerSkeleton legend="Account" required className="[grid-column:1/-1]" />
           ) : (
             <MoneyUsageQuickPick
-              inlineChips
-              legend="Account"
-              ariaLabel="Account"
+              rowPicker="account"
+              legend={kind === "transfer" ? "From account" : "Account"}
+              ariaLabel={kind === "transfer" ? "From account" : "Account"}
               required
               className="[grid-column:1/-1]"
               items={accountQuickItems}
@@ -1476,26 +1436,13 @@ export function MoneyTransactionForm({
               otherLabel="Other account"
               searchPlaceholder="Search accounts…"
               emptyMessage={accountEmptyMessage}
-              renderPickerRow={(item) =>
-                formatMinor(
-                  accountBalanceById.get(item.id) ?? 0,
-                  defaultCurrency,
-                )
-              }
-              chipBudgetProgressPct={accountChipBudgetProgressPct}
-              n={quickPickN}
             />
           )}
 
           </> : null}
           {kind === "transfer" ? (
             lookupSkeletonVisible ? (
-              <MoneyLookupQuickPickSkeleton
-                inlineSearch
-                legend="To Account"
-                required
-                className="[grid-column:1/-1]"
-              />
+              <MoneyRowPickerSkeleton legend="To Account" required className="[grid-column:1/-1]" />
             ) : !accountsReady ? (
               <fieldset className="grid min-w-0 gap-1.5 text-sm [grid-column:1/-1]">
                 <legend className="text-muted">
@@ -1510,7 +1457,7 @@ export function MoneyTransactionForm({
               </fieldset>
             ) : (
               <MoneyUsageQuickPick
-                inlineChips
+                rowPicker="account"
                 legend="To Account"
                 ariaLabel="To Account"
                 required
@@ -1518,20 +1465,14 @@ export function MoneyTransactionForm({
                 items={toAccountOptions.map((a) => ({
                   id: a.id,
                   label: a.name,
-                  usageCount: a.usageCount,
+                  group: a.type,
+                  detail: formatMinor(a.balanceMinor, a.currency),
                 }))}
                 selectedId={effectiveToAccountId}
                 onSelect={handleManualToAccountSelect}
                 otherLabel="Other account"
                 searchPlaceholder="Search accounts…"
                 emptyMessage="Add another account to create transfers."
-                renderPickerRow={(item) =>
-                  formatMinor(
-                    accountBalanceById.get(item.id) ?? 0,
-                    defaultCurrency,
-                  )
-                }
-                n={quickPickN}
               />
             )
           ) : null}
@@ -1584,20 +1525,14 @@ export function MoneyTransactionForm({
 
           {showInvestmentResult ? (
             lookupSkeletonVisible ? (
-              <MoneyLookupQuickPickSkeleton
-                inlineSearch
-                legend="Category"
-                withPct
-                className="[grid-column:1/-1]"
-              />
+              <MoneyRowPickerSkeleton legend="Category" className="[grid-column:1/-1]" />
             ) : (
               <MoneyCategoryField
-                inlineChips
+                rowPicker="category"
                 legend="Category"
                 ariaLabel="Category"
                 className="[grid-column:1/-1]"
                 items={categoryQuickItems}
-                pickerItems={categoryPickerItems}
                 selectedId={categoryId}
                 onSelect={handleManualCategorySelect}
                 otherLabel="Select other category"
@@ -1605,7 +1540,6 @@ export function MoneyTransactionForm({
                 emptySelectedOnOther={categoryOtherSelected}
                 emptyMessage={categoryEmptyMessage}
                 chipBudgetProgressPct={categoryChipBudgetProgressPct}
-                n={quickPickN}
               />
             )
           ) : null}
@@ -1645,15 +1579,10 @@ export function MoneyTransactionForm({
           {!isSpecialKind ? (
             <>
           {lookupSkeletonVisible ? (
-            <MoneyLookupQuickPickSkeleton
-              inlineSearch
-              legend="Merchant"
-              chips={quickPickN}
-              otherChipLabel="Select other merchant"
-            />
+            <MoneyRowPickerSkeleton legend="Merchant" />
           ) : (
             <MoneyUsageQuickPick
-              inlineChips
+              rowPicker="merchant"
               legend="Merchant"
               ariaLabel="Merchant"
               items={merchantQuickItems}
@@ -1662,7 +1591,6 @@ export function MoneyTransactionForm({
               otherLabel="Select other merchant"
               allowEmpty={merchantPickerReady}
               emptyMessage={merchantEmptyMessage}
-              n={quickPickN}
             />
           )}
 

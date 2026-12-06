@@ -2,7 +2,7 @@
 
 import { MONEY_RECORD_SURFACE, MONEY_RECORD_LIST, MONEY_RECORD_ROW, MONEY_RECORD_HOVER } from "@/lib/money-record-styles";
 
-import { presentClientError, toUserFacingMessage } from "@/lib/user-facing-error";
+import { graphqlErrorCode, presentClientError, toUserFacingMessage } from "@/lib/user-facing-error";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -219,9 +219,9 @@ export function MoneySettingsRecurrenceSection() {
     }
   }
 
-  async function generateRec(id: string) {
+  async function generateRec(id: string, expectedNextRunAt: string) {
     try {
-      await moneyGraphQLRequest(MONEY_RECURRENCE_GENERATE_MUTATION, { id });
+      await moneyGraphQLRequest(MONEY_RECURRENCE_GENERATE_MUTATION, { id, expectedNextRunAt });
       await loadRecurrent();
       notify.success("Settings updated", "Transaction generated from recurrence.");
     } catch (e: unknown) {
@@ -229,6 +229,13 @@ export function MoneySettingsRecurrenceSection() {
         "Couldn’t generate transaction",
         toUserFacingMessage(e, "Something went wrong"),
       );
+      if (graphqlErrorCode(e) === "CONFLICT") {
+        try {
+          await loadRecurrent();
+        } catch (reloadError) {
+          setBootstrapErr(presentClientError("money-settings-recurrence", reloadError));
+        }
+      }
     }
   }
 
@@ -395,7 +402,7 @@ export function MoneySettingsRecurrenceSection() {
                           type="button"
                           variant="ghost"
                           size="sm"
-                          onClick={() => void generateRec(r.id)}
+                          onClick={() => void generateRec(r.id, r.nextRunAt)}
                         >
                           Generate now
                         </Button>

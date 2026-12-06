@@ -3,8 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { moneyCompactChipCls, moneyKeypadButtonCls } from "@/lib/money-quick-pick-chip-cls";
-import { MoneyInlineChips } from "@/components/money-inline-chips";
-import { MoneyPickerPanel } from "@/components/money-picker-panel";
+import { MoneyRowPicker, type MoneyRowPickerProps } from "@/components/money-row-picker";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { formatMinor, getCurrencySymbol, parseMajorToMinor } from "@/lib/format-money";
@@ -41,7 +40,7 @@ const toolbarButtonCls = "h-11";
 
 const KIND_CYCLE: readonly MoneyFormKind[] = ["expense", "income", "transfer"];
 
-type ActivePanel = "keypad" | "category" | "account" | "date" | null;
+type ActivePanel = "keypad" | "category" | "account" | "merchant" | "date" | null;
 
 function monthTitle(year: number, monthIndex: number): string {
   return new Intl.DateTimeFormat(undefined, {
@@ -61,6 +60,7 @@ export type MoneyNLInputBarCategoryOption = {
   name: string;
   kind?: "income" | "expense";
   budgetPct?: number;
+  parentName?: string;
   usageCount?: number;
 };
 
@@ -76,7 +76,10 @@ export type MoneyNLInputBarProps = {
   value: string;
   onChange: (next: string) => void;
   hideInput?: boolean;
-  topThree?: boolean;
+  merchantPicker?: Omit<MoneyRowPickerProps, "kind" | "label" | "compact" | "open" | "appearance">;
+  pickerAppearance?: MoneyRowPickerProps["appearance"];
+  emptyCategoryLabel?: string;
+  alwaysSearchAccounts?: boolean;
   submitLabel?: string;
   busyLabel?: string;
   extraFieldsId?: string;
@@ -109,7 +112,10 @@ export function MoneyNLInputBar({
   value,
   onChange,
   hideInput = false,
-  topThree,
+  merchantPicker,
+  pickerAppearance,
+  emptyCategoryLabel = "Auto",
+  alwaysSearchAccounts,
   submitLabel = "Confirm & Route",
   busyLabel = "Routing…",
   extraFieldsId,
@@ -139,8 +145,16 @@ export function MoneyNLInputBar({
 }: MoneyNLInputBarProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [activePanel, setActivePanel] = useState<ActivePanel>(null);
+  function changePanel(next: ActivePanel) {
+    if (next === activePanel) return;
+    if (activePanel === "merchant" || next === "merchant") {
+      merchantPicker?.onOpenChange?.(next === "merchant");
+    }
+    setActivePanel(next);
+  }
+
   const togglePanel = (panel: Exclude<ActivePanel, null>) =>
-    setActivePanel((prev) => (prev === panel ? null : panel));
+    changePanel(activePanel === panel ? null : panel);
 
   const effectiveDate = dateValue || dateLabel;
   const formattedDate = formatDateDDMMYYYY(effectiveDate);
@@ -277,41 +291,41 @@ export function MoneyNLInputBar({
           onClick={() => togglePanel("keypad")}
           aria-expanded={activePanel === "keypad"}
           aria-label={`Amount: ${formattedAmount}`}
-          className={cn(
-            pillCls,
-            "tabular-nums",
-            activePanel === "keypad" && "border-accent bg-accent/10 text-accent",
-          )}
+          className={moneyCompactChipCls(activePanel === "keypad")}
         >
           <span>{hasAmount ? formattedAmount : `${symbol} Amount`}</span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => togglePanel("category")}
-          disabled={kind === "transfer"}
-          aria-expanded={activePanel === "category"}
-          aria-label={`Category: ${categoryLabel || "Auto"}`}
-          className={cn(
-            pillCls,
-            activePanel === "category" && "border-accent bg-accent/10 text-accent",
-          )}
-        >
-          <span>{categoryLabel || "Auto"}</span>
-        </button>
+        <MoneyRowPicker kind="category" label="Category" compact appearance={pickerAppearance}
+          trigger={categoryLabel || emptyCategoryLabel} triggerLabel={`Category: ${categoryLabel || emptyCategoryLabel}`}
+          disabled={kind === "transfer"} open={activePanel === "category"}
+          onOpenChange={(open) => changePanel(open ? "category" : null)}
+          selectedId={selectedCategoryId} onSelect={onSelectCategory}
+          rows={[
+            { id: "", label: emptyCategoryLabel },
+            ...categories.map((item) => ({
+              id: item.id, label: item.name, group: item.parentName, usageCount: item.usageCount,
+              detail: item.budgetPct == null ? undefined : `${Math.round(item.budgetPct)}%`,
+            })),
+          ]}
+        />
 
-        <button
-          type="button"
-          onClick={() => togglePanel("account")}
-          aria-expanded={activePanel === "account"}
-          aria-label={`Account: ${accountLabel || "Default"}`}
-          className={cn(
-            pillCls,
-            activePanel === "account" && "border-accent bg-accent/10 text-accent",
-          )}
-        >
-          <span>{accountLabel || "Default"}</span>
-        </button>
+        <MoneyRowPicker kind="account" label={kind === "transfer" ? "From account" : "Account"} compact appearance={pickerAppearance}
+          trigger={kind === "transfer" ? `From: ${accountLabel || "Default"}` : accountLabel || "Default"}
+          triggerLabel={`${kind === "transfer" ? "From account" : "Account"}: ${accountLabel || "Default"}`}
+          alwaysSearch={alwaysSearchAccounts}
+          open={activePanel === "account"}
+          onOpenChange={(open) => changePanel(open ? "account" : null)}
+          selectedId={selectedAccountId} onSelect={onSelectAccount} emptyMessage="No accounts available"
+          rows={accounts.map((item) => ({
+            id: item.id, label: item.name, group: item.type, detail: item.balanceLabel,
+          }))}
+        />
+
+        {merchantPicker && (
+          <MoneyRowPicker {...merchantPicker} kind="merchant" label="Merchant" compact appearance={pickerAppearance}
+            open={activePanel === "merchant"} onOpenChange={(open) => changePanel(open ? "merchant" : null)} />
+        )}
 
         <button
           type="button"
@@ -324,11 +338,7 @@ export function MoneyNLInputBar({
           }}
           aria-expanded={activePanel === "date"}
           aria-label={`Date: ${formattedDate}`}
-          className={cn(
-            pillCls,
-            "tabular-nums",
-            activePanel === "date" && "border-accent bg-accent/10 text-accent",
-          )}
+          className={moneyCompactChipCls(activePanel === "date")}
         >
           <span>{formattedDate}</span>
         </button>
@@ -414,54 +424,6 @@ export function MoneyNLInputBar({
             ))}
           </div>
         </div>
-      ) : null}
-
-      {activePanel === "category" ? (
-        <MoneyPickerPanel role="group" aria-label="Category picker">
-          <MoneyInlineChips
-            ariaLabel="Categories"
-            topThree={topThree}
-            items={[
-              ...categories.map((item) => ({ ...item, label: item.name })),
-              { id: "", label: "Auto", budgetPct: undefined },
-            ]}
-            selectedIds={[selectedCategoryId]}
-            onSelect={(id) => {
-              onSelectCategory(id);
-              setActivePanel(null);
-            }}
-            renderChip={(item) => (
-              <>
-                <span className="truncate">{item.label}</span>
-                {item.budgetPct != null && (
-                  <span className="ms-1.5 text-muted">{Math.round(item.budgetPct)}%</span>
-                )}
-              </>
-            )}
-          />
-        </MoneyPickerPanel>
-      ) : null}
-
-      {activePanel === "account" ? (
-        <MoneyPickerPanel role="group" aria-label="Account picker">
-          <MoneyInlineChips
-            ariaLabel="Accounts"
-            topThree={topThree}
-            items={accounts.map((item) => ({ ...item, label: item.name }))}
-            selectedIds={[selectedAccountId]}
-            onSelect={(id) => {
-              onSelectAccount(id);
-              setActivePanel(null);
-            }}
-            emptyMessage="No accounts available"
-            renderChip={(item) => (
-              <>
-                <span className="truncate">{item.label}</span>
-                {item.balanceLabel && <span className="ms-1.5 text-muted">{item.balanceLabel}</span>}
-              </>
-            )}
-          />
-        </MoneyPickerPanel>
       ) : null}
 
       {activePanel === "date" ? (

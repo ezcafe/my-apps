@@ -6,6 +6,7 @@ import {
   requireInvestmentWriteWorkspace,
   type InvestmentGraphQLContext,
 } from "@/lib/graphql/investment-context";
+import { requireBootstrapSession } from "@/lib/graphql/context";
 import { mapServiceError } from "@/lib/graphql/map-service-error";
 import { fetchInvestmentBootstrapSafe } from "@/lib/investment-services/bootstrap";
 import {
@@ -27,6 +28,7 @@ import {
 } from "@/lib/investment-services/activities";
 import {
   investmentPortfolioValueSeries,
+  assertInvestmentPortfolioRange,
   investmentHoldingsSnapshot,
   investmentInsightsAtf,
   investmentInsightsMore,
@@ -72,7 +74,7 @@ export const investmentResolvers = {
       __: unknown,
       ctx: InvestmentGraphQLContext,
     ) => {
-      const userSub = requireInvestmentAuth(ctx);
+      const userSub = requireBootstrapSession(ctx);
       const result = await fetchInvestmentBootstrapSafe(userSub);
       if (!result.ok) {
         if (result.code === "db_unavailable") {
@@ -123,6 +125,11 @@ export const investmentResolvers = {
       ctx: InvestmentGraphQLContext,
     ) => {
       const { workspaceId } = requireInvestmentWorkspace(ctx);
+      try {
+        assertInvestmentPortfolioRange(args.from, args.to);
+      } catch (error) {
+        mapServiceError(error, ctx.requestId);
+      }
       return runInWorkspace(workspaceId, () =>
         investmentPortfolioValueSeries(workspaceId, args.from, args.to),
       );
@@ -166,6 +173,11 @@ export const investmentResolvers = {
       ctx: InvestmentGraphQLContext,
     ) => {
       const { workspaceId } = requireInvestmentWorkspace(ctx);
+      try {
+        assertInvestmentPortfolioRange(args.from, args.to);
+      } catch (error) {
+        mapServiceError(error, ctx.requestId);
+      }
       return runInWorkspace(workspaceId, () =>
         investmentInsightsAtf(workspaceId, args.from, args.to),
       );
@@ -176,6 +188,11 @@ export const investmentResolvers = {
       ctx: InvestmentGraphQLContext,
     ) => {
       const { workspaceId } = requireInvestmentWorkspace(ctx);
+      try {
+        assertInvestmentPortfolioRange(args.from, args.to);
+      } catch (error) {
+        mapServiceError(error, ctx.requestId);
+      }
       return runInWorkspace(workspaceId, () =>
         investmentInsightsMore(workspaceId, args.from, args.to),
       );
@@ -376,9 +393,7 @@ export const investmentResolvers = {
       ctx: InvestmentGraphQLContext,
     ) => {
       const { workspaceId } = requireInvestmentWriteWorkspace(ctx);
-      await runInWorkspace(workspaceId, () =>
-        refreshQuotesForWorkspace(workspaceId),
-      );
+      await refreshQuotesForWorkspace(workspaceId);
       return { ok: true };
     },
   },

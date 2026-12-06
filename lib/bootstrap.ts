@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { moneyCategory } from "@/db/schema/money";
 import {
@@ -19,6 +19,7 @@ export async function seedMoneyWorkspaceDefaults(
   tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
   workspaceId: string,
 ) {
+  await tx.execute(sql`SELECT set_config('app.workspace_id', ${workspaceId}, true)`);
   await ensureDefaultSystemAccounts(tx, workspaceId, "USD");
 
   const [necessities] = await tx

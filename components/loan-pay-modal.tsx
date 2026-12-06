@@ -23,7 +23,7 @@ import {
 import { loansGraphQLRequest } from "@/lib/loans-gql-client";
 import { LOAN_INSTALLMENT_PAY_MUTATION } from "@/lib/loans-gql-documents";
 import { loansKeys } from "@/lib/loans-query-options";
-import { invalidateMoneyWorkspaceQueries } from "@/lib/money-query-options";
+import { invalidateMoneyTransactionQueries } from "@/lib/money-query-options";
 import { findSystemAccountId } from "@/lib/money-seed-defaults";
 import { moneyBootstrapQueryOptions } from "@/lib/money-query-options";
 import { moneyCategoryLabel, moneyCategoryById } from "@/lib/money-category-ui";
@@ -153,7 +153,7 @@ export function LoanPayModal({
       onClose();
       void Promise.all([
         queryClient.invalidateQueries({ queryKey: loansKeys.all }),
-        invalidateMoneyWorkspaceQueries(queryClient),
+        invalidateMoneyTransactionQueries(queryClient),
       ]).catch(() => {
         // Write already succeeded; lists refresh on next visit.
       });

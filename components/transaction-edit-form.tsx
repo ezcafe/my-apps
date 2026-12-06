@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useMemo, useRef, useState } from "react";
 import { MoneyUsageQuickPick } from "@/components/money-usage-quick-pick";
 import {
-  MoneyLookupQuickPickSkeleton,
+  MoneyRowPickerSkeleton,
   MoneyQuickPickGroupSkeleton,
 } from "@/components/money-dashboard-skeleton";
 import {
@@ -39,8 +39,6 @@ import {
 import {
   categoriesOfKind,
   moneyCategoryById,
-  moneyCategoryLabel,
-  moneyCategorySelectGroups,
 } from "@/lib/money-category-ui";
 import {
   formatMinor,
@@ -55,7 +53,7 @@ import {
 } from "@/lib/money-gql-documents";
 import {
   findCachedMoneyTransaction,
-  invalidateMoneyWorkspaceQueries,
+  invalidateMoneyTransactionQueries,
   moneyFormLookupsQueryOptions,
   moneyTransactionQueryOptions,
   type MoneyTransactionDetail,
@@ -224,58 +222,24 @@ export function TransactionEditForm({
     [visibleCategories],
   );
   const allCategoriesById = useMemo(() => moneyCategoryById(categories), [categories]);
-  const categorySelectGroups = useMemo(
-    () => moneyCategorySelectGroups(visibleCategories),
-    [visibleCategories],
-  );
   const accountQuickItems = useMemo(
-    () =>
-      accounts.map((a) => ({
-        id: a.id,
-        label: a.name,
-        usageCount: a.usageCount,
-      })),
-    [accounts],
-  );
-  const accountBalanceById = useMemo(
-    () => new Map(accounts.map((a) => [a.id, a.balanceMinor ?? 0] as const)),
+    () => accounts.map((account) => ({
+      id: account.id,
+      label: account.name,
+      group: account.type,
+      detail: formatMinor(account.balanceMinor ?? 0, account.currency),
+    })),
     [accounts],
   );
   const categoryQuickItems = useMemo(
-    () =>
-      visibleCategories.map((c) => ({
-        id: c.id,
-        label: moneyCategoryLabel(c, categoryById),
-        usageCount: c.usageCount,
-      })),
+    () => visibleCategories.map((category) => ({
+      id: category.id,
+      label: category.name,
+      group: category.parentId ? categoryById.get(category.parentId)?.name : undefined,
+      usageCount: category.usageCount,
+    })),
     [visibleCategories, categoryById],
   );
-  const categoryPickerItems = useMemo(() => {
-    const none = { id: "", label: "No category", isChild: false as const };
-    const fromGroups = categorySelectGroups.flatMap((g) =>
-      g.type === "single"
-        ? [
-            {
-              id: g.category.id,
-              label: moneyCategoryLabel(g.category, categoryById),
-              isChild: false as const,
-            },
-          ]
-        : [
-            {
-              id: g.parent.id,
-              label: `${g.parent.name} (all)`,
-              isChild: false as const,
-            },
-            ...g.children.map((c) => ({
-              id: c.id,
-              label: moneyCategoryLabel(c, categoryById),
-              isChild: true as const,
-            })),
-          ],
-    );
-    return [none, ...fromGroups];
-  }, [categorySelectGroups, categoryById]);
   const merchantQuickItems = useMemo(
     () =>
       merchants.map((m) => ({
@@ -317,7 +281,7 @@ export function TransactionEditForm({
   };
 
   const finishSuccess = async () => {
-    await invalidateMoneyWorkspaceQueries(queryClient);
+    await invalidateMoneyTransactionQueries(queryClient, { includeInvestmentJournal: true });
     onSaved?.();
     if (isModal || inline) {
       onClose?.();
@@ -424,15 +388,16 @@ export function TransactionEditForm({
             <Skeleton className="h-12 w-full rounded-[var(--radius-md)]" />
           </div>
           <div className="p-4">
-            <MoneyLookupQuickPickSkeleton legend="Category" withPct inlineSearch otherChipLabel="Search categories" />
+            <MoneyRowPickerSkeleton appearance="filter" legend="Category" />
           </div>
           <div className="p-4">
-            <MoneyLookupQuickPickSkeleton legend="Account" required withPct inlineSearch otherChipLabel="Search accounts" />
+            <MoneyRowPickerSkeleton appearance="filter" legend="Account" required />
           </div>
           <div className="grid gap-1.5 p-4">
             <Skeleton className="h-4 w-12 rounded-[var(--radius-sm)]" />
             <MoneyQuickPickGroupSkeleton widths={["w-20", "w-24", "w-40"]} />
           </div>
+          <div className="p-4"><MoneyRowPickerSkeleton appearance="filter" legend="Merchant" /></div>
           <div className="p-4">
             <Skeleton className="h-24 w-full rounded-[var(--radius-md)]" />
           </div>
@@ -481,6 +446,8 @@ export function TransactionEditForm({
         <form ref={formRef} className="space-y-6" onSubmit={onSubmit}>
           {inline ? (
             <MoneyNLInputBar
+              pickerAppearance="filter"
+              emptyCategoryLabel="No category"
               hideInput
               value=""
               onChange={() => {}}
@@ -498,7 +465,9 @@ export function TransactionEditForm({
               categories={categories.map((category) => ({
                 id: category.id,
                 kind: category.kind,
-                name: moneyCategoryLabel(category, allCategoriesById),
+                name: category.name,
+                parentName: category.parentId ? allCategoriesById.get(category.parentId)?.name : undefined,
+                usageCount: category.usageCount,
               }))}
               selectedCategoryId={categoryId}
               onSelectCategory={(id) => {
@@ -514,6 +483,14 @@ export function TransactionEditForm({
               }))}
               selectedAccountId={accountId}
               onSelectAccount={setAccountId}
+              merchantPicker={{
+                trigger: merchantQuickItems.find((item) => item.id === merchantId)?.label ?? "Merchant",
+                triggerLabel: `Merchant: ${merchantQuickItems.find((item) => item.id === merchantId)?.label ?? "No merchant"}`,
+                selectedId: merchantId,
+                onSelect: setMerchantId,
+                rows: [{ id: "", label: "No merchant" }, ...merchantQuickItems],
+                emptyMessage: MONEY_COLD_FORM_EMPTY.merchants,
+              }}
               dateValue={splitDateTimeLocal(occurredAt).date}
               onChangeDate={(date) => {
                 const { time } = splitDateTimeLocal(occurredAt);
@@ -583,11 +560,11 @@ export function TransactionEditForm({
             {kind !== "transfer" ? (
               <div className="p-4">
                 <MoneyUsageQuickPick
-                  inlineChips
+                  rowPicker="category"
+                  rowPickerAppearance="filter"
                   legend="Category"
                   ariaLabel="Category"
                   items={categoryQuickItems}
-                  pickerItems={categoryPickerItems}
                   selectedId={categoryId}
                   onSelect={(id) => {
                     setCategoryId(id);
@@ -603,21 +580,16 @@ export function TransactionEditForm({
 
             <div className="p-4">
               <MoneyUsageQuickPick
-                inlineChips
-                legend="Account"
-                ariaLabel="Account"
+                rowPicker="account"
+                rowPickerAppearance="filter"
+                legend={kind === "transfer" ? "From account" : "Account"}
+                ariaLabel={kind === "transfer" ? "From account" : "Account"}
                 required
                 items={accountQuickItems}
                 selectedId={accountId}
                 onSelect={setAccountId}
                 otherLabel="Other account"
                 emptyMessage={MONEY_COLD_FORM_EMPTY.accounts}
-                renderPickerRow={(item) =>
-                  formatMinor(
-                    accountBalanceById.get(item.id) ?? 0,
-                    defaultCurrency,
-                  )
-                }
               />
             </div>
 
@@ -638,14 +610,16 @@ export function TransactionEditForm({
                   </fieldset>
                 ) : (
                   <MoneyUsageQuickPick
-                    inlineChips
+                    rowPicker="account"
+                    rowPickerAppearance="filter"
                     legend="To Account"
                     ariaLabel="To Account"
                     required
                     items={toAccountOptions.map((a) => ({
                       id: a.id,
                       label: a.name,
-                      usageCount: a.usageCount,
+                      group: a.type,
+                      detail: formatMinor(a.balanceMinor, a.currency),
                     }))}
                     selectedId={effectiveToAccountId}
                     onSelect={setToAccountId}
@@ -668,6 +642,15 @@ export function TransactionEditForm({
               />
             </div> : null}
 
+            {!inline && (
+              <div className="p-4">
+                <MoneyUsageQuickPick rowPicker="merchant" rowPickerAppearance="filter" legend="Merchant" ariaLabel="Merchant"
+                  items={merchantQuickItems} selectedId={merchantId} onSelect={setMerchantId}
+                  otherLabel="Merchant" allowEmpty emptyLabel="No merchant"
+                  emptyMessage={MONEY_COLD_FORM_EMPTY.merchants} />
+              </div>
+            )}
+
             <div
               id={inline ? extraFieldsId : undefined}
               role={inline ? "group" : undefined}
@@ -677,23 +660,6 @@ export function TransactionEditForm({
                 ? "space-y-4 rounded-[var(--radius-md)] border border-border bg-surface p-4"
                 : "divide-y divide-border"}
             >
-              <div className={inline ? undefined : "p-4"}>
-                <MoneyUsageQuickPick
-                  inlineChips
-                  legend={inline ? <span className="font-medium text-foreground">Merchant</span> : "Merchant"}
-                  ariaLabel="Merchant"
-                  items={merchantQuickItems}
-                  selectedId={merchantId}
-                  onSelect={setMerchantId}
-                  otherLabel="Select other merchant"
-                  searchPlaceholder={inline ? "Search merchants…" : undefined}
-                  compact={inline}
-                  allowEmpty
-                  emptyLabel={inline ? "No merchant" : undefined}
-                  emptyMessage={MONEY_COLD_FORM_EMPTY.merchants}
-                />
-              </div>
-
               <div className={inline ? undefined : "p-4"}>
                 <fieldset className="grid min-w-0 gap-2 text-sm">
                   <legend className={inline ? "font-medium text-foreground" : "text-muted"}>Tags</legend>

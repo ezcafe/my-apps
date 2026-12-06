@@ -149,6 +149,18 @@ export async function invalidateInvestmentWorkspaceQueries(
   });
 }
 
+export function invalidateInvestmentActivityQueries(queryClient: QueryClient) {
+  return queryClient.invalidateQueries({
+    queryKey: investmentKeys.all,
+    predicate: ({ queryKey }) => {
+      const section = queryKey[1];
+      return typeof section === "string" &&
+        ["instruments", "activities", "openActivities", "portfolioSeries", "holdings", "topQuantities", "insightsAtf", "insightsMore"].includes(section);
+    },
+    refetchType: "active",
+  });
+}
+
 export function investmentBootstrapQueryOptions() {
   return queryOptions({
     queryKey: investmentKeys.bootstrap(),

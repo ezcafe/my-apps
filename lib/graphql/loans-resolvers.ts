@@ -21,12 +21,11 @@ import {
   saveLoanPushSubscription,
 } from "@/lib/loans-services/push";
 import {
-  requireLoansAuth,
   requireLoansWorkspace,
   requireLoansWriteWorkspace,
   type LoansGraphQLContext,
 } from "@/lib/graphql/loans-context";
-import { requireSessionAuth } from "@/lib/graphql/context";
+import { requireBootstrapSession, requireSessionAuth } from "@/lib/graphql/context";
 import { mapServiceError } from "@/lib/graphql/map-service-error";
 
 function gqlErr(message: string, code: string): never {
@@ -36,7 +35,7 @@ function gqlErr(message: string, code: string): never {
 export const loansResolvers = {
   Query: {
     loansBootstrap: async (_: unknown, __: unknown, ctx: LoansGraphQLContext) => {
-      const userSub = requireLoansAuth(ctx);
+      const userSub = requireBootstrapSession(ctx);
       const result = await fetchLoansBootstrapSafe(userSub);
       if (!result.ok) {
         if (result.code === "db_unavailable") {

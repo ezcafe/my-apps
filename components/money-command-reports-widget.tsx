@@ -34,21 +34,7 @@ import {
   type HorizonInputPoint,
   type HorizonPeriod,
 } from "@/lib/money-horizon-projection";
-import {
-  moneyAnalyticsBudgetsQueryOptions,
-  moneyAnalyticsDistributionQueryOptions,
-  moneyAnalyticsOverviewQueryOptions,
-  moneyAnalyticsSankeyQueryOptions,
-  moneyAnalyticsSummaryQueryOptions,
-  type MoneyAccountLookup,
-} from "@/lib/money-query-options";
-import type {
-  MoneyAnalyticsBudgetPayload,
-  MoneyAnalyticsDistributionPayload,
-  MoneyAnalyticsOverviewPayload,
-  MoneyAnalyticsSankeyPayload,
-  MoneyAnalyticsSummaryPayload,
-} from "@/lib/money-services/analytics";
+import { moneyCommandReportsQueryOptions, type MoneyAccountLookup } from "@/lib/money-query-options";
 
 type EstimatePeriod = Exclude<HorizonPeriod, "debt_free">;
 
@@ -123,41 +109,20 @@ export function MoneyCommandReportsWidget({
   );
   const filterQuery = externalFilterQuery ?? defaultFilterQuery;
 
-  const summaryQuery = useQuery({
-    ...moneyAnalyticsSummaryQueryOptions(workspaceId, filterQuery),
+  const reportsQuery = useQuery({
+    ...moneyCommandReportsQueryOptions(workspaceId, filterQuery),
     enabled: enabled && Boolean(workspaceId),
   });
 
-  const overviewQuery = useQuery({
-    ...moneyAnalyticsOverviewQueryOptions(workspaceId, filterQuery),
-    enabled: enabled && Boolean(workspaceId),
-  });
-
-  const distributionQuery = useQuery({
-    ...moneyAnalyticsDistributionQueryOptions(workspaceId, filterQuery),
-    enabled: enabled && Boolean(workspaceId),
-  });
-
-  const budgetsQuery = useQuery({
-    ...moneyAnalyticsBudgetsQueryOptions(workspaceId, filterQuery),
-    enabled: enabled && Boolean(workspaceId),
-  });
-
-  const sankeyQuery = useQuery({
-    ...moneyAnalyticsSankeyQueryOptions(workspaceId, filterQuery),
-    enabled: enabled && Boolean(workspaceId),
-  });
-
-  const summary = (summaryQuery.data?.moneyAnalyticsSummary ??
-    null) as MoneyAnalyticsSummaryPayload | null;
-  const overview = (overviewQuery.data ??
-    null) as MoneyAnalyticsOverviewPayload | null;
-  const distribution = (distributionQuery.data?.moneyAnalyticsDistribution ??
-    null) as MoneyAnalyticsDistributionPayload | null;
-  const budgets = (budgetsQuery.data?.moneyAnalyticsBudgets ??
-    null) as MoneyAnalyticsBudgetPayload | null;
-  const sankeyPayload = (sankeyQuery.data?.moneyAnalyticsSankey ??
-    null) as MoneyAnalyticsSankeyPayload | null;
+  const reports = reportsQuery.data?.reports;
+  const summary = reports?.summary ?? null;
+  const overview = reports?.overview ?? null;
+  const distribution = reports?.distribution ?? null;
+  const budgets = reports?.budgets ?? null;
+  const sankeyPayload = reports?.sankey ?? null;
+  const hasSectionError = (section: string) =>
+    reportsQuery.isError || reportsQuery.data?.sectionErrors.has(section) === true;
+  const retryReports = () => void reportsQuery.refetch();
 
   const overviewColumn = useMemo(
     () => overview?.column ?? [],
@@ -287,10 +252,10 @@ export function MoneyCommandReportsWidget({
               ))}
             </dl>
           </>
-        ) : summaryQuery.isError ? (
+        ) : hasSectionError("summary") ? (
           <div className="grid gap-3 justify-items-start">
             <Alert variant="error" title="Actual cash flow unavailable" />
-            <Button type="button" variant="secondary" onClick={() => void summaryQuery.refetch()}>Retry actuals</Button>
+            <Button type="button" variant="secondary" onClick={retryReports}>Retry actuals</Button>
           </div>
         ) : (
           <MoneyReportActualsSkeleton />
@@ -334,12 +299,12 @@ export function MoneyCommandReportsWidget({
               <p>Estimate (dashed) <strong className="text-foreground">{formatMinor(projectedEnd.valueMinor, currency)}</strong></p>
             </div>
           </>
-        ) : overviewQuery.isError || summaryQuery.isError ? (
+        ) : hasSectionError("overview") || hasSectionError("summary") ? (
           <div className="grid min-h-32 content-center justify-items-start gap-3 p-4">
             <Alert variant="error" title="Cash flow estimate unavailable" />
-            {overviewQuery.isError ? <Button type="button" variant="secondary" onClick={() => void overviewQuery.refetch()}>Retry estimate</Button> : null}
+            {hasSectionError("overview") ? <Button type="button" variant="secondary" onClick={retryReports}>Retry estimate</Button> : null}
           </div>
-        ) : !overviewQuery.isSuccess || !summary ? (
+        ) : !overview || !summary ? (
           <div role="status" aria-label="Loading cash flow estimate" className="h-[22rem] p-4">
             <Skeleton className="h-full w-full rounded-[var(--radius-sm)]" />
           </div>
@@ -349,11 +314,11 @@ export function MoneyCommandReportsWidget({
       </section>
 
       {/* Full-width single-column breakdown charts with bottom legends */}
-      {distributionQuery.isError && !distributionQuery.data ? (
+      {hasSectionError("distribution") && !distribution ? (
         <ReportChartError
           title="Spending by category"
-          retrying={distributionQuery.isFetching}
-          onRetry={() => void distributionQuery.refetch()}
+          retrying={reportsQuery.isFetching}
+          onRetry={retryReports}
         />
       ) : (
         <SpendByCategoryCard
@@ -371,11 +336,11 @@ export function MoneyCommandReportsWidget({
         />
       )}
 
-      {sankeyQuery.isError && !sankeyQuery.data ? (
+      {hasSectionError("sankey") && !sankeyPayload ? (
         <ReportChartError
           title="Money flow"
-          retrying={sankeyQuery.isFetching}
-          onRetry={() => void sankeyQuery.refetch()}
+          retrying={reportsQuery.isFetching}
+          onRetry={retryReports}
         />
       ) : (
         <MoneyFlowSankeyCard
@@ -390,17 +355,17 @@ export function MoneyCommandReportsWidget({
       )}
 
       <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,24rem),1fr))] gap-6">
-        {overviewQuery.isError && !overviewQuery.data ? (
+        {hasSectionError("overview") && !overview ? (
           <ReportChartError
             title="Monthly income and expenses"
-            retrying={overviewQuery.isFetching}
-            onRetry={() => void overviewQuery.refetch()}
+            retrying={reportsQuery.isFetching}
+            onRetry={retryReports}
           />
         ) : (
           <MonthlyColumnsCard
             cardRef={monthlyColumnsRef}
-            inView={overviewQuery.isSuccess}
-            overviewReady={overviewQuery.isSuccess}
+            inView={overview != null}
+            overviewReady={overview != null}
             overviewColumn={overviewColumn}
             columnHasFlow={columnHasFlow}
             columnExpenseTotal={columnExpenseTotal}
@@ -414,11 +379,11 @@ export function MoneyCommandReportsWidget({
           />
         )}
 
-        {budgetsQuery.isError && !budgetsQuery.data ? (
+        {hasSectionError("budgets") && !budgets ? (
           <ReportChartError
             title="Budget vs actual"
-            retrying={budgetsQuery.isFetching}
-            onRetry={() => void budgetsQuery.refetch()}
+            retrying={reportsQuery.isFetching}
+            onRetry={retryReports}
           />
         ) : (
           <BudgetVsActualCard

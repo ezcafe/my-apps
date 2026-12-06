@@ -45,7 +45,7 @@ import { previewTradeResult } from "@/lib/investment-realized-pnl";
 import { categoriesOfKind } from "@/lib/money-category-ui";
 import { moneyQuickPickChipCls, moneyQuickPickGroupCls } from "@/lib/money-quick-pick-chip-cls";
 import {
-  invalidateMoneyWorkspaceQueries,
+  invalidateLinkedInvestmentActivityQueries,
   moneyFormLookupsQueryOptions,
 } from "@/lib/money-query-options";
 import { toUserFacingMessage } from "@/lib/user-facing-error";
@@ -478,7 +478,7 @@ export function InvestmentOpenCloseForm({
       if (mode === "close") await submitClose();
       else if (mode === "trade") await submitTrade();
       else await submitOpen();
-      await invalidateMoneyWorkspaceQueries(queryClient);
+      await invalidateLinkedInvestmentActivityQueries(queryClient);
     } catch (err) {
       notify.error(
         "Couldn’t save activity",

@@ -3,217 +3,119 @@ import { createECDH, randomBytes } from "node:crypto";
 import { afterEach, describe, it } from "node:test";
 import * as webpush from "web-push";
 import { formatMinor } from "@/lib/format-money";
-import { sendLoanDuePush, type LoanPushDeps } from "@/lib/loans-push-server";
-import type { DueReminderRow } from "@/lib/loans-services/reminders";
+import * as push from "@/lib/loans-push-server";
+import {
+  loanPushSubscriptionDeleteSchema,
+  loanPushSubscriptionSaveSchema,
+} from "@/lib/validators/loans";
 
-const ENV_KEYS = [
-  "VAPID_PUBLIC_KEY",
-  "VAPID_PRIVATE_KEY",
-  "VAPID_SUBJECT",
-] as const;
+const reminder = {
+  scheduleInstallmentId: "inst-1",
+  userSub: "user-1",
+  loanName: "Home Loan",
+  paymentMinor: 125_000,
+  currency: "USD",
+  dueDate: "2026-12-02",
+  loanId: "loan-1",
+};
 
-const originalEnv = Object.fromEntries(
-  ENV_KEYS.map((key) => [key, process.env[key]]),
-) as Record<(typeof ENV_KEYS)[number], string | undefined>;
-
-function restoreVapidEnv() {
-  for (const key of ENV_KEYS) {
-    const prev = originalEnv[key];
-    if (prev === undefined) {
-      delete process.env[key];
-    } else {
-      process.env[key] = prev;
-    }
-  }
-}
-
-function makeReminder(overrides: Partial<DueReminderRow> = {}): DueReminderRow {
+function subscription(endpoint: string) {
+  const ecdh = createECDH("prime256v1");
+  ecdh.generateKeys();
   return {
-    scheduleInstallmentId: "inst-1",
-    userSub: "user-1",
-    loanName: "Home Loan",
-    paymentMinor: 125_000,
-    currency: "USD",
-    dueDate: "2026-12-02",
-    loanId: "loan-1",
-    ...overrides,
+    endpoint,
+    p256dh: ecdh.getPublicKey().toString("base64url"),
+    auth: randomBytes(16).toString("base64url"),
   };
 }
 
-describe("loans-push-server & web-push@4.0.0 ESM", () => {
+const provider = "https://fcm.googleapis.com/wp/example";
+const unapproved = "https://notifications.example.test/subscription";
+
+describe("loan push provider policy", () => {
+  const env = ["VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT"] as const;
+  const originalEnv = env.map((key) => process.env[key]);
+
   afterEach(() => {
-    restoreVapidEnv();
+    env.forEach((key, i) => {
+      const previous = originalEnv[i];
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    });
   });
 
-  it("loads web-push@4.0.0 ESM exports, exercises VAPID/request generation, and imports sendLoanDuePush cleanly", () => {
-    assert.equal(typeof webpush.generateVAPIDKeys, "function");
-    assert.equal(typeof webpush.generateRequestDetails, "function");
-    assert.equal(typeof webpush.setVapidDetails, "function");
-    assert.equal(typeof webpush.sendNotification, "function");
-    assert.equal(typeof sendLoanDuePush, "function");
+  function configureVapid() {
+    const { publicKey, privateKey } = webpush.generateVAPIDKeys();
+    process.env.VAPID_PUBLIC_KEY = publicKey;
+    process.env.VAPID_PRIVATE_KEY = privateKey;
+    process.env.VAPID_SUBJECT = "mailto:loans@example.com";
+  }
 
-    const vapidKeys = webpush.generateVAPIDKeys();
-    assert.ok(vapidKeys.publicKey.length > 0);
-    assert.ok(vapidKeys.privateKey.length > 0);
+  it("validates supported providers on save and allows deleting an older subscription", () => {
+    for (const endpoint of [
+      provider,
+      "https://updates.push.services.mozilla.com/wpush/example",
+      "https://web.push.apple.com/example",
+    ]) {
+      assert.ok(loanPushSubscriptionSaveSchema.safeParse(subscription(endpoint)).success);
+    }
+    for (const endpoint of [
+      unapproved,
+      "http://fcm.googleapis.com/wp/example",
+      "https://fcm.googleapis.com:8443/wp/example",
+      "https://user@fcm.googleapis.com/wp/example",
+      "https://fcm.googleapis.com/wp/example#fragment",
+    ]) {
+      assert.equal(loanPushSubscriptionSaveSchema.safeParse(subscription(endpoint)).success, false);
+    }
+    assert.ok(loanPushSubscriptionDeleteSchema.safeParse({ endpoint: unapproved }).success);
+  });
 
-    const ecdh = createECDH("prime256v1");
-    ecdh.generateKeys();
-    const p256dh = ecdh.getPublicKey().toString("base64url");
-    const auth = randomBytes(16).toString("base64url");
-
-    const details = webpush.generateRequestDetails(
-      {
-        endpoint: "https://push.example.test/sub/123",
-        keys: { p256dh, auth },
-      },
-      JSON.stringify({ title: "Test", body: "Hello" }),
-      {
-        vapidDetails: {
-          subject: "mailto:test@example.com",
-          publicKey: vapidKeys.publicKey,
-          privateKey: vapidKeys.privateKey,
-        },
-      },
+  it("never calls transport for an unapproved stored subscription", async () => {
+    configureVapid();
+    const outcome = await push.deliverLoanDuePush(
+      reminder,
+      subscription(unapproved),
+      async () => assert.fail("unexpected push request"),
     );
-
-    assert.equal(details.method, "POST");
-    assert.equal(details.endpoint, "https://push.example.test/sub/123");
-    assert.equal(typeof details.headers.Authorization, "string");
-    assert.ok(details.headers.Authorization.length > 0);
+    assert.equal(outcome, "terminal");
   });
 
-  it("sendLoanDuePush returns zeros without fetching subscriptions when VAPID env vars are missing", async () => {
-    delete process.env.VAPID_PUBLIC_KEY;
-    delete process.env.VAPID_PRIVATE_KEY;
-    delete process.env.VAPID_SUBJECT;
-
-    let setVapidCalls = 0;
-    let listSubCalls = 0;
-    const deps: LoanPushDeps = {
-      setVapidDetails: () => {
-        setVapidCalls += 1;
-      },
-      sendNotification: async () => ({
-        statusCode: 201,
-        body: "",
-        headers: {},
-      }),
-      listSubscriptions: async () => {
-        listSubCalls += 1;
-        return [];
-      },
-    };
-
-    const missingResult = await sendLoanDuePush(makeReminder(), deps);
-    assert.deepEqual(missingResult, { sent: 0, failed: 0 });
-    assert.equal(setVapidCalls, 0);
-    assert.equal(listSubCalls, 0);
-
-    process.env.VAPID_PUBLIC_KEY = "   ";
-    process.env.VAPID_PRIVATE_KEY = "priv";
-    process.env.VAPID_SUBJECT = "mailto:loans@example.com";
-
-    const blankResult = await sendLoanDuePush(makeReminder(), deps);
-    assert.deepEqual(blankResult, { sent: 0, failed: 0 });
-    assert.equal(setVapidCalls, 0);
-    assert.equal(listSubCalls, 0);
+  it("sends an encrypted payload with VAPID, a request deadline, and redirects disabled", async () => {
+    configureVapid();
+    const outcome = await push.deliverLoanDuePush(reminder, subscription(provider), async (url, options) => {
+      assert.equal(url, provider);
+      assert.equal(options?.method, "POST");
+      assert.equal(options?.redirect, "manual");
+      assert.ok(options?.signal instanceof AbortSignal);
+      const headers = new Headers(options?.headers);
+      assert.ok(headers.get("authorization")?.startsWith("vapid "));
+      assert.equal(headers.get("content-encoding"), "aes128gcm");
+      assert.ok(options?.body instanceof Uint8Array);
+      const raw = Buffer.from(options.body).toString();
+      assert.equal(raw.includes(formatMinor(reminder.paymentMinor, reminder.currency)), false);
+      return new Response(null, { status: 201 });
+    });
+    assert.equal(outcome, "sent");
   });
 
-  it("sendLoanDuePush configures VAPID and returns zeros when user has no subscriptions", async () => {
-    process.env.VAPID_PUBLIC_KEY = "  pub-key  ";
-    process.env.VAPID_PRIVATE_KEY = "  priv-key  ";
-    process.env.VAPID_SUBJECT = "  mailto:loans@example.com  ";
-
-    const vapidCalls: Array<[string, string, string]> = [];
-    const listSubArgs: string[] = [];
-    let sendCalls = 0;
-
-    const deps: LoanPushDeps = {
-      setVapidDetails: (subject, publicKey, privateKey) => {
-        vapidCalls.push([subject, publicKey, privateKey]);
-      },
-      sendNotification: async () => {
-        sendCalls += 1;
-        return { statusCode: 201, body: "", headers: {} };
-      },
-      listSubscriptions: async (userSub) => {
-        listSubArgs.push(userSub);
-        return [];
-      },
-    };
-
-    const result = await sendLoanDuePush(makeReminder(), deps);
-    assert.deepEqual(result, { sent: 0, failed: 0 });
-    assert.deepEqual(vapidCalls, [
-      ["mailto:loans@example.com", "pub-key", "priv-key"],
-    ]);
-    assert.deepEqual(listSubArgs, ["user-1"]);
-    assert.equal(sendCalls, 0);
+  it("treats provider redirects and removed subscriptions as terminal and transient failures as retryable", async () => {
+    configureVapid();
+    for (const status of [302, 404, 410, 413, 429, 503]) {
+      const outcome = await push.deliverLoanDuePush(reminder, subscription(provider), async () =>
+        new Response(null, { status }),
+      );
+      assert.equal(outcome, status === 429 || status === 503 ? "retry" : "terminal");
+    }
   });
 
-  it("sendLoanDuePush formats JSON payload and tallies sent and failed counts", async () => {
-    process.env.VAPID_PUBLIC_KEY = "pub-key";
-    process.env.VAPID_PRIVATE_KEY = "priv-key";
-    process.env.VAPID_SUBJECT = "mailto:loans@example.com";
-
-    const reminder = makeReminder();
-    const sentPayloads: Array<{
-      subscription: webpush.PushSubscription;
-      payload: string | Buffer | null | undefined;
-    }> = [];
-
-    const deps: LoanPushDeps = {
-      setVapidDetails: () => {},
-      listSubscriptions: async () => [
-        {
-          id: "sub-1",
-          userSub: "user-1",
-          endpoint: "https://push.example.test/ok",
-          p256dh: "p256dh-1",
-          auth: "auth-1",
-          createdAt: new Date("2026-12-01T00:00:00Z"),
-        },
-        {
-          id: "sub-2",
-          userSub: "user-1",
-          endpoint: "https://push.example.test/fail",
-          p256dh: "p256dh-2",
-          auth: "auth-2",
-          createdAt: new Date("2026-12-01T00:00:00Z"),
-        },
-      ],
-      sendNotification: async (subscription, payload) => {
-        sentPayloads.push({ subscription, payload });
-        if (subscription.endpoint.endsWith("/fail")) {
-          throw new Error("410 Gone");
-        }
-        return { statusCode: 201, body: "", headers: {} };
-      },
-    };
-
-    const result = await sendLoanDuePush(reminder, deps);
-    assert.deepEqual(result, { sent: 1, failed: 1 });
-    assert.equal(sentPayloads.length, 2);
-
-    const expectedPayload = JSON.stringify({
-      title: "Loan payment due",
-      body: `Home Loan · ${formatMinor(125_000, "USD")} due 2026-12-02`,
-      url: "/loans/loan-1",
-    });
-
-    assert.deepEqual(sentPayloads[0], {
-      subscription: {
-        endpoint: "https://push.example.test/ok",
-        keys: { p256dh: "p256dh-1", auth: "auth-1" },
-      },
-      payload: expectedPayload,
-    });
-    assert.deepEqual(sentPayloads[1], {
-      subscription: {
-        endpoint: "https://push.example.test/fail",
-        keys: { p256dh: "p256dh-2", auth: "auth-2" },
-      },
-      payload: expectedPayload,
-    });
+  it("leaves a delivery retryable when VAPID is missing and does not call transport", async () => {
+    for (const key of env) delete process.env[key];
+    const outcome = await push.deliverLoanDuePush(
+      reminder,
+      subscription(provider),
+      async () => assert.fail("unexpected push request"),
+    );
+    assert.equal(outcome, "retry");
   });
 });
