@@ -202,12 +202,12 @@ function PickerRows({
         <span className="min-w-0 break-words">
           {row.label}
           {row.group && kind === "category" && (
-            <span className={cn("text-xs text-muted", !filterStyle && "block")}>
+            <span className={cn("text-sm text-muted", !filterStyle && "block")}>
               {filterStyle ? ` · ${row.group}` : row.group}
             </span>
           )}
         </span>
-        {row.detail && <span className="text-end text-xs text-muted">{row.detail}</span>}
+        {row.detail && <span className="text-end text-sm text-muted">{row.detail}</span>}
       </div>
     );
   }
@@ -261,7 +261,7 @@ function PickerRows({
               {fixed && <div className="sticky top-0 z-10 bg-muted-surface pb-1">{renderRow(fixed)}</div>}
               {resultGroups.map((group) => (
                 <div key={group.label ?? "results"} role="group" aria-label={group.label} className="pb-1">
-                  {group.label && <div aria-hidden className={cn("px-2 py-1 text-xs font-medium text-muted", kind === "account" && "capitalize")}>{group.label}</div>}
+                  {group.label && <div aria-hidden className={cn("px-2 py-1 text-sm font-medium text-muted", kind === "account" && "capitalize")}>{group.label}</div>}
                   {group.items.map(renderRow)}
                 </div>
               ))}

@@ -17,12 +17,12 @@ import {
 import type { MoneyStreamFiltersProps } from "@/components/money-transaction-stream";
 import { useTheme } from "@/components/theme-provider";
 import {
-  MONEY_REPORT_ACTUALS_CELL,
-  MONEY_REPORT_ACTUALS_GRID,
+  MONEY_COMPACT_SUMMARY_CELL,
+  MONEY_COMPACT_SUMMARY_GRID,
   MoneyReportActualsSkeleton,
   MoneyWidgetReportChartSkeleton,
 } from "@/components/money-analytics-skeleton";
-import { moneySummaryAmountColors } from "@/components/money-ledger-summary-stats";
+import { moneySummaryAmountColors } from "@/lib/money-record-styles";
 import { resolveQueryFilterLabels } from "@/lib/money-active-filter-summary";
 import { buildQuery } from "@/lib/analytics-build-query";
 import { budgetRowsForChart } from "@/lib/analytics-budget-label";
@@ -237,15 +237,15 @@ export function MoneyCommandReportsWidget({
         {summary ? (
           <>
             <AnalyticsPeriodChip fromDate={summary.range.from} toDate={summary.range.to} activeFilters={scopeLabels} dirty={filters?.dirty} />
-            <dl className={MONEY_REPORT_ACTUALS_GRID}>
+            <dl className={MONEY_COMPACT_SUMMARY_GRID}>
               {([
                 ["Income", summary.stats.incomeMinor, amountColors.income],
                 ["Expenses", summary.stats.expenseMinor, amountColors.expense],
                 ["Net cash flow", summary.stats.netMinor, amountColors.net],
               ] as const).map(([label, amount, amountColor]) => (
-                <div key={label} className={MONEY_REPORT_ACTUALS_CELL}>
+                <div key={label} className={MONEY_COMPACT_SUMMARY_CELL}>
                   <dt className="text-sm font-medium text-muted">{label}</dt>
-                  <dd className={cn("mt-1 break-words text-xl font-semibold", amountColor)}>
+                  <dd className={cn("mt-1 break-words text-xl font-semibold tracking-tight", amountColor)}>
                     {formatMinor(amount, currency)}
                   </dd>
                 </div>

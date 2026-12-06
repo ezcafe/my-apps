@@ -3,11 +3,7 @@
 import type { ReactNode } from "react";
 import { AboutDisclosure } from "@/components/ui/about-disclosure";
 import { AnimatedNumber } from "@/components/ui/animated-number";
-import {
-  chartExpenseColor,
-  chartIncomeColor,
-} from "@/components/charts/chart-income-expense-colors";
-import { useTheme } from "@/components/theme-provider";
+import { moneySummaryAmountColors } from "@/lib/money-record-styles";
 import { formatMinor, formatCompactMinor, formatCompactPercent } from "@/lib/format-money";
 import { cn } from "@/lib/cn";
 import { useFormatDate } from "@/lib/format-date";
@@ -76,14 +72,11 @@ export function AnalyticsStats({
   /** When false, period is shown elsewhere (e.g. AnalyticsPeriodChip). */
   showPeriodCaption?: boolean;
 }) {
-  const { resolved, style } = useTheme();
   const { formatPeriod } = useFormatDate();
   const period = formatPeriod(range.from, range.to);
   const mom = expenseMomTrend(column ?? []);
 
-  const incomeColor = chartIncomeColor(resolved, style);
-  const expenseColor = chartExpenseColor(resolved, style);
-  const netColor = stats.netMinor >= 0 ? incomeColor : expenseColor;
+  const amountColors = moneySummaryAmountColors(stats.netMinor);
   const animationKey = `${range.from}-${range.to}`;
 
   const savingsPositive =
@@ -95,12 +88,11 @@ export function AnalyticsStats({
         <p className="truncate text-sm font-medium text-muted">Income</p>
         <p
           title={formatMinor(stats.incomeMinor, currency)}
-          className="mt-1.5 min-w-0 truncate font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
+          className={cn("mt-1.5 min-w-0 truncate font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl", amountColors.income)}
         >
           <AnimatedNumber
             value={stats.incomeMinor}
             format={(n) => formatCompactMinor(Math.round(n), currency)}
-            style={{ color: incomeColor }}
             animationKey={animationKey}
           />
         </p>
@@ -111,12 +103,11 @@ export function AnalyticsStats({
         <p className="truncate text-sm font-medium text-muted">Expenses</p>
         <p
           title={formatMinor(stats.expenseMinor, currency)}
-          className="mt-1.5 min-w-0 truncate font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
+          className={cn("mt-1.5 min-w-0 truncate font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl", amountColors.expense)}
         >
           <AnimatedNumber
             value={stats.expenseMinor}
             format={(n) => formatCompactMinor(Math.round(n), currency)}
-            style={{ color: expenseColor }}
             animationKey={animationKey}
           />
         </p>
@@ -148,12 +139,11 @@ export function AnalyticsStats({
         <p className="truncate text-sm font-medium text-muted">Net</p>
         <p
           title={formatMinor(stats.netMinor, currency)}
-          className="mt-1.5 min-w-0 truncate font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
+          className={cn("mt-1.5 min-w-0 truncate font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl", amountColors.net)}
         >
           <AnimatedNumber
             value={stats.netMinor}
             format={(n) => formatCompactMinor(Math.round(n), currency)}
-            style={{ color: netColor }}
             animationKey={animationKey}
           />
         </p>

@@ -71,12 +71,10 @@ describe("MoneyTransactionsPage unified 2036 stream wiring", () => {
     assert.doesNotMatch(pageSrc, /useMoneyDetailsHeaderActions/);
   });
 
-  it("renders a 2036 hairline summary strip for showStats", () => {
+  it("uses the same compact summary layout in the ledger and its skeleton", () => {
     assert.match(pageSrc, /<MoneyLedgerSummaryStats/);
-    assert.match(
-      summaryStatsSrc,
-      /divide-y divide-border[\s\S]*rounded-\[var\(--radius-md\)\] border border-border bg-surface/,
-    );
+    assert.match(summaryStatsSrc, /className=\{MONEY_COMPACT_SUMMARY_GRID\}/);
+    assert.match(skeletonSrc, /className=\{MONEY_COMPACT_SUMMARY_GRID\}/);
   });
 
   it("uses MoneyTransactionStreamSkeleton instead of MoneyAnalyticsTransactionsTableSkeleton", () => {

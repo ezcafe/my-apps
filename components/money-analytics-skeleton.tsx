@@ -1,3 +1,4 @@
+import { MONEY_FILTER_TRIGGER_LAYOUT } from "@/components/money-widget-filters-button";
 import { MONEY_RECORD_HEADER, MONEY_RECORD_ROW, MONEY_RECORD_SURFACE } from "@/lib/money-record-styles";
 import {
   CHART_CARD_HEIGHT_HALF,
@@ -39,9 +40,9 @@ export function AnalyticsPeriodChipSkeleton({
 } = {}) {
   return (
     <div className="space-y-1" aria-hidden>
-      <Skeleton className="h-4 w-40 max-w-full rounded-[var(--radius-sm)]" />
+      <Skeleton className="h-5 w-40 max-w-full rounded-[var(--radius-sm)]" />
       {dirty ? (
-        <Skeleton className="h-4 w-28 rounded-[var(--radius-sm)]" />
+        <Skeleton className="h-5 w-28 rounded-[var(--radius-sm)]" />
       ) : null}
     </div>
   );
@@ -158,7 +159,7 @@ function AnalyticsChartCardSkeleton({
     >
       <Skeleton className={cn("mb-2 h-6 rounded-[var(--radius-sm)]", titleWidthClass)} />
       <Skeleton
-        className={cn("mb-2 h-4 rounded-[var(--radius-sm)]", descriptionWidthClass)}
+        className={cn("mb-2 h-5 rounded-[var(--radius-sm)]", descriptionWidthClass)}
       />
       <div className={showLegend ? LEGEND_GRID_SKELETON : "min-h-0 flex-1"}>
         {showLegend ? (
@@ -513,16 +514,16 @@ export function MoneyHairlineSummaryStripSkeleton({
 } = {}) {
   return (
     <div
-      className="grid min-w-0 grid-cols-1 divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface sm:grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] sm:divide-x sm:divide-y-0"
+      className={MONEY_COMPACT_SUMMARY_GRID}
       role="status"
       aria-busy="true"
       aria-live="polite"
       aria-label="Loading summary totals"
     >
       {Array.from({ length: slots }, (_, index) => (
-        <div key={`summary-strip-${index}`} className="px-4 py-3" aria-hidden>
-          <Skeleton className="h-4 w-20 rounded-[var(--radius-sm)]" />
-          <Skeleton className="mt-1.5 h-6 w-28 max-w-full rounded-[var(--radius-sm)]" />
+        <div key={`summary-strip-${index}`} className={MONEY_COMPACT_SUMMARY_CELL} aria-hidden>
+          <Skeleton className="h-5 w-20 rounded-[var(--radius-sm)]" />
+          <Skeleton className="mt-1 h-7 w-28 max-w-full rounded-[var(--radius-sm)]" />
         </div>
       ))}
     </div>
@@ -604,8 +605,7 @@ export function MoneyLedgerPageSkeleton({
       aria-live="polite"
       aria-label="Loading ledger page"
     >
-      <AnalyticsPeriodChipSkeleton />
-      {!section ? <MoneyWidgetFiltersButtonSkeleton /> : null}
+      {section ? <AnalyticsPeriodChipSkeleton /> : <MoneyLedgerFilterSkeleton />}
       {showFilters ? <MoneyAnalyticsFiltersBarSkeleton /> : null}
       {showSummaryStats ? <MoneyHairlineSummaryStripSkeleton /> : null}
       {showChart ? <MoneyLedgerTrendSkeleton /> : null}
@@ -683,9 +683,10 @@ export function MoneyCommandCenterSkeleton() {
           </div>
           <Skeleton className="mt-2 h-5 w-32 rounded-[var(--radius-sm)]" />
         </div>
+        <MoneyLedgerFilterSkeleton />
         <MoneyHairlineSummaryStripSkeleton slots={3} />
         <Skeleton className="h-6 w-44 rounded-[var(--radius-sm)]" />
-        <MoneyTransactionStreamSkeleton compact showFilters showScopeCaption />
+        <MoneyTransactionStreamSkeleton compact />
         <Skeleton className="h-5 w-40 rounded-[var(--radius-sm)]" />
       </div>
     </div>
@@ -710,7 +711,7 @@ export function MoneyQuickAddSkeleton({
         </div>
         <Skeleton className="h-8 w-full rounded-[var(--radius-sm)]" />
         <div className="flex flex-wrap gap-2">
-          <Skeleton className="h-12 w-full rounded-full" />
+          <Skeleton className="h-[3.125rem] w-full rounded-[var(--radius-md)]" />
         </div>
       </div>
       {editing ? (
@@ -720,26 +721,35 @@ export function MoneyQuickAddSkeleton({
   );
 }
 
+export function MoneyLedgerFilterSkeleton() {
+  return (
+    <div className="grid gap-3" aria-hidden>
+      <MoneyWidgetFiltersButtonSkeleton />
+      <AnalyticsPeriodChipSkeleton />
+    </div>
+  );
+}
+
 export function MoneyWidgetFiltersButtonSkeleton() {
   return (
-    <div className="flex h-9 w-44 items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-border bg-surface px-2.5">
-      <Skeleton className="h-4 w-28 rounded-[var(--radius-sm)]" />
+    <div className={cn("flex items-center gap-2 rounded-[var(--radius-md)] border border-border bg-secondary", MONEY_FILTER_TRIGGER_LAYOUT)}>
+      <Skeleton className="h-6 w-[7.75rem] rounded-[var(--radius-sm)]" />
       <Skeleton className="size-4 rounded-[var(--radius-sm)]" />
     </div>
   );
 }
 
-export const MONEY_REPORT_ACTUALS_GRID = "grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-px overflow-hidden rounded-[var(--radius-md)] border border-border bg-border";
+export const MONEY_COMPACT_SUMMARY_GRID = "grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-px overflow-hidden rounded-[var(--radius-md)] border border-border bg-border";
 
-export const MONEY_REPORT_ACTUALS_CELL = "min-w-0 bg-surface px-4 py-3";
+export const MONEY_COMPACT_SUMMARY_CELL = "min-w-0 bg-surface px-4 py-3";
 
 export function MoneyReportActualsSkeleton() {
   return (
     <>
       <AnalyticsPeriodChipSkeleton />
-      <div className={MONEY_REPORT_ACTUALS_GRID} role="status" aria-label="Loading actual cash flow">
+      <div className={MONEY_COMPACT_SUMMARY_GRID} role="status" aria-label="Loading actual cash flow">
         {[0, 1, 2].map((i) => (
-          <div key={i} className={MONEY_REPORT_ACTUALS_CELL} aria-hidden>
+          <div key={i} className={MONEY_COMPACT_SUMMARY_CELL} aria-hidden>
             <Skeleton className="h-5 w-20 rounded-[var(--radius-sm)]" />
             <Skeleton className="mt-1 h-7 w-28 max-w-full rounded-[var(--radius-sm)]" />
           </div>

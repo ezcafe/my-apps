@@ -75,13 +75,13 @@ export function Analytics2036Horizon({
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
-            <p className="text-xs font-medium uppercase tracking-wider text-muted">
+            <p className="text-sm font-medium uppercase tracking-wider text-muted">
               Projected Horizon
             </p>
             <p className="font-display text-3xl font-semibold tracking-tight tabular-nums text-foreground">
               {formatCompactMinor(projectedEndMinor, currency)}
             </p>
-            <p className="text-xs text-muted tabular-nums">
+            <p className="text-sm text-muted tabular-nums">
               Current net {netMinor >= 0 ? "+" : ""}
               {formatCompactMinor(netMinor, currency)}
             </p>
@@ -120,7 +120,7 @@ export function Analytics2036Horizon({
         }}
       >
         <div className="rounded-[var(--radius-md)] border border-border bg-surface p-4">
-          <p className="text-xs font-medium text-muted">Cash-Flow Guardrail</p>
+          <p className="text-sm font-medium text-muted">Cash-Flow Guardrail</p>
           <p
             className={cn(
               "mt-1 font-display text-2xl font-semibold tabular-nums",
@@ -133,7 +133,7 @@ export function Analytics2036Horizon({
           >
             {insights.cashFlowGuardrailPct}%
           </p>
-          <p className="mt-1 text-xs text-muted">
+          <p className="mt-1 text-sm text-muted">
             {insights.guardrailStatus === "over"
               ? "Outflow exceeds inflow this period."
               : insights.guardrailStatus === "warn"
@@ -143,18 +143,18 @@ export function Analytics2036Horizon({
         </div>
 
         <div className="rounded-[var(--radius-md)] border border-border bg-surface p-4">
-          <p className="text-xs font-medium text-muted">Debt Velocity</p>
+          <p className="text-sm font-medium text-muted">Debt Velocity</p>
           <p className="mt-1 font-display text-2xl font-semibold text-foreground">
             {insights.debtVelocityLabel}
           </p>
-          <p className="mt-1 text-xs text-muted tabular-nums">
+          <p className="mt-1 text-sm text-muted tabular-nums">
             Net pace {netMinor >= 0 ? "+" : ""}
             {formatCompactMinor(netMinor, currency)} / period
           </p>
         </div>
 
         <div className="rounded-[var(--radius-md)] border border-border bg-surface p-4">
-          <p className="text-xs font-medium text-muted">Portfolio Drift</p>
+          <p className="text-sm font-medium text-muted">Portfolio Drift</p>
           <p
             className={cn(
               "mt-1 font-display text-2xl font-semibold tabular-nums",
@@ -166,7 +166,7 @@ export function Analytics2036Horizon({
             {insights.portfolioDriftPct >= 0 ? "+" : ""}
             {insights.portfolioDriftPct}%
           </p>
-          <p className="mt-1 text-xs text-muted">
+          <p className="mt-1 text-sm text-muted">
             Savings rate vs 20% baseline target.
           </p>
         </div>

@@ -130,7 +130,7 @@ export const BudgetVsActualCard = memo(function BudgetVsActualCard({
       ref={cardRef}
     >
       <h2 className="mb-2 font-display text-lg font-medium">Budget vs actual</h2>
-      <p className="mb-2 text-xs text-muted">
+      <p className="mb-2 text-sm text-muted">
         Spent amount against budget limit for the selected range.
       </p>
       {chartContent}

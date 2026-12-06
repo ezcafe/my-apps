@@ -422,7 +422,15 @@ test("Bills and Savings show summary metrics and explain the export scope", asyn
     await gotoAppPath(page, `/money/${ledger}`);
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("region", { name: "Summary metrics" })).toBeVisible();
-    await page.getByRole("button", { name: /Filters & actions/ }).click();
+    const filterTrigger = page.getByRole("button", { name: /Filters & actions/ });
+    const periodCaption = page.locator('main p[aria-live="polite"]').filter({ hasText: /^Showing / });
+    await expect(periodCaption).toBeVisible();
+    const filterBounds = await filterTrigger.boundingBox();
+    const captionBounds = await periodCaption.boundingBox();
+    expect(filterBounds).not.toBeNull();
+    expect(captionBounds).not.toBeNull();
+    expect(filterBounds!.y + filterBounds!.height).toBeLessThanOrEqual(captionBounds!.y);
+    await filterTrigger.click();
     await expect(page.getByRole("button", { name: "Export all workspace transactions" })).toBeVisible();
   }
 });
@@ -737,4 +745,25 @@ test("Edit transaction uses filter pill and chip styles and keeps choices single
 
   await editor.getByRole("button", { name: "Cancel" }).click();
   expect(writes).toEqual([]);
+});
+
+test("Money keeps the filter trigger and Quick Add labels readable on mobile", async ({ page }) => {
+  test.skip(!hasAuthStorage(), "requires an authenticated Money workspace");
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await gotoAppPath(page, "/money?view=quick-add");
+  const safeToSpend = page.getByText("Daily Safe-to-Spend", { exact: true });
+  await expect(safeToSpend).toHaveCSS("font-size", "14px");
+
+  await gotoAppPath(page, "/money?view=transactions");
+  const filters = page.getByRole("button", { name: /Filters & actions/ });
+  for (const dark of [false, true]) {
+    await page.evaluate((isDark) => {
+      document.documentElement.dataset.style = "quiet";
+      document.documentElement.classList.toggle("dark", isDark);
+    }, dark);
+    await expect(filters).toHaveCSS("min-height", "44px");
+    await expect(filters).toHaveCSS("font-size", "16px");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  }
 });

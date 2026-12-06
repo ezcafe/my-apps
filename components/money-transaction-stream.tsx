@@ -88,7 +88,6 @@ export type MoneyStreamFiltersProps = {
   dirty: boolean;
   activeCount: number;
   canReset?: boolean;
-  hideScopeCaption?: boolean;
   merchants: AnalyticsLookupMerchant[];
   recurrenceTemplates: AnalyticsLookupRecurrence[];
   workspaces: AnalyticsWorkspaceRow[];
@@ -122,6 +121,7 @@ export function MoneyTransactionStream({
   filters,
   onExportCsv,
   beforeRecords,
+  scopeCaption,
   syncEditUrl = false,
   editId: linkedEditId,
   editReturnTo,
@@ -138,6 +138,7 @@ export function MoneyTransactionStream({
   filters?: MoneyStreamFiltersProps;
   onExportCsv?: () => void;
   beforeRecords?: ReactNode;
+  scopeCaption?: ReactNode;
   syncEditUrl?: boolean;
   editId?: string;
   editReturnTo?: string;
@@ -400,7 +401,7 @@ export function MoneyTransactionStream({
   const showFiltersDisclosure = !compact || Boolean(filters);
 
   return (
-    <div ref={viewportRef} className={cn("grid", beforeRecords ? "gap-8" : "gap-6")}>
+    <div ref={viewportRef} className={cn("grid", beforeRecords && !compact ? "gap-8" : "gap-6")}>
       {showFiltersDisclosure ? (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -411,9 +412,9 @@ export function MoneyTransactionStream({
             />
           </div>
 
-          {filters && !filters.hideScopeCaption && (fromDate || toDate || filterLabels.length > 0) ? (
+          {scopeCaption ?? (filters && (fromDate || toDate || filterLabels.length > 0) ? (
             <AnalyticsPeriodChip fromDate={fromDate} toDate={toDate} activeFilters={filterLabels} dirty={filters.dirty} />
-          ) : null}
+          ) : null)}
           {actionsOpen ? (
             <div className="space-y-3 rounded-[var(--radius-md)] border border-border bg-surface p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -424,7 +425,7 @@ export function MoneyTransactionStream({
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Search merchant, note, or account…"
                     aria-label="Search transactions"
-                    className="h-9 rounded-[var(--radius-sm)] px-3 py-1.5 text-sm"
+                    className="min-h-11"
                   />
                 </div>
                 <div

@@ -402,7 +402,7 @@ const appSwitcherIcon: Record<AppSectionKey, AppSectionTabIconId> = {
 
 function MenuSectionLabel({ children }: { children: ReactNode }) {
   return (
-    <p className="px-3 pb-0.5 pt-2 text-xs font-semibold tracking-wide text-muted first:pt-0">
+    <p className="px-3 pb-0.5 pt-2 text-sm font-semibold tracking-wide text-muted first:pt-0">
       {children}
     </p>
   );

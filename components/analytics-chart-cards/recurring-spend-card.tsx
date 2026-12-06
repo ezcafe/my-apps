@@ -85,7 +85,7 @@ export const RecurringSpendCard = memo(function RecurringSpendCard({
       ref={cardRef}
     >
       <h2 className="mb-2 font-display text-lg font-medium">Recurring spend</h2>
-      <p className="mb-2 text-xs text-muted">
+      <p className="mb-2 text-sm text-muted">
         Expenses posted from recurrence templates in this range.
       </p>
       <AnalyticsChartContainer>

@@ -139,7 +139,7 @@ export const MoneyFlowSankeyCard = memo(function MoneyFlowSankeyCard({
           child levels.
         </AboutDisclosure>
       </h2>
-      <p className="mb-2 text-xs text-muted">
+      <p className="mb-2 text-sm text-muted">
         Income in, expenses out — grouped by category for the selected range.
       </p>
       {chartContent}

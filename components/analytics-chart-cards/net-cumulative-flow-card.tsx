@@ -168,14 +168,14 @@ export const NetCumulativeFlowCard = memo(function NetCumulativeFlowCard({
         </AboutDisclosure>
       </h2>
       {overviewLineCompare ? (
-        <p className="mb-2 text-xs text-muted">
+        <p className="mb-2 text-sm text-muted">
           {compareDescription ??
             (lineCompareLabel
               ? `Solid: this month through today. Dashed: ${lineCompareLabel}.`
               : "Solid: this month through today.")}
         </p>
       ) : (
-        <p className="mb-2 text-xs text-muted">
+        <p className="mb-2 text-sm text-muted">
           {description ??
             "Cumulative income minus expenses for the selected range."}
         </p>

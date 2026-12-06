@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:latest
+    image: postgres:18-trixie
     ports:
       - "5432:5432"
     environment:
@@ -15,11 +15,12 @@ services:
       - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
       - ./docker/postgres-role-passwords.sh:/docker-entrypoint-initdb.d/02-role-passwords.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      # The temporary server for init scripts only listens on a Unix socket.
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 5s
       timeout: 5s
       retries: 12
-      start_period: 5s
+      start_period: 60s
 
 volumes:
   money_pg_data:

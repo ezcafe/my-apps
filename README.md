@@ -158,6 +158,15 @@ docker compose --env-file .env ps
 docker compose --env-file .env logs -f app
 ```
 
+On Raspberry Pi OS Lite, check PostgreSQL first if Compose reports that `db` is unhealthy.
+
+```bash
+docker compose --env-file .env logs --tail=100 db
+docker inspect --format 'exit={{.State.ExitCode}} oom={{.State.OOMKilled}}' "$(docker compose --env-file .env ps -aq db)"
+```
+
+The stack uses PostgreSQL 18 and waits for its TCP listener before starting dependent services. If the log reports data from an older PostgreSQL major version, keep the volume and upgrade the cluster or restore a backup into PostgreSQL 18.
+
 Runtime connections use PostgreSQL directly. Host migration tools can use `localhost:5432` (Postgres) or `localhost:6432` (PgBouncer).
 
 Stop:

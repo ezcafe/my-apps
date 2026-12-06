@@ -78,14 +78,14 @@ function HorizonChartInner({
   return (
     <div className="relative select-none">
       {activePoint ? (
-        <div className="mb-2 flex items-center justify-between text-xs text-muted">
+        <div className="mb-2 flex items-center justify-between text-sm text-muted">
           <span>
             {activePoint.label}{" "}
             <span className="text-muted/70">
               ({activePoint.isProjected ? "Projected" : "Actual"})
             </span>
           </span>
-          <span className="font-mono font-medium tabular-nums text-foreground">
+          <span className="font-medium tabular-nums text-foreground">
             {formatCompactMinor(activePoint.valueMinor, currency)}
           </span>
         </div>

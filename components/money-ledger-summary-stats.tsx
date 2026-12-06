@@ -2,8 +2,9 @@
 
 import { useQuery } from "@tanstack/react-query";
 import type { AnalyticsStatCardId } from "@/components/analytics-stats";
-import { MoneyHairlineSummaryStripSkeleton } from "@/components/money-analytics-skeleton";
+import { MONEY_COMPACT_SUMMARY_CELL, MONEY_COMPACT_SUMMARY_GRID, MoneyHairlineSummaryStripSkeleton } from "@/components/money-analytics-skeleton";
 import { cn } from "@/lib/cn";
+import { moneySummaryAmountColors } from "@/lib/money-record-styles";
 import { formatCompactMinor, formatCompactPercent, formatMinor } from "@/lib/format-money";
 import { moneyAnalyticsSummaryQueryOptions } from "@/lib/money-query-options";
 import type { MoneyAnalyticsSummaryPayload } from "@/lib/money-services/analytics";
@@ -13,14 +14,6 @@ const DEFAULT_STRIP_ORDER: readonly AnalyticsStatCardId[] = [
   "net",
   "income",
 ];
-
-export function moneySummaryAmountColors(netMinor: number) {
-  return {
-    income: "text-signal-surplus",
-    expense: "text-signal-debt",
-    net: netMinor >= 0 ? "text-signal-surplus" : "text-signal-debt",
-  };
-}
 
 export function MoneyLedgerSummaryStats({
   filterQuery,
@@ -91,18 +84,18 @@ export function MoneyLedgerSummaryStats({
   };
 
   return (
-    <div className="grid min-w-0 grid-cols-1 divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface sm:grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] sm:divide-x sm:divide-y-0">
+    <div className={MONEY_COMPACT_SUMMARY_GRID}>
       {visibleIds.map((id) => {
         const cell = cells[id];
         return (
-          <div key={id} className="min-w-0 px-4 py-3">
+          <div key={id} className={MONEY_COMPACT_SUMMARY_CELL}>
             <p className="truncate text-sm font-medium text-muted">
               {cell.label}
             </p>
             <p
               title={cell.title}
               className={cn(
-                "mt-1 truncate text-xl font-semibold tracking-tight tabular-nums",
+                "mt-1 break-words text-xl font-semibold tracking-tight",
                 cell.toneClass,
               )}
             >

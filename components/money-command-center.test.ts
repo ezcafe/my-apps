@@ -203,9 +203,10 @@ describe("MoneyCommandCenter 2036 device & craft upgrade", () => {
     assert.match(source, /expanded && "rotate-180"/);
   });
 
-  it("uses fixed size on Filters & actions buttons across Accounts, Categories, and Stream", () => {
+  it("uses the shared touch-friendly Filters & actions button", () => {
     const sharedSrc = readFileSync("components/money-widget-filters-button.tsx", "utf8");
-    assert.match(sharedSrc, /h-9 w-44 shrink-0 items-center justify-between gap-2 whitespace-nowrap/);
+    assert.match(sharedSrc, /min-h-11 w-fit max-w-full/);
+    assert.match(sharedSrc, /<Button/);
     assert.equal(commandCenterSrc.match(/<MoneyWidgetFiltersButton/g)?.length, 2);
     assert.match(streamSrc, /<MoneyWidgetFiltersButton/);
     assert.match(reportsWidgetSrc, /<MoneyWidgetFiltersButton/);

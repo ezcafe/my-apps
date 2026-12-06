@@ -266,7 +266,7 @@ export function MoneyNLInputBar({
           aria-label="Natural language transaction input"
           className="w-full bg-transparent text-lg font-medium tracking-tight text-foreground placeholder:text-muted/70 focus:outline-none"
         />
-        <kbd className="hidden shrink-0 rounded-[var(--radius-sm)] border border-border bg-muted-surface px-1.5 py-0.5 font-mono text-[11px] text-muted sm:inline-block">
+        <kbd className="hidden shrink-0 rounded-[var(--radius-sm)] border border-border bg-muted-surface px-1.5 py-0.5 font-mono text-sm text-muted sm:inline-block">
           ⌘K
         </kbd>
       </div> : null}
@@ -349,7 +349,7 @@ export function MoneyNLInputBar({
         </button>
 
         {parsed.splitHint ? (
-          <span className="inline-flex min-h-8 items-center rounded-[var(--radius-sm)] border border-accent/30 bg-accent/10 px-2.5 py-1 text-xs font-medium text-accent">
+          <span className="inline-flex min-h-8 items-center rounded-[var(--radius-sm)] border border-accent/30 bg-accent/10 px-2.5 py-1 text-sm font-medium text-foreground">
             {parsed.splitHint}
           </span>
         ) : null}
@@ -360,14 +360,14 @@ export function MoneyNLInputBar({
           className="flex flex-wrap items-center gap-1.5"
           aria-label="Suggested matches"
         >
-          <span className="text-[11px] font-medium text-muted">Matches:</span>
+          <span className="text-sm font-medium text-muted">Matches:</span>
           {suggestedCategories.map((cat) => (
             <button
               key={`suggest-cat-${cat.id}`}
               type="button"
               onClick={() => onSelectCategory(cat.id)}
               aria-label={`Suggest category: ${cat.name}`}
-              className="inline-flex min-h-7 items-center gap-1 rounded-[var(--radius-sm)] border border-border bg-muted-surface/60 px-2 py-0.5 text-xs font-medium text-foreground transition-[background-color,border-color,transform] duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring fx-press"
+              className="inline-flex min-h-11 items-center gap-1 rounded-[var(--radius-sm)] border border-border bg-muted-surface/60 px-2 py-0.5 text-sm font-medium text-foreground transition-[background-color,border-color,transform] duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring fx-press"
             >
               <span className="text-muted">Cat</span>
               <span>{cat.name}</span>
@@ -379,7 +379,7 @@ export function MoneyNLInputBar({
               type="button"
               onClick={() => onSelectAccount(acc.id)}
               aria-label={`Suggest account: ${acc.name}`}
-              className="inline-flex min-h-7 items-center gap-1 rounded-[var(--radius-sm)] border border-border bg-muted-surface/60 px-2 py-0.5 text-xs font-medium text-foreground transition-[background-color,border-color,transform] duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring fx-press"
+              className="inline-flex min-h-11 items-center gap-1 rounded-[var(--radius-sm)] border border-border bg-muted-surface/60 px-2 py-0.5 text-sm font-medium text-foreground transition-[background-color,border-color,transform] duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring fx-press"
             >
               <span className="text-muted">Acct</span>
               <span>{acc.name}</span>
@@ -395,7 +395,7 @@ export function MoneyNLInputBar({
           aria-label="Tactile numeric keypad"
         >
           <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="font-mono text-sm font-medium tabular-nums text-foreground">
+            <span className="text-base font-medium tabular-nums text-foreground">
               {amountMajor ? `${symbol}${amountMajor}` : `${symbol}0`}
             </span>
             <div className="flex items-center gap-1.5">
@@ -473,7 +473,7 @@ export function MoneyNLInputBar({
               >
                 ‹
               </button>
-              <span className="min-w-28 text-center text-xs font-medium text-foreground">
+              <span className="min-w-28 text-center text-sm font-medium text-foreground">
                 {monthTitle(calendarView.year, calendarView.monthIndex)}
               </span>
               <button
@@ -490,7 +490,7 @@ export function MoneyNLInputBar({
               </button>
             </div>
           </div>
-          <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-muted">
+          <div className="grid grid-cols-7 gap-1 text-center text-sm font-medium text-muted">
             {CALENDAR_WEEKDAY_LABELS.map((wd) => (
               <span key={wd} className="py-0.5">
                 {wd}
@@ -531,7 +531,7 @@ export function MoneyNLInputBar({
         </div>
       ) : null}
 
-      <div className="flex items-center justify-between gap-3 border-t border-border pt-3 text-xs">
+      <div className="flex items-center justify-between gap-3 border-t border-border pt-3 text-sm">
         <span className="font-medium text-muted">Daily Safe-to-Spend</span>
         <span className={cn("text-right tabular-nums", impactTone)} aria-live="polite">
           {impactText}
@@ -544,10 +544,10 @@ export function MoneyNLInputBar({
           size="md"
           disabled={submitDisabled}
           aria-busy={submitting}
-          className="flex-1 rounded-full"
+          className="flex-1"
         >
           {submitting ? busyLabel : submitLabel}
-          <kbd className="ml-2 hidden rounded bg-accent-foreground/15 px-1.5 py-0.5 font-mono text-[11px] sm:inline-block">
+          <kbd className="ml-2 hidden rounded bg-accent-foreground/15 px-1.5 py-0.5 font-mono text-sm sm:inline-block">
             ⌘↵
           </kbd>
         </Button>

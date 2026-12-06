@@ -24,7 +24,7 @@ import {
   MoneyHairlineSummaryStripSkeleton,
   MoneyLedgerPageSkeleton,
   MoneyLedgerTrendSkeleton,
-  MoneyWidgetFiltersButtonSkeleton,
+  MoneyLedgerFilterSkeleton,
   MoneyTransactionStreamSkeleton,
 } from "@/components/money-analytics-skeleton";
 import { AnalyticsPeriodChip } from "@/components/analytics-period-chip";
@@ -375,6 +375,15 @@ export function MoneyTransactionsPage({
     return <MoneyLedgerPageSkeleton section={isSection} showSummaryStats={showStats} showChart={!isSection && Boolean(preset?.chart)} />;
   }
 
+  const scopeCaption = (
+    <AnalyticsPeriodChip
+      fromDate={applied.fromDate}
+      toDate={applied.toDate}
+      activeFilters={activeFilters}
+      dirty={dirty}
+    />
+  );
+
   return (
     <div
       className={cn(
@@ -382,12 +391,7 @@ export function MoneyTransactionsPage({
         SHELL_DASHBOARD_STACK,
       )}
     >
-      <AnalyticsPeriodChip
-        fromDate={applied.fromDate}
-        toDate={applied.toDate}
-        activeFilters={activeFilters}
-        dirty={dirty}
-      />
+      {isSection ? scopeCaption : null}
 
       {loadError ? (
         <Alert
@@ -428,6 +432,7 @@ export function MoneyTransactionsPage({
           tags={tags}
           currency={defaultCurrency}
           deferFetchUntilVisible={deferFetchUntilVisible}
+          scopeCaption={isSection ? undefined : scopeCaption}
           beforeRecords={!isSection ? (
             <>
               {showStats ? (
@@ -468,7 +473,6 @@ export function MoneyTransactionsPage({
                   dirty,
                   activeCount: canResetFilters ? activeFilters.length : 0,
                   canReset: canResetFilters,
-                  hideScopeCaption: true,
                   merchants,
                   recurrenceTemplates,
                   workspaces,
@@ -482,7 +486,7 @@ export function MoneyTransactionsPage({
         />
       ) : (
         <>
-          {!isSection ? <MoneyWidgetFiltersButtonSkeleton /> : null}
+          {!isSection ? <MoneyLedgerFilterSkeleton /> : null}
           {showStats ? <MoneyHairlineSummaryStripSkeleton /> : null}
           {!isSection && preset?.chart ? <MoneyLedgerTrendSkeleton /> : null}
           <MoneyTransactionStreamSkeleton compact={isSection} showFilters={false} />

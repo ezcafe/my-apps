@@ -66,7 +66,7 @@ export const IncomeVsExpenseCard = memo(function IncomeVsExpenseCard({
       )}
     >
       <h2 className="mb-2 font-display text-lg font-medium">Income vs expenses</h2>
-      <p className="mb-2 text-xs text-muted">Totals for the selected filter range.</p>
+      <p className="mb-2 text-sm text-muted">Totals for the selected filter range.</p>
       <AnalyticsChartContainer>
         {!overviewReady ? (
           <DeferredChartLoading ariaLabel="Loading income versus expenses chart" />

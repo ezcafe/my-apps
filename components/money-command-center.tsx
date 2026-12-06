@@ -28,6 +28,7 @@ import {
 } from "@/components/analytics-filters";
 import {
   MoneyHairlineSummaryStripSkeleton,
+  MoneyLedgerFilterSkeleton,
   MoneyTransactionStreamSkeleton,
   MoneyWidgetReportsSkeleton,
 } from "@/components/money-analytics-skeleton";
@@ -871,21 +872,14 @@ export function MoneyCommandCenter({
           <div className="flex flex-col gap-6">
             {workspaceSyncPending || !activeWorkspaceId ? (
               <>
+                <MoneyLedgerFilterSkeleton />
                 <MoneyHairlineSummaryStripSkeleton slots={3} />
                 <Skeleton className="h-6 w-44 rounded-[var(--radius-sm)]" />
-                <MoneyTransactionStreamSkeleton compact showFilters showScopeCaption />
+                <MoneyTransactionStreamSkeleton compact />
                 <Skeleton className="h-5 w-40 rounded-[var(--radius-sm)]" />
               </>
             ) : (
               <>
-                <MoneyLedgerSummaryStats
-                  filterQuery={homeFilterQuery}
-                  workspaceId={activeWorkspaceId}
-                  currency={defaultCurrency}
-                  enabled={canRunMoneyQueries && workspaceReady}
-                  cardOrder={statCardOrder}
-                />
-                <h2 className="text-base font-semibold text-foreground">Recent transactions</h2>
                 <MoneyTransactionStream
                   filterQuery={homeFilterQuery}
                   activeWorkspaceId={activeWorkspaceId}
@@ -895,6 +889,18 @@ export function MoneyCommandCenter({
                   currency={defaultCurrency}
                   compact
                   filters={streamFiltersProps}
+                  beforeRecords={
+                    <>
+                      <MoneyLedgerSummaryStats
+                        filterQuery={homeFilterQuery}
+                        workspaceId={activeWorkspaceId}
+                        currency={defaultCurrency}
+                        enabled={canRunMoneyQueries && workspaceReady}
+                        cardOrder={statCardOrder}
+                      />
+                      <h2 className="text-base font-semibold text-foreground">Recent transactions</h2>
+                    </>
+                  }
                 />
                 <Link href={moneyHomeUrl("transactions")} className="w-fit text-sm font-medium text-accent underline-offset-4 hover:underline">View all transactions</Link>
               </>
@@ -922,7 +928,7 @@ export function MoneyCommandCenter({
                       onChange={(e) => setAccountsSearch(e.target.value)}
                       placeholder="Search accounts…"
                       aria-label="Search accounts"
-                      className="h-9 rounded-[var(--radius-sm)] px-3 py-1.5 text-sm"
+                      className="min-h-11"
                     />
                   </div>
                   <Link
@@ -1057,7 +1063,7 @@ export function MoneyCommandCenter({
                       onChange={(e) => setCategoriesSearch(e.target.value)}
                       placeholder="Search categories…"
                       aria-label="Search categories"
-                      className="h-9 rounded-[var(--radius-sm)] px-3 py-1.5 text-sm"
+                      className="min-h-11"
                     />
                   </div>
                   <div
