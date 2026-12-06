@@ -8,46 +8,13 @@ import {
   preloadTransactionEditForm,
 } from "@/components/transaction-edit-form-load";
 import { Modal } from "@/components/ui/modal";
-import { MoneyRowPickerSkeleton } from "@/components/money-dashboard-skeleton";
-import { Skeleton } from "@/components/ui/skeleton";
+import { MoneyQuickAddSkeleton } from "@/components/money-analytics-skeleton";
 import { moneyFormLookupsQueryOptions } from "@/lib/money-query-options";
 import { useWorkspaceCurrency } from "@/components/money-workspace-provider";
 
 const TransactionEditForm = dynamic(loadTransactionEditForm, {
   ssr: false,
-  loading: () => (
-    <div className="space-y-4">
-      <div className="divide-y divide-border rounded-[var(--radius-md)] border border-border bg-surface">
-        <div className="space-y-2 p-4">
-          <Skeleton className="h-4 w-12 rounded-[var(--radius-sm)]" />
-          <div className="flex gap-2">
-            <Skeleton className="h-8 w-20 rounded-[var(--radius-sm)]" />
-            <Skeleton className="h-8 w-20 rounded-[var(--radius-sm)]" />
-            <Skeleton className="h-8 w-24 rounded-[var(--radius-sm)]" />
-          </div>
-        </div>
-        <div className="space-y-2 p-4">
-          <Skeleton className="h-4 w-16 rounded-[var(--radius-sm)]" />
-          <Skeleton className="h-12 w-full rounded-[var(--radius-md)]" />
-        </div>
-        <div className="p-4"><MoneyRowPickerSkeleton appearance="filter" legend="Category" /></div>
-        <div className="p-4"><MoneyRowPickerSkeleton appearance="filter" legend="Account" required /></div>
-        <div className="grid gap-1.5 p-4">
-          <Skeleton className="h-4 w-12 rounded-[var(--radius-sm)]" />
-          <Skeleton className="h-11 w-full rounded-[var(--radius-md)]" />
-        </div>
-        <div className="p-4"><MoneyRowPickerSkeleton appearance="filter" legend="Merchant" /></div>
-        <div className="space-y-2 p-4">
-          <Skeleton className="h-4 w-16 rounded-[var(--radius-sm)]" />
-          <Skeleton className="h-24 w-full rounded-[var(--radius-md)]" />
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Skeleton className="h-9 w-32 rounded-[var(--radius-md)]" />
-        <Skeleton className="h-9 w-20 rounded-[var(--radius-md)]" />
-      </div>
-    </div>
-  ),
+  loading: () => <MoneyQuickAddSkeleton editing />,
 });
 
 export function TransactionEditModal({

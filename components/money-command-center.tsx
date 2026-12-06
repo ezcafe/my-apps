@@ -43,13 +43,12 @@ import { useWorkspaceCurrency } from "@/components/money-workspace-provider";
 import { useNotify } from "@/components/notification-provider";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { MoneyRowPicker } from "@/components/money-row-picker";
 import { MoneyChipSelect } from "@/components/money-chip-select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
+import { MoneyTransactionMoreFields } from "@/components/money-transaction-more-fields";
 import { buildQuery } from "@/lib/analytics-build-query";
 import { analyticsFiltersEqual } from "@/lib/analytics-graphql-filters";
 import { cn } from "@/lib/cn";
@@ -164,7 +163,6 @@ export function MoneyCommandCenter({
 
   const [commandInput, setCommandInput] = useState("");
   const quickFormId = useId();
-  const extraFieldsId = useId();
   const quickFormRef = useRef<HTMLFormElement>(null);
   const submitLock = useRef(false);
   const [showDefaultView, setShowDefaultView] = useState(Boolean(location.view));
@@ -195,7 +193,7 @@ export function MoneyCommandCenter({
   const [dateValue, setDateValue] = useState<string>(() =>
     todayLocalDateString(),
   );
-  const [showAllFields, setShowAllFields] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [merchantId, setMerchantId] = useState("");
   const [tagInput, setTagInput] = useState("");
   const [notes, setNotes] = useState<string | null>(null);
@@ -313,7 +311,7 @@ export function MoneyCommandCenter({
   const [merchantPickerOpen, setMerchantPickerOpen] = useState(false);
   const merchantQuery = useQuery({
     ...moneyAnalyticsMerchantLookupsQueryOptions(activeWorkspaceId),
-    enabled: quickAdd && ((showAllFields && merchantPickerOpen) || Boolean(merchantId)) && canRunMoneyQueries && workspaceReady &&
+    enabled: quickAdd && ((moreOpen && merchantPickerOpen) || Boolean(merchantId)) && canRunMoneyQueries && workspaceReady &&
       !workspaceSyncPending && Boolean(activeWorkspaceId),
   });
   const selectedMerchantName = merchantQuery.data?.moneyMerchants.find(
@@ -402,7 +400,7 @@ export function MoneyCommandCenter({
     setOverrideCategoryId(null);
     setOverrideAccountId(null);
     setDateValue(todayLocalDateString());
-    setShowAllFields(false);
+    setMoreOpen(false);
     setMerchantPickerOpen(false);
     setMerchantId("");
     setTagInput("");
@@ -1394,12 +1392,51 @@ export function MoneyCommandCenter({
                 dateValue={dateValue}
                 onChangeDate={setDateValue}
                 onSubmitShortcut={() => quickFormRef.current?.requestSubmit()}
-                showAllFields={showAllFields}
-                onToggleAllFields={() => {
-                  if (showAllFields) setMerchantPickerOpen(false);
-                  setShowAllFields(!showAllFields);
+                moreOpen={moreOpen}
+                onMoreOpenChange={(open) => {
+                  if (!open) setMerchantPickerOpen(false);
+                  setMoreOpen(open);
                 }}
-                extraFieldsId={extraFieldsId}
+                moreDetails={
+                  <MoneyTransactionMoreFields
+                    merchantPicker={{
+                      trigger: selectedMerchantName ?? "No merchant",
+                      triggerLabel: `Merchant: ${selectedMerchantName ?? "No merchant"}`,
+                      open: merchantPickerOpen,
+                      onOpenChange: setMerchantPickerOpen,
+                      selectedId: merchantId,
+                      onSelect: setMerchantId,
+                      emptyMessage: merchantQuery.isError ? "Could not load merchants." : merchantQuery.isFetching ? "Loading merchants…" : "No merchants yet.",
+                      rows: [
+                        { id: "", label: "No merchant" },
+                        ...(merchantQuery.data?.moneyMerchants ?? []).map((merchant) => ({
+                          id: merchant.id, label: merchant.name, usageCount: merchant.usageCount,
+                        })),
+                      ],
+                    }}
+                    tags={
+                      <Field label="Tags" hint="Separate tags with spaces.">
+                        <Input value={tagInput} onChange={(event) => setTagInput(event.target.value)} />
+                      </Field>
+                    }
+                    notes={notes ?? nlParsed.title}
+                    onNotesChange={setNotes}
+                    excluded={excluded}
+                    onExcludedChange={setExcluded}
+                  >
+                    {effectiveKind !== "transfer" ? (
+                      <Field group label="Repeat this transaction">
+                        <MoneyChipSelect value={repeat} onSelect={(choice) => setRepeat(choice as RecurrenceFormCadence | "")}
+                          aria-label="Repeat this transaction"
+                          items={[
+                            { id: "", label: "One time" },
+                            ...getRecurrenceFormCadences().map((cadence) => ({ id: cadence, label: cadenceLabel(cadence) })),
+                          ]}
+                        />
+                      </Field>
+                    ) : null}
+                  </MoneyTransactionMoreFields>
+                }
                 submitting={submittingTx}
                 submitDisabled={submittingTx || !accountReady}
               />
@@ -1414,51 +1451,6 @@ export function MoneyCommandCenter({
                   />
                 </Field>
               ) : null}
-              <div id={extraFieldsId} role="group" aria-label="Details" hidden={!showAllFields}>
-                <div className="grid gap-4 rounded-[var(--radius-md)] border border-border bg-surface p-5">
-                  <Field group label="Merchant">
-                    <MoneyRowPicker
-                      kind="merchant"
-                      label="Merchant"
-                      appearance="filter"
-                      trigger={selectedMerchantName ?? "No merchant"}
-                      triggerLabel={`Merchant: ${selectedMerchantName ?? "No merchant"}`}
-                      open={merchantPickerOpen}
-                      onOpenChange={setMerchantPickerOpen}
-                      selectedId={merchantId}
-                      onSelect={setMerchantId}
-                      emptyMessage={merchantQuery.isError ? "Could not load merchants." : merchantQuery.isFetching ? "Loading merchants…" : "No merchants yet."}
-                      rows={[
-                        { id: "", label: "No merchant" },
-                        ...(merchantQuery.data?.moneyMerchants ?? []).map((merchant) => ({
-                          id: merchant.id, label: merchant.name, usageCount: merchant.usageCount,
-                        })),
-                      ]}
-                    />
-                  </Field>
-                  <Field label="Tags" hint="Separate tags with spaces.">
-                    <Input value={tagInput} onChange={(event) => setTagInput(event.target.value)} />
-                  </Field>
-                  <Field label="Notes">
-                    <Textarea value={notes ?? nlParsed.title} onChange={(event) => setNotes(event.target.value)} rows={3} />
-                  </Field>
-                  <div className="flex items-center gap-2 text-sm text-foreground">
-                    <Checkbox checked={excluded} onChange={() => setExcluded((value) => !value)} ariaLabel="Exclude from Analytics and budget" />
-                    Exclude from Analytics and budget
-                  </div>
-                  {effectiveKind !== "transfer" ? (
-                    <Field group label="Repeat this transaction">
-                      <MoneyChipSelect value={repeat} onSelect={(choice) => setRepeat(choice as RecurrenceFormCadence | "")}
-                        aria-label="Repeat this transaction"
-                        items={[
-                          { id: "", label: "One time" },
-                          ...getRecurrenceFormCadences().map((cadence) => ({ id: cadence, label: cadenceLabel(cadence) })),
-                        ]}
-                      />
-                    </Field>
-                  ) : null}
-                </div>
-              </div>
               {quickError ? <Alert variant="error" title={quickError} /> : null}
             </form>
           </section>

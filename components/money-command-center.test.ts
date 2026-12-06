@@ -286,7 +286,6 @@ it("uses filter styling for Quick Add pickers and the transfer destination", () 
   assert.match(commandCenterSrc, /<MoneyRowPicker kind="account" label="To account"[^>]*appearance="filter"/);
 });
 
-it("places the Quick Add Merchant picker inside Details", () => {
-  assert.doesNotMatch(commandCenterSrc, /merchantPicker=\{\{/);
-  assert.match(commandCenterSrc, /id=\{extraFieldsId\} role="group" aria-label="Details"[\s\S]{0,450}<MoneyRowPicker\s+kind="merchant"/);
+it("places the Quick Add Merchant picker in the shared More panel", () => {
+  assert.match(commandCenterSrc, /moreDetails=\{\s*<MoneyTransactionMoreFields\s+merchantPicker=/);
 });

@@ -107,7 +107,7 @@ describe("MoneyMultiCategoryField", () => {
 });
 
 describe("money form auto-fit grids", () => {
-  it("forces full-span children or single-column hairline sheet so fields cannot pack side-by-side", () => {
+  it("keeps transaction form fields in a single column", () => {
     const files = [
       "components/money-transaction-form.tsx",
       "components/money-dashboard-skeleton.tsx",
@@ -126,8 +126,8 @@ describe("money form auto-fit grids", () => {
     );
     assert.match(
       editSrc,
-      /divide-y divide-border rounded-\[var\(--radius-md\)\] border border-border bg-surface/,
-      "components/transaction-edit-form.tsx should use single-column hairline sheet",
+      /<form[^>]*className="grid min-w-0 gap-6"/,
+      "components/transaction-edit-form.tsx should use a single-column grid",
     );
   });
 });

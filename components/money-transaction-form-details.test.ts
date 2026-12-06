@@ -108,7 +108,7 @@ describe("/money/new skeleton details-off parity", () => {
   });
 });
 
-describe("MoneyTransactionForm recurrence 2036 & TransactionEditForm hairline sheet", () => {
+describe("MoneyTransactionForm recurrence 2036 & shared transaction editor", () => {
   const editFormSrc = readFileSync(
     resolve("components/transaction-edit-form.tsx"),
     "utf8",
@@ -127,30 +127,16 @@ describe("MoneyTransactionForm recurrence 2036 & TransactionEditForm hairline sh
     assert.match(formSrc, /isRecurrenceMode\s*\|\|[\s\S]*Boolean\(instrumentPrefillId\)/);
   });
 
-  it("restyles TransactionEditForm onto max-w-2xl hairline sheet with rounded-[var(--radius-sm)] pills", () => {
+  it("uses the shared transaction toolbar and More fields for editing", () => {
     assert.match(editFormSrc, /max-w-2xl/);
-    assert.doesNotMatch(editFormSrc, /max-w-4xl/);
-    assert.match(
-      editFormSrc,
-      /divide-y divide-border rounded-\[var\(--radius-md\)\] border border-border bg-surface/,
-    );
-    assert.doesNotMatch(editFormSrc, /bg-surface-raised/);
-  });
-
-  it("uses filter-picker styling in inline and standalone transaction edits", () => {
     assert.match(editFormSrc, /<MoneyNLInputBar\s+pickerAppearance="filter"/);
-    for (const kind of ["category", "account", "merchant"]) {
-      assert.match(editFormSrc, new RegExp(`rowPicker="${kind}"\\s+rowPickerAppearance="filter"`));
-    }
+    assert.match(editFormSrc, /moreDetails=\{\s*<MoneyTransactionMoreFields\s+merchantPicker=/);
   });
 
-  it("uses the inline quick-add skeleton for Full edit and keeps the modal skeleton", () => {
-    assert.match(editLazySrc, /<MoneyQuickAddSkeleton editing/);
-    assert.match(editFormSrc, /if \(inline\) return <MoneyQuickAddSkeleton editing/);
+  it("uses the shared toolbar skeleton for inline and modal edits", () => {
+    for (const source of [editLazySrc, editFormSrc, editModalSrc]) {
+      assert.match(source, /<MoneyQuickAddSkeleton editing/);
+    }
     assert.match(editModalSrc, /42rem/);
-    assert.match(
-      editModalSrc,
-      /divide-y divide-border rounded-\[var\(--radius-md\)\] border border-border bg-surface/,
-    );
   });
 });

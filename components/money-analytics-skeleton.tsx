@@ -704,14 +704,13 @@ export function MoneyQuickAddSkeleton({
       <div className="space-y-4 rounded-[var(--radius-md)] border border-border bg-surface p-5">
         {showInput ? <Skeleton className="h-7 w-full rounded-[var(--radius-sm)]" /> : null}
         <div className="flex flex-wrap gap-2">
-          {["w-20", "w-24", "w-24", "w-24", ...(editing ? ["w-24"] : []), "w-24"].map((width, index) => (
+          {["w-20", "w-24", "w-24", "w-24", "w-24", "w-16"].map((width, index) => (
             <Skeleton key={index} className={cn("h-8 rounded-[var(--radius-sm)]", width)} />
           ))}
         </div>
         <Skeleton className="h-8 w-full rounded-[var(--radius-sm)]" />
         <div className="flex flex-wrap gap-2">
-          <Skeleton className="h-10 min-w-24 flex-1 rounded-[var(--radius-md)]" />
-          <Skeleton className="h-10 w-24 rounded-[var(--radius-md)]" />
+          <Skeleton className="h-12 w-full rounded-full" />
         </div>
       </div>
       {editing ? (

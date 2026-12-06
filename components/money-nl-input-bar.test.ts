@@ -68,8 +68,9 @@ describe("MoneyNLInputBar pill labels & inline pickers", () => {
         dateValue: "2026-12-03",
         onChangeDate: () => {},
         onSubmitShortcut: () => {},
-        showAllFields: false,
-        onToggleAllFields: () => {},
+        moreDetails: null,
+        moreOpen: false,
+        onMoreOpenChange: () => {},
         submitting: false,
         submitDisabled: false,
       }),
@@ -80,19 +81,21 @@ describe("MoneyNLInputBar pill labels & inline pickers", () => {
     assert.doesNotMatch(html, />Date:</);
     assert.match(html, />Dining</);
     assert.match(html, />Checking</);
-    assert.match(html, />03\/12\/2026</);
+    assert.match(html, />03\/12\/2026<\/span><\/button><button[^>]*aria-expanded="false"[^>]*>.*?More<\/span>/);
     assert.match(html, /aria-label="Category: Dining"/);
     assert.match(html, /aria-label="Account: Checking"/);
     assert.match(html, /aria-label="Date: 03\/12\/2026"/);
     assert.match(html, /<button[^>]*aria-expanded="false"[^>]*aria-label="Date: 03\/12\/2026"/);
   });
 
-  it("uses mutually-exclusive activePanel state and aria-expanded on all 4 picker pills", () => {
+  it("uses mutually exclusive panels with expanded state on each picker pill", () => {
     assert.match(
       barSrc,
-      /type ActivePanel = "keypad" \| "category" \| "account" \| "merchant" \| "date" \| null/,
+      /type ActivePanel = "keypad" \| "category" \| "account" \| "date" \| "more" \| null/,
     );
-    assert.match(barSrc, /const \[activePanel, setActivePanel\] = useState<ActivePanel>\(null\)/);
+    assert.match(barSrc, /const activePanel = moreOpen \? "more" : pickerPanel/);
+    assert.match(barSrc, /aria-expanded=\{moreOpen\}/);
+    assert.match(barSrc, /aria-label="More details"/);
     assert.doesNotMatch(barSrc, /keypadOpen/);
 
     assert.match(barSrc, /aria-expanded=\{activePanel === "keypad"\}/);
@@ -141,8 +144,9 @@ describe("MoneyNLInputBar pill labels & inline pickers", () => {
         dateValue: "2026-12-03",
         onChangeDate: () => {},
         onSubmitShortcut: () => {},
-        showAllFields: false,
-        onToggleAllFields: () => {},
+        moreDetails: null,
+        moreOpen: false,
+        onMoreOpenChange: () => {},
         submitting: false,
         submitDisabled: false,
       }),

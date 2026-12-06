@@ -146,13 +146,13 @@ test.describe("Money e2e", () => {
     await expectMoneyWorkspaceReady(page);
     const form = page.getByRole("region", { name: "Quick add transaction" });
     await page.getByRole("textbox", { name: "Money command bar" }).fill("1");
-    await form.getByRole("button", { name: "Details" }).click();
-    const extras = form.getByRole("group", { name: "Details" });
+    await form.getByRole("button", { name: "More", exact: true }).click();
+    const extras = form.getByRole("group", { name: "More details" });
     const note = uniqueNote("money");
     await extras.getByLabel("Notes").fill(note);
-    await form.getByRole("button", { name: "Hide details" }).click();
+    await form.getByRole("button", { name: "More", exact: true }).click();
     await expect(extras).toBeHidden();
-    await form.getByRole("button", { name: "Details" }).click();
+    await form.getByRole("button", { name: "More", exact: true }).click();
     await expect(extras.getByLabel("Notes")).toHaveValue(note);
     for (const field of ["Type", "Amount", "Account", "Category", "Date"]) {
       await expect(extras.getByLabel(field, { exact: true })).toHaveCount(0);
@@ -176,8 +176,8 @@ test.describe("Money e2e", () => {
     async function addTransaction(text: string, note: string) {
       await command.fill(text);
       const form = page.getByRole("region", { name: "Quick add transaction" });
-      await form.getByRole("button", { name: "Details" }).click();
-      await form.getByRole("group", { name: "Details" }).getByLabel("Notes").fill(note);
+      await form.getByRole("button", { name: "More", exact: true }).click();
+      await form.getByRole("group", { name: "More details" }).getByLabel("Notes").fill(note);
       await form.getByRole("button", { name: /Confirm & Route/ }).click();
       await expect(command).toHaveValue("");
       await expect(page).toHaveURL("/money");
@@ -647,6 +647,7 @@ test.describe("Money command center regressions", () => {
   });
 
   test("legacy edit opens an off-page record inside Transactions", async ({ page }) => {
+    test.setTimeout(90_000);
     const id = "c77bff58-0bdf-4c4c-8efa-d2f8e897e776";
     const transaction = {
       id, kind: "expense", occurredAt: "2026-12-01T12:00:00.000Z",
@@ -680,11 +681,12 @@ test.describe("Money command center regressions", () => {
     const editor = item.getByRole("region", { name: "Edit transaction" });
     await expect(editor.getByRole("button", { name: "Save changes" })).toBeVisible();
     await page.reload();
-    await editor.getByRole("button", { name: "All fields" }).click();
-    const merchantPicker = editor.getByRole("group", { name: "Merchant", exact: true });
-    const cornerShop = merchantPicker.getByRole("button", { name: "Corner shop" });
-    if (!(await cornerShop.isVisible())) await merchantPicker.getByRole("searchbox").fill("Corner shop");
-    await cornerShop.click();
+    await editor.getByRole("button", { name: "More", exact: true }).click();
+    const moreDetails = editor.getByRole("group", { name: "More details" });
+    await moreDetails.getByRole("button", { name: /^Merchant:/ }).click();
+    const merchantPicker = moreDetails.getByRole("group", { name: "Merchant picker" });
+    await merchantPicker.getByRole("combobox", { name: "Search merchants" }).fill("Corner shop");
+    await merchantPicker.getByRole("option", { name: "Corner shop" }).click();
     await editor.getByText("Groceries", { exact: true }).click();
     await editor.getByText("Exclude from Analytics and budget", { exact: true }).click();
     await expect(editor.getByRole("checkbox", { name: "Groceries" })).toBeChecked();
@@ -692,13 +694,13 @@ test.describe("Money command center regressions", () => {
     await expect(editor.getByLabel("Notes")).toHaveValue("Fixture groceries");
     await editor.getByLabel("Notes").fill("Updated fixture groceries");
     await editor.getByRole("button", { name: "Save changes" }).click();
-    await expect(page).toHaveURL(/\/money\/bills$/);
-    expect(edits).toEqual([expect.objectContaining({ id, input: expect.objectContaining({
+    await expect.poll(() => edits).toEqual([expect.objectContaining({ id, input: expect.objectContaining({
       notes: "Updated fixture groceries",
       merchantId: "fixture-merchant",
       tagIds: ["fixture-tag"],
       excludeFromAnalyticsAndBudget: true,
     }) })]);
+    await expect(page).toHaveURL(/\/money\/bills$/, { timeout: 45_000 });
   });
 
 

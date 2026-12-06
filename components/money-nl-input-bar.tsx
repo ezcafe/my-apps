@@ -1,9 +1,10 @@
 "use client";
 
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { moneyCompactChipCls, moneyKeypadButtonCls } from "@/lib/money-quick-pick-chip-cls";
 import { MoneyRowPicker, type MoneyRowPickerProps } from "@/components/money-row-picker";
+import { MoneyFilterChevron, moneyFilterPillCls, moneyFilterTrayCls, moneyFilterTrayHeaderCls } from "@/components/money-filter-chrome";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { formatMinor, getCurrencySymbol, parseMajorToMinor } from "@/lib/format-money";
@@ -40,7 +41,7 @@ const toolbarButtonCls = "h-11";
 
 const KIND_CYCLE: readonly MoneyFormKind[] = ["expense", "income", "transfer"];
 
-type ActivePanel = "keypad" | "category" | "account" | "merchant" | "date" | null;
+type ActivePanel = "keypad" | "category" | "account" | "date" | "more" | null;
 
 function monthTitle(year: number, monthIndex: number): string {
   return new Intl.DateTimeFormat(undefined, {
@@ -76,13 +77,11 @@ export type MoneyNLInputBarProps = {
   value: string;
   onChange: (next: string) => void;
   hideInput?: boolean;
-  merchantPicker?: Omit<MoneyRowPickerProps, "kind" | "label" | "compact" | "open" | "appearance">;
   pickerAppearance?: MoneyRowPickerProps["appearance"];
   emptyCategoryLabel?: string;
   alwaysSearchAccounts?: boolean;
   submitLabel?: string;
   busyLabel?: string;
-  extraFieldsId?: string;
   parsed: ParsedTransactionNL;
   kind: MoneyFormKind;
   onSelectKind: (kind: MoneyFormKind) => void;
@@ -102,8 +101,9 @@ export type MoneyNLInputBarProps = {
   onChangeDate: (date: string) => void;
   categoryBudgetPct?: number;
   onSubmitShortcut: () => void;
-  showAllFields: boolean;
-  onToggleAllFields: () => void;
+  moreDetails?: ReactNode;
+  moreOpen: boolean;
+  onMoreOpenChange: (open: boolean) => void;
   submitting: boolean;
   submitDisabled: boolean;
 };
@@ -112,13 +112,11 @@ export function MoneyNLInputBar({
   value,
   onChange,
   hideInput = false,
-  merchantPicker,
   pickerAppearance,
   emptyCategoryLabel = "Auto",
   alwaysSearchAccounts,
   submitLabel = "Confirm & Route",
   busyLabel = "Routing…",
-  extraFieldsId,
   parsed,
   kind,
   onSelectKind,
@@ -138,19 +136,20 @@ export function MoneyNLInputBar({
   onChangeDate,
   categoryBudgetPct,
   onSubmitShortcut,
-  showAllFields,
-  onToggleAllFields,
+  moreDetails,
+  moreOpen,
+  onMoreOpenChange,
   submitting,
   submitDisabled,
 }: MoneyNLInputBarProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [activePanel, setActivePanel] = useState<ActivePanel>(null);
+  const moreDetailsId = useId();
+  const [pickerPanel, setPickerPanel] = useState<Exclude<ActivePanel, "more">>(null);
+  const activePanel = moreOpen ? "more" : pickerPanel;
   function changePanel(next: ActivePanel) {
     if (next === activePanel) return;
-    if (activePanel === "merchant" || next === "merchant") {
-      merchantPicker?.onOpenChange?.(next === "merchant");
-    }
-    setActivePanel(next);
+    if (moreOpen !== (next === "more")) onMoreOpenChange(next === "more");
+    setPickerPanel(next === "more" ? null : next);
   }
 
   const togglePanel = (panel: Exclude<ActivePanel, null>) =>
@@ -322,11 +321,6 @@ export function MoneyNLInputBar({
           }))}
         />
 
-        {merchantPicker && (
-          <MoneyRowPicker {...merchantPicker} kind="merchant" label="Merchant" compact appearance={pickerAppearance}
-            open={activePanel === "merchant"} onOpenChange={(open) => changePanel(open ? "merchant" : null)} />
-        )}
-
         <button
           type="button"
           onClick={() => {
@@ -341,6 +335,17 @@ export function MoneyNLInputBar({
           className={moneyCompactChipCls(activePanel === "date")}
         >
           <span>{formattedDate}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => togglePanel("more")}
+          aria-expanded={moreOpen}
+          aria-controls={moreOpen && moreDetails != null ? moreDetailsId : undefined}
+          className={moneyFilterPillCls(moreOpen)}
+        >
+          <span>More</span>
+          <MoneyFilterChevron open={moreOpen} className="text-muted" />
         </button>
 
         {parsed.splitHint ? (
@@ -438,7 +443,7 @@ export function MoneyNLInputBar({
                 type="button"
                 onClick={() => {
                   onChangeDate(toLocalDateString(new Date()));
-                  setActivePanel(null);
+                  changePanel(null);
                 }}
                 className={cn(moneyKeypadButtonCls(effectiveDate === toLocalDateString(new Date())), toolbarButtonCls, "px-2.5")}
               >
@@ -448,7 +453,7 @@ export function MoneyNLInputBar({
                 type="button"
                 onClick={() => {
                   onChangeDate(yesterdayIsoDate());
-                  setActivePanel(null);
+                  changePanel(null);
                 }}
                 className={cn(moneyKeypadButtonCls(effectiveDate === yesterdayIsoDate()), toolbarButtonCls, "px-2.5")}
               >
@@ -502,7 +507,7 @@ export function MoneyNLInputBar({
                   type="button"
                   onClick={() => {
                     onChangeDate(cell.date);
-                    setActivePanel(null);
+                    changePanel(null);
                   }}
                   aria-label={formatDateDDMMYYYY(cell.date)}
                   aria-pressed={selected}
@@ -516,6 +521,13 @@ export function MoneyNLInputBar({
               );
             })}
           </div>
+        </div>
+      ) : null}
+
+      {moreOpen && moreDetails != null ? (
+        <div id={moreDetailsId} role="group" aria-label="More details" className={moneyFilterTrayCls}>
+          <div className={moneyFilterTrayHeaderCls}>More details</div>
+          {moreDetails}
         </div>
       ) : null}
 
@@ -538,16 +550,6 @@ export function MoneyNLInputBar({
           <kbd className="ml-2 hidden rounded bg-accent-foreground/15 px-1.5 py-0.5 font-mono text-[11px] sm:inline-block">
             ⌘↵
           </kbd>
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="md"
-          onClick={onToggleAllFields}
-          aria-expanded={showAllFields}
-          aria-controls={extraFieldsId}
-        >
-          {showAllFields ? "Hide details" : "Details"}
         </Button>
       </div>
     </div>

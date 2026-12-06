@@ -125,8 +125,9 @@ for (const mobile of [false, true]) {
       await expect(account).toBeFocused();
 
       await expect(quickAdd.getByRole("button", { name: /^Merchant:/ })).toHaveCount(0);
-      await quickAdd.getByRole("button", { name: "Details", exact: true }).click();
-      const details = quickAdd.getByRole("group", { name: "Details", exact: true });
+      await quickAdd.getByRole("button", { name: "More", exact: true }).click();
+      const details = quickAdd.getByRole("group", { name: "More details", exact: true });
+      expect(await layoutStyle(quickAdd.getByRole("button", { name: "More", exact: true }))).toEqual(expectedPillStyle);
       const merchant = details.getByRole("button", { name: /^Merchant:/ });
       expect(await layoutStyle(merchant)).toEqual(expectedPillStyle);
       await merchant.click();
@@ -143,14 +144,14 @@ for (const mobile of [false, true]) {
       await merchant.click();
       await expect(merchantPicker.getByRole("option", { name: "Style shop" }))
         .toHaveAttribute("aria-selected", "true");
-      await quickAdd.getByRole("button", { name: "Hide details", exact: true }).click();
+      await quickAdd.getByRole("button", { name: "More", exact: true }).click();
       await expect(merchant).toHaveCount(0);
-      await quickAdd.getByRole("button", { name: "Details", exact: true }).click();
+      await quickAdd.getByRole("button", { name: "More", exact: true }).click();
       await expect(merchant).toHaveAccessibleName("Merchant: Style shop");
       await expect(merchantPicker).toHaveCount(0);
       await merchant.click();
       await merchantPicker.getByRole("option", { name: "No merchant" }).click();
-      await quickAdd.getByRole("button", { name: "Hide details", exact: true }).click();
+      await quickAdd.getByRole("button", { name: "More", exact: true }).click();
     }
   });
 }
@@ -183,7 +184,7 @@ test("Money 2036 keypad, date, and details keep their dashboard styles", async (
   expect(await controlStyle(keypad.getByRole("button", { name: "1", exact: true }))).toEqual(darkDayStyle);
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
 
-  await quickAdd.getByRole("button", { name: "Details" }).click();
+  await quickAdd.getByRole("button", { name: "More", exact: true }).click();
   const inputStyle = await controlStyle(quickAdd.getByRole("textbox", { name: "Tags" }));
 
   await gotoAppPath(page, "/money/settings/categories");
@@ -434,8 +435,20 @@ test("Money overview links directly to Quick Add and the full ledger", async ({ 
   await expect(page).toHaveURL(/view=transactions/);
   await page.getByRole("region", { name: "Money command bar" }).getByRole("link", { name: "Add transaction" }).click();
   await expect(page.getByRole("heading", { name: "Quick add transaction" })).toBeVisible();
-  await page.getByRole("button", { name: "Details", exact: true }).click();
-  await expect(page.getByRole("group", { name: "Details" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const quickAdd = page.getByRole("region", { name: "Quick add transaction" });
+  const more = quickAdd.getByRole("button", { name: "More", exact: true });
+  const details = quickAdd.getByRole("group", { name: "More details" });
+  await expect(quickAdd.getByRole("button", { name: /^Date:/ }).locator("+ button")).toHaveText("More");
+  await more.click();
+  await expect(details).toBeVisible();
+  await details.getByLabel("Notes").fill("Keep this draft");
+  await quickAdd.getByRole("button", { name: /^Amount:/ }).click();
+  await expect(details).toBeHidden();
+  await expect(quickAdd.getByRole("group", { name: "Tactile numeric keypad" })).toBeVisible();
+  await more.click();
+  await expect(details.getByLabel("Notes")).toHaveValue("Keep this draft");
+  await expect(quickAdd.getByRole("group", { name: "Tactile numeric keypad" })).toBeHidden();
 });
 
 test("Money transaction filters stay visible when collapsed and can be cleared from empty results", async ({ page }) => {
@@ -579,8 +592,8 @@ test.describe("Money mobile controls", () => {
     await gotoAppPath(page, "/money?view=quick-add");
     await page.waitForLoadState("networkidle");
     const quickAdd = page.getByRole("region", { name: "Quick add transaction" });
-    await quickAdd.getByRole("button", { name: "Details", exact: true }).click();
-    const merchant = quickAdd.getByRole("group", { name: "Details", exact: true })
+    await quickAdd.getByRole("button", { name: "More", exact: true }).click();
+    const merchant = quickAdd.getByRole("group", { name: "More details", exact: true })
       .getByRole("button", { name: /^Merchant:/ });
     await merchant.click();
     const merchants = quickAdd.getByRole("group", { name: "Merchant picker", exact: true });
@@ -682,6 +695,19 @@ test("Edit transaction uses filter pill and chip styles and keeps choices single
     return [style.minHeight, style.fontSize, style.padding, style.borderRadius];
   });
 
+  const more = editor.getByRole("button", { name: "More", exact: true });
+  const details = editor.getByRole("group", { name: "More details" });
+  const amount = editor.getByRole("button", { name: /^Amount:/ });
+  await expect(editor.getByRole("button", { name: /^Date:/ }).locator("+ button")).toHaveText("More");
+  await amount.click();
+  await expect(editor.getByRole("group", { name: "Tactile numeric keypad" })).toBeVisible();
+  await more.click();
+  await expect(details).toBeVisible();
+  await expect(editor.getByRole("group", { name: "Tactile numeric keypad" })).toBeHidden();
+  await expect(details.getByLabel("Notes")).toHaveValue("Picker styling fixture");
+  await expect(details.getByRole("group", { name: "Tags" })).toBeVisible();
+  await expect(details.getByRole("checkbox", { name: "Exclude from Analytics and budget" })).toBeVisible();
+
   for (const theme of ["light", "dark"]) {
     await page.evaluate((value) => {
       document.documentElement.dataset.style = "2036";
@@ -694,7 +720,8 @@ test("Edit transaction uses filter pill and chip styles and keeps choices single
       ["Category", "No category", "No category"],
       ["Merchant", "Coffee shop", "Coffee shop"],
     ]) {
-      const trigger = editor.getByRole("button", { name: new RegExp(`^${name}:`) });
+      if (name === "Merchant") await more.click();
+      const trigger = (name === "Merchant" ? details : editor).getByRole("button", { name: new RegExp(`^${name}:`) });
       await expect(trigger).toBeVisible();
       expect(await layoutStyle(trigger)).toEqual(expectedPillStyle);
       await trigger.click();

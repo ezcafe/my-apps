@@ -1203,8 +1203,8 @@ export function MoneyTransactionForm({
               }}
               categoryBudgetPct={categoryChipBudgetProgressPct(selectedCategoryId)}
               onSubmitShortcut={() => formRef.current?.requestSubmit()}
-              showAllFields={allFieldsOpen}
-              onToggleAllFields={() => setAllFieldsOpen((v) => !v)}
+              moreOpen={allFieldsOpen}
+              onMoreOpenChange={setAllFieldsOpen}
               submitting={submitting}
               submitDisabled={submitDisabled}
             />
