@@ -109,6 +109,7 @@ export function MoneySettingsBudgetsSection() {
 
   const [budScopeType, setBudScopeType] = useState<BudgetScope>("workspace");
   const [budScopeId, setBudScopeId] = useState("");
+  const [addingBudget, setAddingBudget] = useState(false);
   const [budLimit, setBudLimit] = useState("");
   const [bootstrapErr, setBootstrapErr] = useState<string | null>(null);
 
@@ -288,6 +289,7 @@ export function MoneySettingsBudgetsSection() {
         },
       });
       setBudLimit("");
+      setAddingBudget(false);
       setBudScopeType("workspace");
       setBudScopeId("");
       await loadBudgets();
@@ -398,22 +400,9 @@ export function MoneySettingsBudgetsSection() {
         title="Budgets"
         description="Set a monthly spending cap. One budget per workspace, category, account, or tag. Caps repeat every calendar month."
       >
-        <form className="flex max-w-xl flex-col gap-3" onSubmit={saveBudget}>
-          {scopeSelect(budScopeType, budScopeId, setBudScopeType, setBudScopeId, "new")}
-          <Field label="Monthly limit">
-            <Input
-              placeholder="Monthly limit amount"
-              inputMode="decimal"
-              value={budLimit}
-              onChange={(e) => setBudLimit(e.target.value)}
-            />
-          </Field>
-          <Button type="submit" variant="primary" className="self-start">
-            Save budget
-          </Button>
-        </form>
-        <div className="mt-8 border-t border-border pt-8">
+        <div>
           <h3 className="text-sm font-medium text-foreground">Active budgets</h3>
+          {budgets.length === 0 ? <p className="mt-3 text-sm text-muted">No budgets yet.</p> : (
           <ul className={`mt-3 text-sm text-muted ${MONEY_RECORD_SURFACE} ${MONEY_RECORD_LIST}`}>
             {budgets.map((b) => {
               const overBudget = b.overBudget === true;
@@ -495,7 +484,27 @@ export function MoneySettingsBudgetsSection() {
               );
             })}
           </ul>
+          )}
         </div>
+        <Button type="button" variant="secondary" className="mt-4" aria-expanded={addingBudget} onClick={() => setAddingBudget(!addingBudget)}>
+          {addingBudget ? "Cancel" : "Add budget"}
+        </Button>
+        {addingBudget ? (
+          <form className="mt-4 flex max-w-xl flex-col gap-3" onSubmit={saveBudget}>
+            {scopeSelect(budScopeType, budScopeId, setBudScopeType, setBudScopeId, "new")}
+            <Field label="Monthly limit">
+              <Input
+                placeholder="Monthly limit amount"
+                inputMode="decimal"
+                value={budLimit}
+                onChange={(e) => setBudLimit(e.target.value)}
+              />
+            </Field>
+            <Button type="submit" variant="primary" className="self-start">
+              Save budget
+            </Button>
+          </form>
+        ) : null}
       </SettingsSection>
     </div>
   );

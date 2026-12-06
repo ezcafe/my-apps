@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MoneyNLInputBar } from "@/components/money-nl-input-bar";
+import { MoneyInlineChips } from "@/components/money-inline-chips";
 import { formatDateDDMMYYYY } from "@/lib/money-date-calendar";
 import type { ParsedTransactionNL } from "@/lib/money-nl-parser";
 
@@ -146,4 +147,24 @@ describe("MoneyNLInputBar pill labels & inline pickers", () => {
     assert.match(barSrc, /onSelectCategory\(cat\.id\)/);
     assert.match(barSrc, /onSelectAccount\(acc\.id\)/);
   });
+});
+
+it("uses one height for keypad and calendar toolbar buttons", () => {
+  assert.match(barSrc, /const toolbarButtonCls = "h-11"/);
+  assert.equal((barSrc.match(/toolbarButtonCls/g) ?? []).length, 7);
+});
+
+it("shows only the three highest-usage choices before search", () => {
+  const items = [1, 5, 2, 4, 3].map((usageCount) => ({
+    id: String(usageCount), label: `Choice ${usageCount}`, usageCount,
+  }));
+  const html = renderToStaticMarkup(createElement(MoneyInlineChips, {
+    items: [...items, { id: "", label: "Auto", usageCount: 0 }],
+    selectedIds: ["1"],
+    onSelect: () => {},
+    topThree: true,
+  }));
+  assert.deepEqual([...html.matchAll(/data-money-chip-id="([^"]*)"/g)].map((match) => match[1]), ["5", "4", "3"]);
+  assert.match(html, /\+2 more items available<\/p>.*type="search"/);
+  assert.match(html, /aria-describedby=/);
 });

@@ -58,7 +58,7 @@ const LEDGER_STRUCTURE_LINKS = [
 const AUTOMATION_LINKS = [
   { href: "/money/settings/budgets", label: "Budgets" },
   { href: "/money/settings/rules", label: "Rules" },
-  { href: "/money/settings/recurrence", label: "Recurrence" },
+  { href: "/money/settings/recurrence", label: "Recurring transactions" },
 ] as const;
 
 const LEDGER_MANAGEMENT_LINKS = [

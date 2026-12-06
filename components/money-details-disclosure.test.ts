@@ -119,8 +119,8 @@ describe("/money transactions single Filters & actions disclosure (2036 unified)
     assert.ok(bootIdx >= 0, "bootstrap early-return present");
     const bootBlock = pageSrc.slice(bootIdx, bootIdx + 900);
     assert.ok(
-      bootBlock.includes("<AnalyticsPeriodChipSkeleton"),
-      "period chip in bootstrap skeleton",
+      bootBlock.includes("<MoneyLedgerPageSkeleton"),
+      "reuses the ledger page skeleton that renders the period chip",
     );
     assert.doesNotMatch(bootBlock, /Show more information/);
     assert.doesNotMatch(bootBlock, /MoneyDetailsToggle/);

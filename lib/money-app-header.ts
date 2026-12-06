@@ -30,8 +30,8 @@ const SETTINGS_CHILDREN: Array<{ segment: string; label: string }> = [
   { segment: "tags", label: "Tags" },
   { segment: "rules", label: "Rules" },
   { segment: "budgets", label: "Budgets" },
-  { segment: "recurrence", label: "Recurrence" },
-  { segment: "recurrency", label: "Recurrence" },
+  { segment: "recurrence", label: "Recurring transactions" },
+  { segment: "recurrency", label: "Recurring transactions" },
 ];
 
 function isTabActive(pathname: string, href: string, exact: boolean): boolean {

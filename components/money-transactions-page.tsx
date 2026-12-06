@@ -21,8 +21,10 @@ import {
   type AnalyticsWorkspaceRow,
 } from "@/components/analytics-filters";
 import {
-  AnalyticsPeriodChipSkeleton,
   MoneyHairlineSummaryStripSkeleton,
+  MoneyLedgerPageSkeleton,
+  MoneyLedgerTrendSkeleton,
+  MoneyWidgetFiltersButtonSkeleton,
   MoneyTransactionStreamSkeleton,
 } from "@/components/money-analytics-skeleton";
 import { AnalyticsPeriodChip } from "@/components/analytics-period-chip";
@@ -261,6 +263,7 @@ export function MoneyTransactionsPage({
   }, [preset, accounts, categories, searchParams]);
 
   const dirty = !analyticsFiltersEqual(draft, applied);
+  const canResetFilters = !analyticsFiltersEqual(applied, pageDefaultFilters());
   const filterQuery = useMemo(
     () =>
       preset
@@ -369,18 +372,7 @@ export function MoneyTransactionsPage({
   }, []);
 
   if (!workspaceReady && !bootstrapQuery.data && !bootstrapQuery.error) {
-    return (
-      <div
-        className={cn(
-          !isSection && SHELL_FULL_SPAN,
-          SHELL_DASHBOARD_STACK,
-        )}
-      >
-        <AnalyticsPeriodChipSkeleton />
-        {showStats ? <MoneyHairlineSummaryStripSkeleton /> : null}
-        <MoneyTransactionStreamSkeleton compact={isSection} />
-      </div>
-    );
+    return <MoneyLedgerPageSkeleton section={isSection} showSummaryStats={showStats} showChart={!isSection && Boolean(preset?.chart)} />;
   }
 
   return (
@@ -426,32 +418,6 @@ export function MoneyTransactionsPage({
         />
       ) : null}
 
-      {showStats && lookupsReady && activeWorkspaceId ? (
-        <section aria-label="Summary metrics">
-          <MoneyLedgerSummaryStats
-            filterQuery={filterQuery}
-            workspaceId={activeWorkspaceId}
-            currency={defaultCurrency}
-            enabled={!isFilterPending}
-            cardOrder={statCardOrder}
-          />
-        </section>
-      ) : showStats ? (
-        <MoneyHairlineSummaryStripSkeleton />
-      ) : null}
-
-      {!isSection && preset?.chart && lookupsReady && activeWorkspaceId ? (
-        <section aria-label="Trend chart">
-          <MoneyLedgerTrendCard
-            preset={preset}
-            filterQuery={filterQuery}
-            workspaceId={activeWorkspaceId}
-            defaultCurrency={defaultCurrency}
-            enabled={!isFilterPending}
-          />
-        </section>
-      ) : null}
-
       {lookupsReady && activeWorkspaceId ? (
         <MoneyTransactionStream
           compact={isSection}
@@ -462,6 +428,32 @@ export function MoneyTransactionsPage({
           tags={tags}
           currency={defaultCurrency}
           deferFetchUntilVisible={deferFetchUntilVisible}
+          beforeRecords={!isSection ? (
+            <>
+              {showStats ? (
+                <section aria-label="Summary metrics">
+                  <MoneyLedgerSummaryStats
+                    filterQuery={filterQuery}
+                    workspaceId={activeWorkspaceId}
+                    currency={defaultCurrency}
+                    enabled={!isFilterPending}
+                    cardOrder={statCardOrder}
+                  />
+                </section>
+              ) : null}
+              {!isSection && preset?.chart ? (
+                <section aria-label="Trend chart">
+                  <MoneyLedgerTrendCard
+                    preset={preset}
+                    filterQuery={filterQuery}
+                    workspaceId={activeWorkspaceId}
+                    defaultCurrency={defaultCurrency}
+                    enabled={!isFilterPending}
+                  />
+                </section>
+              ) : null}
+            </>
+          ) : undefined}
           emptyState={preset?.emptyState}
           onExportCsv={!isSection ? handleExportCsv : undefined}
           filters={
@@ -474,7 +466,9 @@ export function MoneyTransactionsPage({
                   onReset: handleReset,
                   applying: isFilterPending,
                   dirty,
-                  activeCount: activeFilters.length,
+                  activeCount: canResetFilters ? activeFilters.length : 0,
+                  canReset: canResetFilters,
+                  hideScopeCaption: true,
                   merchants,
                   recurrenceTemplates,
                   workspaces,
@@ -487,7 +481,12 @@ export function MoneyTransactionsPage({
           }
         />
       ) : (
-        <MoneyTransactionStreamSkeleton compact={isSection} />
+        <>
+          {!isSection ? <MoneyWidgetFiltersButtonSkeleton /> : null}
+          {showStats ? <MoneyHairlineSummaryStripSkeleton /> : null}
+          {!isSection && preset?.chart ? <MoneyLedgerTrendSkeleton /> : null}
+          <MoneyTransactionStreamSkeleton compact={isSection} showFilters={false} />
+        </>
       )}
     </div>
   );

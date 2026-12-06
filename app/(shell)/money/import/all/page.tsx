@@ -8,7 +8,7 @@ export default function MoneyImportAllPage() {
         variant="money"
         className="max-w-none"
         title="Import all Money data"
-        description="Upload a ZIP of Money CSV files (from Export all). Preview, then confirm. Kinds run in dependency order."
+        description="Upload the ZIP from Export all, review which data it contains, then confirm the import."
         previewPath="/api/money/import/all/preview"
         commitPath="/api/money/import/all/commit"
         exportAllHref="/api/money/export/all"

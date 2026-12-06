@@ -158,12 +158,9 @@ describe("MoneyCommandCenter 2036 device & craft upgrade", () => {
     assert.match(commandCenterSrc, /getElementById\("money-command-input"\)/);
   });
 
-  it("adapts quick-jump chip hit targets and kbd hints for coarse pointers", () => {
+  it("adapts quick-jump hit targets and discloses shortcut hints", () => {
     assert.match(commandCenterSrc, /\[@media\(pointer:coarse\)\]:min-h-11/);
-    assert.match(
-      commandCenterSrc,
-      /\[@media\(pointer:coarse\)_and_\(hover:none\)\]:hidden/,
-    );
+    assert.match(commandCenterSrc, /<summary[^>]*>Command shortcuts<\/summary>/);
   });
 
   it("defines P3 oklch, high-contrast, forced-colors, foldable segments, and view-transition rules in globals.css", () => {
@@ -269,4 +266,17 @@ it("keeps empty category sections visible and gives each section its own empty s
   assert.doesNotMatch(widget, /if \(items.length === 0\) return null/);
   assert.match(widget, /No matching income categories/);
   assert.match(widget, /No matching expense categories/);
+});
+
+it("shows actual cash flow before an explicitly labeled estimate", () => {
+  assert.match(reportsWidgetSrc, /Actual cash flow[\s\S]*Cash flow estimate/);
+  assert.doesNotMatch(reportsWidgetSrc, /Debt.Free Horizon|Debt Velocity|Portfolio Drift/);
+  assert.match(reportsWidgetSrc, /Cash flow estimate unavailable/);
+  assert.match(reportsWidgetSrc, /No monthly history/);
+});
+
+it("offers direct entry and describes the recent ledger", () => {
+  assert.match(commandCenterSrc, /Add transaction/);
+  assert.match(commandCenterSrc, /Recent transactions/);
+  assert.match(commandCenterSrc, /View all transactions/);
 });

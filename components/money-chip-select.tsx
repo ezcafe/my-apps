@@ -12,6 +12,7 @@ export function MoneyChipSelect({
   onSelect,
   disabled,
   required,
+  topThree,
 }: {
   id?: string;
   "aria-label": string;
@@ -21,6 +22,7 @@ export function MoneyChipSelect({
   onSelect: (id: string) => void;
   disabled?: boolean;
   required?: boolean;
+  topThree?: boolean;
 }) {
   return (
     <div id={id} className="min-w-0">
@@ -34,6 +36,7 @@ export function MoneyChipSelect({
         }}
         disabled={disabled}
         required={required}
+        topThree={topThree}
       />
     </div>
   );

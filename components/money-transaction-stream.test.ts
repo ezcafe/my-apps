@@ -104,3 +104,8 @@ describe("MoneyTransactionStreamSkeleton & MoneyLedgerPageSkeleton parity", () =
     assert.doesNotMatch(fnBody, /h-9[^>]*rounded-full/);
   });
 });
+
+it("keeps long notes inside the stream and removes the duplicate action", () => {
+  assert.match(streamSrc, /className="grid min-w-0 grid-cols-1 gap-6"/);
+  assert.doesNotMatch(streamSrc, /handleDuplicate/);
+});

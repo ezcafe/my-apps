@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from "react";
 import { MoneyPickerOption } from "@/components/money-picker-panel";
 import { IconSwap } from "@/components/ui/icon-swap";
 import { Input } from "@/components/ui/input";
@@ -9,6 +9,7 @@ import { foldDiacritics } from "@/lib/money-nl-parser";
 import { moneyQuickPickGroupCls } from "@/lib/money-quick-pick-chip-cls";
 import {
   QUICK_PICK_N,
+  topUsageItems,
   visibleMoneyChipItems,
   type UsageRankedItem,
 } from "@/lib/money-usage-quick-pick";
@@ -26,6 +27,7 @@ export function MoneyInlineChips<T extends UsageRankedItem & { disabled?: boolea
   disabled,
   required,
   n = QUICK_PICK_N,
+  topThree = false,
   renderChip,
 }: {
   ariaLabel?: string;
@@ -40,18 +42,25 @@ export function MoneyInlineChips<T extends UsageRankedItem & { disabled?: boolea
   disabled?: boolean;
   required?: boolean;
   n?: number;
+  topThree?: boolean;
   renderChip?: (item: T, selected: boolean) => ReactNode;
 }) {
+  const availabilityId = useId();
   const [query, setQuery] = useState("");
   const [browsing, setBrowsing] = useState(false);
   const groupRef = useRef<HTMLDivElement>(null);
   const activatedChipId = useRef<string | null>(null);
   const fixedIds = [...selectedIds, ...alwaysVisibleIds];
   if (!required) fixedIds.push("");
-  const visible = visibleMoneyChipItems(items, allItems, fixedIds, n);
+  const visible = topThree
+    ? topUsageItems(items.filter((item) => item.id !== ""), 3)
+    : visibleMoneyChipItems(items, allItems, fixedIds, n);
   const visibleIds = new Set(visible.map((item) => item.id));
   const remaining = allItems.filter((item) => !visibleIds.has(item.id));
-  const showSearch = allItems.length > n || remaining.length > 0;
+  const moreCount = topThree
+    ? remaining.filter((item) => item.id !== "" && !item.disabled).length
+    : 0;
+  const showSearch = topThree || allItems.length > n || remaining.length > 0;
   const term = foldDiacritics(query.trim()).toLowerCase();
   const searchName = searchLabel ??
     (ariaLabel ? `Search ${ariaLabel.replace(/^filter by /i, "").toLowerCase()}` : "Search choices");
@@ -67,7 +76,7 @@ export function MoneyInlineChips<T extends UsageRankedItem & { disabled?: boolea
     const { activeElement, body } = group.ownerDocument;
     if (activeElement !== body) return;
 
-    // A selected result moves to the top group, which gives its button a new DOM node.
+    // A result that moves to the top group gets a new DOM node.
     const chip = group.querySelector<HTMLButtonElement>(
       `button[data-money-chip-id="${CSS.escape(id)}"]:enabled`,
     );
@@ -120,12 +129,18 @@ export function MoneyInlineChips<T extends UsageRankedItem & { disabled?: boolea
       ) : allItems.length === 0 ? (
         <p className="text-sm text-muted">{emptyMessage}</p>
       ) : null}
+      {moreCount > 0 ? (
+        <p id={availabilityId} className="text-sm text-muted">
+          +{moreCount} more {moreCount === 1 ? "item" : "items"} available
+        </p>
+      ) : null}
       {showSearch && (
         <div className="grid gap-2" onBlur={stopBrowsing} onFocus={() => setBrowsing(true)}>
           <Input
             type="search"
             disabled={disabled}
             aria-label={searchName}
+            aria-describedby={moreCount > 0 ? availabilityId : undefined}
             placeholder={searchName}
             value={query}
             onChange={(event) => setQuery(event.target.value)}

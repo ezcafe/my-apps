@@ -14,6 +14,14 @@ const DEFAULT_STRIP_ORDER: readonly AnalyticsStatCardId[] = [
   "income",
 ];
 
+export function moneySummaryAmountColors(netMinor: number) {
+  return {
+    income: "text-signal-surplus",
+    expense: "text-signal-debt",
+    net: netMinor >= 0 ? "text-signal-surplus" : "text-signal-debt",
+  };
+}
+
 export function MoneyLedgerSummaryStats({
   filterQuery,
   workspaceId,
@@ -44,6 +52,7 @@ export function MoneyLedgerSummaryStats({
   }
 
   const { stats } = summary;
+  const amountColors = moneySummaryAmountColors(stats.netMinor);
 
   const cells: Record<
     AnalyticsStatCardId,
@@ -53,20 +62,19 @@ export function MoneyLedgerSummaryStats({
       label: "Income",
       value: formatCompactMinor(stats.incomeMinor, currency),
       title: formatMinor(stats.incomeMinor, currency),
-      toneClass: "text-signal-surplus",
+      toneClass: amountColors.income,
     },
     expense: {
       label: "Expenses",
       value: formatCompactMinor(stats.expenseMinor, currency),
       title: formatMinor(stats.expenseMinor, currency),
-      toneClass: "text-signal-debt",
+      toneClass: amountColors.expense,
     },
     net: {
       label: "Net",
       value: formatCompactMinor(stats.netMinor, currency),
       title: formatMinor(stats.netMinor, currency),
-      toneClass:
-        stats.netMinor >= 0 ? "text-signal-surplus" : "text-signal-debt",
+      toneClass: amountColors.net,
     },
     savings: {
       label: "Savings rate",

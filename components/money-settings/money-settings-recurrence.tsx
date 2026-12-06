@@ -31,7 +31,6 @@ import {
 } from "@/lib/money-gql-documents";
 import {
   SettingsSection,
-  SettingsSubsectionHeading,
 } from "@/components/settings/settings-section";
 import { MONEY_CONTENT_PAGE } from "@/lib/money-content-layout";
 import { cadenceLabel, type MoneyCadence } from "@/lib/recurrence";
@@ -245,22 +244,12 @@ export function MoneySettingsRecurrenceSection() {
       ) : null}
       <SettingsSection variant="money"
         id="money-settings-recurrence-page"
-        title="Recurrence"
-        description="Manage existing recurring schedules. New ones are created from Add."
+        title="Recurring transactions"
+        description="Edit, pause, or remove schedules. Use Generate now to create the next entry."
       >
         {recurrent.length === 0 ? (
           <div className="rounded-[var(--radius-md)] border border-border bg-surface px-4 py-4 text-sm leading-6 text-muted">
             <p className="font-medium text-foreground">No recurring transactions yet</p>
-            <p className="mt-2">
-              To add one, open{" "}
-              <Link
-                href="/money?view=quick-add"
-                className="font-medium text-foreground underline decoration-border underline-offset-2 transition-colors duration-150 hover:decoration-foreground"
-              >
-                Add
-              </Link>{" "}
-              and:
-            </p>
             <ol className="mt-2 list-decimal space-y-1 pl-5">
               <li>Enter amount, account, and category.</li>
               <li>Turn on <span className="text-foreground">Repeat this transaction</span>.</li>
@@ -270,16 +259,12 @@ export function MoneySettingsRecurrenceSection() {
               href="/money?view=quick-add"
               className={buttonClassName({ variant: "primary", size: "md", className: "mt-4" })}
             >
-              Go to Add
+              Add transaction
             </Link>
           </div>
         ) : null}
 
-        <div className={recurrent.length === 0 ? "mt-8" : undefined}>
-          <SettingsSubsectionHeading
-            title="Recurring transactions"
-            description="Edit, pause, or remove schedules. Use Generate now to create the next entry immediately."
-          />
+        <div>
           {recurrent.length === 0 ? (
             null
           ) : (

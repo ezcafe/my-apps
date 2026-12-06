@@ -1553,11 +1553,7 @@ export function MoneyCsvImportWizard({
               <span className="font-medium text-foreground">
                 {moneyImportSectionTitle[kind]}
               </span>
-              {" · "}
-              <span className="font-medium text-foreground tabular-nums">
-                {preview.rows.length}
-              </span>{" "}
-              {preview.rows.length === 1 ? "row ready" : "rows ready"}
+
             </p>
           </div>
 
@@ -1637,14 +1633,6 @@ export function MoneyCsvImportWizard({
               >
                 Download error report
               </a>
-            </p>
-          ) : null}
-
-          {preview.rows.length > 0 ? (
-            <p className="text-sm text-foreground">
-              Ready to import{" "}
-              <span className="font-semibold tabular-nums">{preview.rows.length}</span>{" "}
-              {moneyImportSectionTitle[kind].toLowerCase()}.
             </p>
           ) : null}
 

@@ -37,6 +37,8 @@ const KEYPAD_KEYS = [
   "000",
 ] as const;
 
+const toolbarButtonCls = "h-11";
+
 const KIND_CYCLE: readonly MoneyFormKind[] = ["expense", "income", "transfer"];
 
 type ActivePanel = "keypad" | "category" | "account" | "date" | null;
@@ -74,6 +76,7 @@ export type MoneyNLInputBarProps = {
   value: string;
   onChange: (next: string) => void;
   hideInput?: boolean;
+  topThree?: boolean;
   submitLabel?: string;
   busyLabel?: string;
   extraFieldsId?: string;
@@ -106,6 +109,7 @@ export function MoneyNLInputBar({
   value,
   onChange,
   hideInput = false,
+  topThree,
   submitLabel = "Confirm & Route",
   busyLabel = "Routing…",
   extraFieldsId,
@@ -383,7 +387,7 @@ export function MoneyNLInputBar({
               <button
                 type="button"
                 onClick={backspace}
-                className={cn(pillCls, "min-h-11 min-w-11 justify-center")}
+                className={cn(pillCls, toolbarButtonCls, "w-11 justify-center")}
                 aria-label="Backspace"
               >
                 ⌫
@@ -391,7 +395,7 @@ export function MoneyNLInputBar({
               <button
                 type="button"
                 onClick={() => onChangeAmount("")}
-                className={pillCls}
+                className={cn(pillCls, toolbarButtonCls)}
               >
                 Clear
               </button>
@@ -416,6 +420,7 @@ export function MoneyNLInputBar({
         <MoneyPickerPanel role="group" aria-label="Category picker">
           <MoneyInlineChips
             ariaLabel="Categories"
+            topThree={topThree}
             items={[
               ...categories.map((item) => ({ ...item, label: item.name })),
               { id: "", label: "Auto", budgetPct: undefined },
@@ -441,6 +446,7 @@ export function MoneyNLInputBar({
         <MoneyPickerPanel role="group" aria-label="Account picker">
           <MoneyInlineChips
             ariaLabel="Accounts"
+            topThree={topThree}
             items={accounts.map((item) => ({ ...item, label: item.name }))}
             selectedIds={[selectedAccountId]}
             onSelect={(id) => {
@@ -472,7 +478,7 @@ export function MoneyNLInputBar({
                   onChangeDate(toLocalDateString(new Date()));
                   setActivePanel(null);
                 }}
-                className={cn(moneyKeypadButtonCls(effectiveDate === toLocalDateString(new Date())), "px-2.5")}
+                className={cn(moneyKeypadButtonCls(effectiveDate === toLocalDateString(new Date())), toolbarButtonCls, "px-2.5")}
               >
                 Today
               </button>
@@ -482,7 +488,7 @@ export function MoneyNLInputBar({
                   onChangeDate(yesterdayIsoDate());
                   setActivePanel(null);
                 }}
-                className={cn(moneyKeypadButtonCls(effectiveDate === yesterdayIsoDate()), "px-2.5")}
+                className={cn(moneyKeypadButtonCls(effectiveDate === yesterdayIsoDate()), toolbarButtonCls, "px-2.5")}
               >
                 Yesterday
               </button>
@@ -496,7 +502,7 @@ export function MoneyNLInputBar({
                   )
                 }
                 aria-label="Previous month"
-                className={cn(moneyKeypadButtonCls(), "size-11")}
+                className={cn(moneyKeypadButtonCls(), toolbarButtonCls, "w-11")}
               >
                 ‹
               </button>
@@ -511,7 +517,7 @@ export function MoneyNLInputBar({
                   )
                 }
                 aria-label="Next month"
-                className={cn(moneyKeypadButtonCls(), "size-11")}
+                className={cn(moneyKeypadButtonCls(), toolbarButtonCls, "w-11")}
               >
                 ›
               </button>
@@ -579,7 +585,7 @@ export function MoneyNLInputBar({
           aria-expanded={showAllFields}
           aria-controls={extraFieldsId}
         >
-          {showAllFields ? "Hide fields" : "All fields"}
+          {showAllFields ? "Hide details" : "Details"}
         </Button>
       </div>
     </div>

@@ -42,7 +42,8 @@ test.describe("Money 2036 settings and imports", () => {
   }
 });
 
-function controlStyle(locator: Locator) {
+async function controlStyle(locator: Locator) {
+  await expect(locator).toBeVisible();
   return locator.evaluate((element) => {
     const css = getComputedStyle(element);
     return [css.backgroundColor, css.borderRadius, css.borderWidth, css.fontSize, css.paddingBlockStart];
@@ -52,6 +53,15 @@ function controlStyle(locator: Locator) {
 test("Money 2036 account and category pickers and text fields share dashboard styles", async ({ page }) => {
   test.skip(!hasAuthStorage(), "requires an authenticated Money workspace");
   test.setTimeout(180_000);
+  await page.route("**/api/graphql", async (route) => {
+    if (route.request().postDataJSON()?.query?.includes("query MoneyAnalyticsMerchantLookups")) {
+      await route.fulfill({ json: { data: {
+        moneyMerchants: [{ id: "style-shop", name: "Style shop", usageCount: 1 }],
+      } } });
+      return;
+    }
+    await route.fallback();
+  });
   await gotoAppPath(page, "/money");
   await page.waitForLoadState("networkidle");
   await page.getByRole("textbox", { name: "Money command bar" }).fill("250");
@@ -59,6 +69,9 @@ test("Money 2036 account and category pickers and text fields share dashboard st
   await quickAdd.getByRole("button", { name: /^Category:/ }).click();
   const dashboardPicker = quickAdd.getByRole("group", { name: "Category picker" });
   await expect(dashboardPicker).toBeVisible();
+  const option = dashboardPicker.getByRole("button").first();
+  await option.click();
+  await quickAdd.getByRole("button", { name: /^Category:/ }).click();
   const optionStyle = await controlStyle(dashboardPicker.getByRole("button", { pressed: true }).first());
   await quickAdd.getByRole("button", { name: /^Account:/ }).click();
   const accountOption = quickAdd.getByRole("group", { name: "Account picker" }).getByRole("button").first();
@@ -80,7 +93,7 @@ test("Money 2036 account and category pickers and text fields share dashboard st
   expect(await controlStyle(keypad.getByRole("button", { name: "1", exact: true }))).toEqual(darkDayStyle);
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
 
-  await quickAdd.getByRole("button", { name: "All fields" }).click();
+  await quickAdd.getByRole("button", { name: "Details" }).click();
   for (const field of ["Merchant", "Repeat this transaction"]) {
     const option = quickAdd.getByRole("group", { name: field, exact: true }).getByRole("button").first();
     expect((await controlStyle(option)).slice(1)).toEqual(accountStyles.slice(1));
@@ -98,6 +111,7 @@ test("Money 2036 account and category pickers and text fields share dashboard st
 
   await gotoAppPath(page, "/money/settings/budgets");
   await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Add budget", exact: true }).click();
   await page.getByRole("group", { name: "Scope", exact: true }).first()
     .getByRole("button", { name: "Account", exact: true }).click();
   const budgetAccount = page.getByRole("group", { name: "Account", exact: true }).first().getByRole("button").first();
@@ -173,7 +187,7 @@ test.describe("Money 2036 page actions", () => {
     await preview.click();
     await expect(page.getByText("(2 rows)", { exact: true })).toBeVisible();
     await confirm.click();
-    await expect(page.getByText("Import all complete", { exact: true })).toBeVisible();
+    await expect(page.getByText("Import complete", { exact: true })).toBeVisible();
     await expect(confirm).toBeDisabled();
   });
 
@@ -272,4 +286,182 @@ test("Money categories keeps frequent choices above inline search", async ({ pag
   await rare.press("Enter");
   await expect(rare).toHaveAttribute("aria-pressed", "true");
   await expect(rare).toBeFocused();
+});
+
+test("Money ZIP keeps a partial import result visible", async ({ page }) => {
+  test.skip(!hasAuthStorage(), "requires local Money auth state");
+  await page.route("**/api/money/import/all/preview", (route) => route.fulfill({
+    json: { previewId: "partial-preview", presentKinds: ["accounts", "categories", "transactions"] },
+  }));
+  await page.route("**/api/money/import/all/commit", (route) => route.fulfill({
+    json: { committedKinds: ["accounts"], importedCounts: { accounts: 2 }, failedKind: "categories" },
+  }));
+  await gotoAppPath(page, "/money/import/all");
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("ZIP file").setInputFiles({
+    name: "money.zip", mimeType: "application/zip", buffer: Buffer.from("mock ZIP"),
+  });
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await expect(page.getByText("Accounts", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /Confirm import/i }).click();
+  const result = page.getByRole("region", { name: "Import partially completed" });
+  await expect(result).toBeVisible();
+  await expect(result).toContainText("Accounts");
+  await expect(result).toContainText("Categories");
+  await expect(result).toContainText("Transactions");
+});
+
+test("Money settings shows saved lists before creation forms", async ({ page }) => {
+  test.skip(!hasAuthStorage(), "requires local Money auth state");
+  await gotoAppPath(page, "/money/settings/budgets");
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("heading", { name: "Active budgets" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save budget" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Add budget" }).click();
+  await expect(page.getByRole("button", { name: "Save budget" })).toBeVisible();
+
+  await gotoAppPath(page, "/money/settings/rules");
+  await page.waitForLoadState("networkidle");
+  for (const kind of ["expense", "income"]) {
+    await expect(page.getByRole("button", { name: "Save rule" })).toHaveCount(0);
+    await page.getByRole("button", { name: `Add ${kind} rule` }).click();
+    await expect(page.getByRole("button", { name: "Save rule" })).toBeVisible();
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  }
+});
+
+test("Bills and Savings show summary metrics and explain the export scope", async ({ page }) => {
+  test.skip(!hasAuthStorage(), "requires local Money auth state");
+  for (const ledger of ["bills", "savings"]) {
+    await gotoAppPath(page, `/money/${ledger}`);
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("region", { name: "Summary metrics" })).toBeVisible();
+    await page.getByRole("button", { name: /Filters & actions/ }).click();
+    await expect(page.getByRole("button", { name: "Export all workspace transactions" })).toBeVisible();
+  }
+});
+
+test("Money overview links directly to Quick Add and the full ledger", async ({ page }) => {
+  test.skip(!hasAuthStorage(), "requires local Money auth state");
+  await gotoAppPath(page, "/money");
+  await expect(page.getByRole("heading", { name: "Recent transactions" })).toBeVisible();
+  await page.getByRole("link", { name: "View all transactions" }).click();
+  await expect(page).toHaveURL(/view=transactions/);
+  await page.getByRole("region", { name: "Money command bar" }).getByRole("link", { name: "Add transaction" }).click();
+  await expect(page.getByRole("heading", { name: "Quick add transaction" })).toBeVisible();
+  await page.getByRole("button", { name: "Details", exact: true }).click();
+  await expect(page.getByRole("group", { name: "Details" })).toBeVisible();
+});
+
+test("Money transaction filters stay visible when collapsed and can be cleared from empty results", async ({ page }) => {
+  test.skip(!hasAuthStorage(), "requires local Money auth state");
+  await gotoAppPath(page, "/money?view=transactions");
+  await page.waitForLoadState("networkidle");
+  const disclosure = page.getByRole("button", { name: /Filters & actions/ });
+  await disclosure.click();
+  const query = "unlikely-transaction-23814293";
+  await page.getByRole("searchbox", { name: "Search transactions" }).fill(query);
+  await expect(page.getByText(/No matching transactions/)).toBeVisible();
+  await disclosure.click();
+  await expect(page.getByText(`Search · ${query}`, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page.getByText(`Search · ${query}`, { exact: true })).toHaveCount(0);
+});
+
+test("Money Reports keeps actuals visible when a breakdown fails", async ({ page }) => {
+  test.skip(!hasAuthStorage(), "requires local Money auth state");
+  await page.route("**/api/graphql", async (route) => {
+    const query = route.request().postDataJSON()?.query;
+    if (typeof query === "string" && /query MoneyAnalyticsDistribution\b/.test(query)) {
+      await route.fulfill({ json: { errors: [{ message: "Test report failure" }] } });
+      return;
+    }
+    await route.continue();
+  });
+  await gotoAppPath(page, "/money?view=reports");
+  await expect(page.getByRole("region", { name: "Actual cash flow" }).getByText("Net cash flow")).toBeVisible();
+  await expect(page.getByText("Spending by category unavailable")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Retry Spending by category" })).toBeVisible();
+  await expect(page.getByText(/includes partial months/)).toBeVisible();
+});
+
+test.describe("Money mobile controls", () => {
+  test.use({ viewport: { width: 320, height: 800 }, hasTouch: true, isMobile: true });
+  test.skip(!hasAuthStorage(), "requires an authenticated Money workspace");
+
+  test("long notes fit and transaction actions share a row", async ({ page }) => {
+    const notes = "TCH HCM NGO THOI NHIEM HO CHI MINH VN";
+    await page.route("**/api/graphql", async (route) => {
+      if (!route.request().postDataJSON()?.query?.includes("query MoneyTransactions")) return route.fallback();
+      await route.fulfill({ json: { data: { moneyTransactions: {
+        data: [{
+          id: "mobile-note", accountId: "fixture", kind: "expense",
+          amountMinor: 48_000, occurredAt: "2026-12-06T12:00:00.000Z", notes,
+          categoryId: null, merchantId: null, tagIds: [], excludeFromAnalyticsAndBudget: false,
+        }],
+        total: 1, hasMore: false, page: 1, pageSize: 40,
+      } } } });
+    });
+    await gotoAppPath(page, "/money?view=transactions");
+    await page.waitForLoadState("networkidle");
+    const row = page.getByRole("button", { name: new RegExp(notes) });
+    await expect(row).toBeVisible();
+    await row.click();
+    const item = page.getByRole("listitem").filter({ has: row });
+    const edit = item.getByRole("link", { name: "Full edit" });
+    const remove = item.getByRole("button", { name: "Delete", exact: true });
+    await expect(edit).toBeVisible();
+    await expect(remove).toBeVisible();
+    await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
+    const note = row.getByText(notes, { exact: true });
+    await expect(note).toHaveCSS("overflow-wrap", "anywhere");
+    expect(await note.evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(Math.ceil((await note.boundingBox())!.width));
+    const editBox = (await edit.boundingBox())!;
+    const removeBox = (await remove.boundingBox())!;
+    expect.soft(Math.abs(editBox.y + editBox.height / 2 - removeBox.y - removeBox.height / 2)).toBeLessThanOrEqual(1);
+    await expect(item.getByRole("button", { name: "Duplicate" })).toHaveCount(0);
+  });
+
+  test("Quick Add uses three ranked choices and equal-height controls", async ({ page }) => {
+    const items = (label: string) => [1, 5, 2, 4, 3].map((usageCount) => ({
+      id: `${label}-${usageCount}`, name: `${label} ${usageCount}`, usageCount,
+    }));
+    await page.route("**/api/graphql", async (route) => {
+      const query = route.request().postDataJSON()?.query ?? "";
+      if (query.includes("query MoneyAnalyticsMerchantLookups")) {
+        return route.fulfill({ json: { data: { moneyMerchants: items("Shop") } } });
+      }
+      await route.fallback();
+    });
+    await gotoAppPath(page, "/money?view=quick-add");
+    await page.waitForLoadState("networkidle");
+    const quickAdd = page.getByRole("region", { name: "Quick add transaction" });
+    for (const field of ["Account", "Category"]) {
+      const trigger = quickAdd.getByRole("button", { name: new RegExp(`^${field}:`) });
+      await trigger.click();
+      const picker = quickAdd.getByRole("group", { name: `${field} picker`, exact: true });
+      await expect(picker.getByRole("button")).toHaveCount(3);
+      const search = picker.getByRole("searchbox");
+      await search.fill("not a matching choice");
+      await expect(picker.getByRole("status")).toHaveText("No matching choices.");
+      await trigger.click();
+    }
+    await quickAdd.getByRole("button", { name: "Details", exact: true }).click();
+    const merchants = quickAdd.getByRole("group", { name: "Merchant", exact: true });
+    await expect(merchants.getByRole("button")).toHaveText(["Shop 5", "Shop 4", "Shop 3"]);
+    await expect(merchants.getByText("+2 more items available", { exact: true })).toBeVisible();
+    const merchantSearch = merchants.getByRole("searchbox");
+    await expect(merchantSearch).toHaveAccessibleDescription("+2 more items available");
+    await merchantSearch.fill("Shop 1");
+    await merchants.getByRole("button", { name: "Shop 1", exact: true }).click();
+
+    const heights = (group: Locator, labels: string[]) =>
+      Promise.all(labels.map(async (name) => (await group.getByRole("button", { name, exact: true }).boundingBox())!.height));
+    await quickAdd.getByRole("button", { name: /^Amount:/ }).click();
+    const keypad = quickAdd.getByRole("group", { name: "Tactile numeric keypad" });
+    expect.soft(new Set(await heights(keypad, ["Backspace", "Clear"])).size).toBe(1);
+    await quickAdd.getByRole("button", { name: /^Date:/ }).click();
+    const date = quickAdd.getByRole("group", { name: "Date picker" });
+    expect(new Set(await heights(date, ["Today", "Yesterday", "Previous month", "Next month"])).size).toBe(1);
+  });
 });

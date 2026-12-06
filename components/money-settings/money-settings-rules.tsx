@@ -266,6 +266,7 @@ function RulesKindSection({
     [rules, kind],
   );
 
+  const [addingRule, setAddingRule] = useState(false);
   const [ruleName, setRuleName] = useState("");
   const [rulePriority, setRulePriority] = useState(0);
   const [ruleMerchantId, setRuleMerchantId] = useState("");
@@ -373,6 +374,7 @@ function RulesKindSection({
         },
       });
       setRuleName("");
+      setAddingRule(false);
       setRuleMerchantId("");
       setRuleAccountId("");
       setRuleCategoryId("");
@@ -388,62 +390,7 @@ function RulesKindSection({
 
   return (
     <SettingsSection variant="money" id={meta.id} title={meta.title} description={meta.description}>
-      <form className="flex max-w-xl flex-col gap-3" onSubmit={saveRule}>
-        <Field label="Name">
-          <Input
-            placeholder="Rule name"
-            value={ruleName}
-            onChange={(e) => setRuleName(e.target.value)}
-          />
-        </Field>
-        <h4 className="text-sm font-medium text-foreground">
-          When a transaction matches…
-        </h4>
-        <MoneyUsageQuickPick
-          inlineChips
-          legend="Merchant"
-          ariaLabel="Merchant"
-          items={merchantQuickItems}
-          selectedId={ruleMerchantId}
-          onSelect={setRuleMerchantId}
-          otherLabel="Select other merchant"
-          emptyMessage="No merchants yet."
-        />
-        <MoneyUsageQuickPick
-          inlineChips
-          legend="Account"
-          ariaLabel="Account"
-          items={accountQuickItems}
-          selectedId={ruleAccountId}
-          onSelect={setRuleAccountId}
-          otherLabel="Select other account"
-          emptyMessage="No accounts yet."
-        />
-        <h4 className="text-sm font-medium text-foreground">Then set…</h4>
-        <MoneyUsageQuickPick
-          inlineChips
-          legend="Category"
-          ariaLabel="Category"
-          required
-          items={categoryQuickItems}
-          selectedId={ruleCategoryId}
-          onSelect={setRuleCategoryId}
-          otherLabel="Select other category"
-          emptyMessage="No categories yet."
-        />
-        <Field label="Priority" hint="Higher numbers run first when several rules match.">
-          <Input
-            type="number"
-            placeholder="0"
-            value={rulePriority}
-            onChange={(e) => setRulePriority(Number(e.target.value))}
-          />
-        </Field>
-        <Button type="submit" variant="primary" className="self-start">
-          Save rule
-        </Button>
-      </form>
-      <div className="mt-8 border-t border-border pt-8">
+      <div>
         <h3 className="text-sm font-medium text-foreground">Saved {meta.title.toLowerCase()}</h3>
         {visibleRules.length === 0 ? (
           <p className="mt-3 text-sm text-muted">None yet.</p>
@@ -546,6 +493,66 @@ function RulesKindSection({
           </ul>
         )}
       </div>
+      <Button type="button" variant="secondary" className="mt-4" aria-expanded={addingRule} onClick={() => setAddingRule(!addingRule)}>
+        {addingRule ? "Cancel" : `Add ${kind} rule`}
+      </Button>
+      {addingRule ? (
+        <form className="mt-4 flex max-w-xl flex-col gap-3" onSubmit={saveRule}>
+          <Field label="Name">
+            <Input
+              placeholder="Rule name"
+              value={ruleName}
+              onChange={(e) => setRuleName(e.target.value)}
+            />
+          </Field>
+          <h4 className="text-sm font-medium text-foreground">
+            When a transaction matches…
+          </h4>
+          <MoneyUsageQuickPick
+            inlineChips
+            legend="Merchant"
+            ariaLabel="Merchant"
+            items={merchantQuickItems}
+            selectedId={ruleMerchantId}
+            onSelect={setRuleMerchantId}
+            otherLabel="Select other merchant"
+            emptyMessage="No merchants yet."
+          />
+          <MoneyUsageQuickPick
+            inlineChips
+            legend="Account"
+            ariaLabel="Account"
+            items={accountQuickItems}
+            selectedId={ruleAccountId}
+            onSelect={setRuleAccountId}
+            otherLabel="Select other account"
+            emptyMessage="No accounts yet."
+          />
+          <h4 className="text-sm font-medium text-foreground">Then set…</h4>
+          <MoneyUsageQuickPick
+            inlineChips
+            legend="Category"
+            ariaLabel="Category"
+            required
+            items={categoryQuickItems}
+            selectedId={ruleCategoryId}
+            onSelect={setRuleCategoryId}
+            otherLabel="Select other category"
+            emptyMessage="No categories yet."
+          />
+          <Field label="Priority" hint="Higher numbers run first when several rules match.">
+            <Input
+              type="number"
+              placeholder="0"
+              value={rulePriority}
+              onChange={(e) => setRulePriority(Number(e.target.value))}
+            />
+          </Field>
+          <Button type="submit" variant="primary" className="self-start">
+            Save rule
+          </Button>
+        </form>
+      ) : null}
     </SettingsSection>
   );
 }

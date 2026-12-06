@@ -13,6 +13,27 @@ export type ActiveFilterLookups = {
   viewScopeLabel?: string;
 };
 
+export function resolveQueryFilterLabels(
+  params: URLSearchParams,
+  lookups: ActiveFilterLookups,
+): string[] {
+  const recurrence = params.get("recurrence");
+  const kinds = params.getAll("kinds").filter(
+    (value) => value === "expense" || value === "income" || value === "transfer",
+  );
+  return resolveActiveFilterLabels({
+    fromDate: "",
+    toDate: "",
+    kinds,
+    accountIds: params.getAll("accountIds"),
+    categoryIds: params.getAll("categoryIds"),
+    merchantIds: params.getAll("merchantIds"),
+    tagIds: params.getAll("tagIds"),
+    recurrenceSourceIds: params.getAll("recurrenceSourceIds"),
+    recurrence: recurrence === "recurring" || recurrence === "one-time" ? recurrence : "all",
+  }, lookups);
+}
+
 const KIND_LABEL: Record<string, string> = {
   expense: "Spending",
   income: "Income",

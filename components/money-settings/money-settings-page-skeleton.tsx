@@ -104,59 +104,31 @@ export function MoneyCategoriesSkeleton() {
   );
 }
 
+function SavedSettingsRowsSkeleton({ actionWidth }: { actionWidth: string }) {
+  return (
+    <Section>
+      <Skeleton className="h-5 w-36 rounded-[var(--radius-sm)]" />
+      <div className="mt-3 rounded-[var(--radius-md)] border border-border bg-surface px-4 py-3">
+        <Skeleton className="h-5 w-32 rounded-[var(--radius-sm)]" />
+      </div>
+      <Skeleton className={`mt-4 h-[3.125rem] ${actionWidth} rounded-[var(--radius-md)]`} />
+    </Section>
+  );
+}
+
 export function MoneyBudgetsSkeleton() {
   return (
     <SettingsLoadingPage>
-      <Section>
-        <div className="flex max-w-xl flex-col gap-3">
-          <FormField chipWidths={["w-24", "w-24", "w-24", "w-24"]} />
-          <FormField />
-          <Submit />
-        </div>
-        <div className="mt-8 border-t border-border pt-8">
-          <Skeleton className="h-5 w-28 rounded-[var(--radius-sm)]" />
-          <div className="mt-3 rounded-[var(--radius-md)] border border-border bg-surface" />
-        </div>
-      </Section>
+      <SavedSettingsRowsSkeleton actionWidth="w-28" />
     </SettingsLoadingPage>
-  );
-}
-
-function RuleMatchSkeleton() {
-  return (
-    <div className="grid gap-1.5">
-      <Skeleton className="h-5 w-24 rounded-[var(--radius-sm)]" />
-      <MoneyQuickPickGroupSkeleton compact widths={["w-24", "w-24", "w-24"]} />
-    </div>
-  );
-}
-
-function RuleSectionSkeleton() {
-  return (
-    <Section>
-      <div className="flex max-w-xl flex-col gap-3">
-        <FormField />
-        <Skeleton className="h-5 w-48 rounded-[var(--radius-sm)]" />
-        <RuleMatchSkeleton />
-        <RuleMatchSkeleton />
-        <Skeleton className="h-5 w-20 rounded-[var(--radius-sm)]" />
-        <RuleMatchSkeleton />
-        <FormField hint />
-        <Submit />
-      </div>
-      <div className="mt-8 border-t border-border pt-8">
-        <Skeleton className="h-5 w-36 rounded-[var(--radius-sm)]" />
-        <Skeleton className="mt-3 h-5 w-20 rounded-[var(--radius-sm)]" />
-      </div>
-    </Section>
   );
 }
 
 export function MoneyRulesSkeleton() {
   return (
     <SettingsLoadingPage>
-      <RuleSectionSkeleton />
-      <RuleSectionSkeleton />
+      <SavedSettingsRowsSkeleton actionWidth="w-36" />
+      <SavedSettingsRowsSkeleton actionWidth="w-36" />
     </SettingsLoadingPage>
   );
 }
@@ -167,17 +139,12 @@ export function MoneyRecurrenceSkeleton() {
       <Section>
         <div className="rounded-[var(--radius-md)] border border-border bg-surface p-4">
           <Skeleton className="h-6 w-52 max-w-full rounded-[var(--radius-sm)]" />
-          <Skeleton className="mt-2 h-6 w-44 max-w-full rounded-[var(--radius-sm)]" />
           <div className="mt-2 space-y-1 pl-5">
             <Skeleton className="h-6 w-60 max-w-full rounded-[var(--radius-sm)]" />
             <Skeleton className="h-6 w-48 max-w-full rounded-[var(--radius-sm)]" />
             <Skeleton className="h-6 w-64 max-w-full rounded-[var(--radius-sm)]" />
           </div>
           <Skeleton className="mt-4 h-[3.125rem] w-24 rounded-[var(--radius-md)]" />
-        </div>
-        <div className="mt-8 flex items-center justify-between gap-2 border-b border-border/80 pb-3">
-          <Skeleton className="h-6 w-44 rounded-[var(--radius-sm)]" />
-          <Skeleton className="size-6 rounded-[var(--radius-sm)]" />
         </div>
       </Section>
     </SettingsLoadingPage>

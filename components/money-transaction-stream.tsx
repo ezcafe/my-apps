@@ -7,7 +7,7 @@ import { MoneyWidgetFiltersButton } from "@/components/money-widget-filters-butt
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   AnalyticsFiltersValue,
@@ -17,6 +17,8 @@ import type {
   AnalyticsLookupRecurrence,
   AnalyticsWorkspaceRow,
 } from "@/components/analytics-filters";
+import { AnalyticsPeriodChip } from "@/components/analytics-period-chip";
+import { resolveQueryFilterLabels } from "@/lib/money-active-filter-summary";
 import { AnalyticsEmptyState } from "@/components/analytics-empty-state";
 import { MoneyTransactionStreamSkeleton } from "@/components/money-analytics-skeleton";
 import { useNotify } from "@/components/notification-provider";
@@ -41,7 +43,6 @@ import {
 import { moneyFullEditHistoryUrl, moneyHomeUrl, moneyTransactionEditUrl, resolveMoneyEditReturn } from "@/lib/money-home-url";
 import { MONEY_COLD_INSIGHTS_TRANSACTIONS_EMPTY } from "@/lib/money-cold-path-copy";
 import {
-  MONEY_TRANSACTION_CREATE_MUTATION,
   MONEY_TRANSACTION_DELETE_MUTATION,
   MONEY_TRANSACTION_UPDATE_MUTATION,
 } from "@/lib/money-gql-documents";
@@ -86,6 +87,8 @@ export type MoneyStreamFiltersProps = {
   applying: boolean;
   dirty: boolean;
   activeCount: number;
+  canReset?: boolean;
+  hideScopeCaption?: boolean;
   merchants: AnalyticsLookupMerchant[];
   recurrenceTemplates: AnalyticsLookupRecurrence[];
   workspaces: AnalyticsWorkspaceRow[];
@@ -118,6 +121,7 @@ export function MoneyTransactionStream({
   emptyState,
   filters,
   onExportCsv,
+  beforeRecords,
   syncEditUrl = false,
   editId: linkedEditId,
   editReturnTo,
@@ -133,6 +137,7 @@ export function MoneyTransactionStream({
   emptyState?: MoneyLedgerEmptyState;
   filters?: MoneyStreamFiltersProps;
   onExportCsv?: () => void;
+  beforeRecords?: ReactNode;
   syncEditUrl?: boolean;
   editId?: string;
   editReturnTo?: string;
@@ -177,7 +182,14 @@ export function MoneyTransactionStream({
     else window.history.pushState(null, "", href);
   };
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [page, setPage] = useState(1);
+  const currentPageScope = JSON.stringify([activeWorkspaceId, filterQuery]);
+  const [pageScope, setPageScope] = useState(currentPageScope);
+  const [requestedPage, setPage] = useState(1);
+  const page = pageScope === currentPageScope ? requestedPage : 1;
+  if (pageScope !== currentPageScope) {
+    setPageScope(currentPageScope);
+    setPage(1);
+  }
   const [actionsOpen, setActionsOpen] = useState(false);
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
@@ -293,31 +305,6 @@ export function MoneyTransactionStream({
     }
   };
 
-  const handleDuplicate = async (row: (typeof enrichedRows)[number]) => {
-    try {
-      setBusyId(row.id);
-      await moneyGraphQLRequest(MONEY_TRANSACTION_CREATE_MUTATION, {
-        input: {
-          accountId: row.accountId,
-          kind: row.kind,
-          amountMinor: row.amountMinor,
-          occurredAt: new Date().toISOString(),
-          categoryId: row.categoryId,
-          merchantId: row.merchantId,
-          notes: row.notes,
-          tagIds: row.tagIds,
-          excludeFromAnalyticsAndBudget: row.excludeFromAnalyticsAndBudget,
-        },
-      });
-      await invalidateMoneyWorkspaceQueries(queryClient);
-      notify.success("Duplicated", "Added a copy for today.");
-    } catch (err: unknown) {
-      notify.error("Duplicate failed", toUserFacingMessage(err, "Try again."));
-    } finally {
-      setBusyId(null);
-    }
-  };
-
   const confirmDelete = async () => {
     if (!deleteConfirm) return;
     if (deleteConfirm.mode === "single") {
@@ -392,14 +379,28 @@ export function MoneyTransactionStream({
   const loadErr = queryErrorMessage(transactionsQuery.error);
   const disclosureBadgeCount =
     (filters?.activeCount ?? 0) +
-    (selectedIds.size > 0 ? selectedIds.size : 0) +
     (search.trim() ? 1 : 0) +
     (mode !== "all" ? 1 : 0);
+
+  const filterParams = new URLSearchParams(filterQuery);
+  const filterLabels = resolveQueryFilterLabels(filterParams, {
+    accounts,
+    categories,
+    tags,
+    merchants: filters?.merchants,
+    recurrenceTemplates: filters?.recurrenceTemplates,
+    viewScopeLabel: compact && filters ? "Spending accounts" : undefined,
+  });
+  if (search.trim()) filterLabels.push(`Search · ${search.trim()}`);
+  if (mode !== "all") filterLabels.push(STREAM_MODES.find((item) => item.id === mode)?.label ?? mode);
+  const fromDate = filterParams.get("from") ?? "";
+  const toDate = filterParams.get("to") ?? "";
+  const canClear = disclosureBadgeCount > 0 || filters?.canReset;
 
   const showFiltersDisclosure = !compact || Boolean(filters);
 
   return (
-    <div ref={viewportRef} className="grid gap-6">
+    <div ref={viewportRef} className={cn("grid", beforeRecords ? "gap-8" : "gap-6")}>
       {showFiltersDisclosure ? (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -410,6 +411,9 @@ export function MoneyTransactionStream({
             />
           </div>
 
+          {filters && !filters.hideScopeCaption && (fromDate || toDate || filterLabels.length > 0) ? (
+            <AnalyticsPeriodChip fromDate={fromDate} toDate={toDate} activeFilters={filterLabels} dirty={filters.dirty} />
+          ) : null}
           {actionsOpen ? (
             <div className="space-y-3 rounded-[var(--radius-md)] border border-border bg-surface p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -503,7 +507,7 @@ export function MoneyTransactionStream({
                           onClick={onExportCsv}
                           className="fx-press inline-flex min-h-9 items-center rounded-[var(--radius-sm)] px-2.5 text-sm font-medium text-muted transition-colors hover:text-foreground"
                         >
-                          Export
+                          Export all workspace transactions
                         </button>
                       ) : null}
                     </>
@@ -533,7 +537,7 @@ export function MoneyTransactionStream({
                       className="min-h-9"
                       onClick={onExportCsv}
                     >
-                      Export CSV
+                      Export all workspace transactions
                     </Button>
                   ) : null}
                 </div>
@@ -542,6 +546,8 @@ export function MoneyTransactionStream({
           ) : null}
         </div>
       ) : null}
+
+      {beforeRecords}
 
       {loadErr ? (
         <Alert variant="error" title="Couldn’t load stream" description={loadErr} />
@@ -557,6 +563,18 @@ export function MoneyTransactionStream({
 
       {transactionsQuery.isLoading && !editQuery.data ? (
         <MoneyTransactionStreamSkeleton compact={compact} showFilters={false} />
+      ) : groups.length === 0 && (loadErr || !transactionsQuery.isSuccess) ? null
+      : groups.length === 0 && canClear ? (
+        <div className="grid justify-items-start gap-2">
+          <p role="status" className="text-sm text-muted">
+            {transactionsQuery.data?.hasMore || page > 1 ? "No matching transactions on this page" : "No matching transactions"}
+          </p>
+          <Button type="button" variant="secondary" onClick={() => {
+            setSearch("");
+            setMode("all");
+            filters?.onReset();
+          }}>Clear filters</Button>
+        </div>
       ) : groups.length === 0 ? (
         <AnalyticsEmptyState
           title={emptyState?.title ?? MONEY_COLD_INSIGHTS_TRANSACTIONS_EMPTY.title}
@@ -572,7 +590,7 @@ export function MoneyTransactionStream({
           }
         />
       ) : (
-        <div className="grid gap-6">
+        <div className="grid min-w-0 grid-cols-1 gap-6">
           {groups.map((group) => (
             <section key={group.dateKey} aria-label={group.label} className={MONEY_RECORD_SURFACE}>
               <header className={cn(MONEY_RECORD_HEADER, "sticky top-0 z-10 flex items-center justify-between backdrop-blur-sm")}>
@@ -641,11 +659,11 @@ export function MoneyTransactionStream({
                               style={{ backgroundColor: dotColor }}
                               aria-hidden
                             />
-                            <span className="truncate text-sm font-medium text-foreground">
+                            <span className="min-w-0 [overflow-wrap:anywhere] text-sm font-medium text-foreground">
                               {title}
                             </span>
                             {row.accountName ? (
-                              <span className="hidden shrink-0 rounded-[var(--radius-sm)] bg-muted-surface px-2 py-0.5 text-sm text-muted sm:inline-block">
+                              <span className="hidden max-w-[40%] shrink-0 truncate rounded-[var(--radius-sm)] bg-muted-surface px-2 py-0.5 text-sm text-muted sm:inline-block">
                                 {row.accountName}
                               </span>
                             ) : null}
@@ -673,15 +691,15 @@ export function MoneyTransactionStream({
                       <div
                         inert={!isExpanded}
                         className={cn(
-                          "grid transition-[grid-template-rows,opacity] duration-200 motion-reduce:transition-none",
+                          "grid min-w-0 grid-cols-1 transition-[grid-template-rows,opacity] duration-200 motion-reduce:transition-none",
                           isExpanded
                             ? "mt-3 grid-rows-[1fr] opacity-100"
                             : "grid-rows-[0fr] opacity-0",
                         )}
                       >
-                        <div className="overflow-hidden">
+                        <div className="min-w-0 overflow-hidden">
                           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-sm">
-                            <div className="flex flex-wrap items-center gap-2">
+                            <div className="min-w-0">
                               {kindCategories.length > 0 ? (
                                 <MoneyChipSelect
                                   aria-label="Quick category"
@@ -699,15 +717,8 @@ export function MoneyTransactionStream({
                                   ]}
                                 />
                               ) : null}
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                disabled={isBusy}
-                                onClick={() => void handleDuplicate(row)}
-                              >
-                                Duplicate
-                              </Button>
+                            </div>
+                            <div className="ml-auto flex shrink-0 items-center gap-2">
                               <Button
                                 type="button"
                                 size="sm"
@@ -724,14 +735,16 @@ export function MoneyTransactionStream({
                               >
                                 Delete
                               </Button>
+                              {!isEditing ? (
+                                <Link
+                                  href={moneyTransactionEditUrl(row.id, rowEditReturnTo)}
+                                  onClick={(event) => openEdit(event, row.id)}
+                                  className="inline-flex min-h-9 items-center whitespace-nowrap text-sm font-medium text-accent underline-offset-2 hover:underline"
+                                >
+                                  Full edit
+                                </Link>
+                              ) : null}
                             </div>
-                            {!isEditing ? <Link
-                              href={moneyTransactionEditUrl(row.id, rowEditReturnTo)}
-                              onClick={(event) => openEdit(event, row.id)}
-                              className="text-sm font-medium text-accent underline-offset-2 hover:underline"
-                            >
-                              Full edit
-                            </Link> : null}
                           </div>
                           {isEditing ? (
                             <section className="mt-6 border-t border-border pt-6" aria-label="Edit transaction">

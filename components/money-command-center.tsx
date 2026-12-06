@@ -67,7 +67,6 @@ import {
   MONEY_TRANSACTION_CREATE_MUTATION,
 } from "@/lib/money-gql-documents";
 import {
-  defaultFiltersForLedgerPreset,
   mergeLedgerPresetQuery,
   MONEY_LEDGER_SPENDING,
   moneyLedgerStatCardOrder,
@@ -314,16 +313,18 @@ export function MoneyCommandCenter({
     enabled: quickAdd && showAllFields && canRunMoneyQueries && workspaceReady &&
       !workspaceSyncPending && Boolean(activeWorkspaceId),
   });
+  const selectedMerchantName = merchantQuery.data?.moneyMerchants.find(
+    (merchant) => merchant.id === merchantId,
+  )?.name;
 
-  const homeFilterQuery = useMemo(() => {
-    const base = defaultFiltersForLedgerPreset(
-      MONEY_LEDGER_SPENDING,
-      accounts,
-      categories,
-    );
-    return mergeLedgerPresetQuery(buildQuery(base), MONEY_LEDGER_SPENDING);
-  }, [accounts, categories]);
+  const homeFilterQuery = useMemo(
+    () => mergeLedgerPresetQuery(buildQuery(applied), MONEY_LEDGER_SPENDING),
+    [applied],
+  );
 
+  const commandExample = defaultCurrency === "VND"
+    ? "Lunch 50k"
+    : defaultCurrency === "USD" ? "Lunch $18" : "Lunch 18";
   const monthFilterQuery = useMemo(
     () => buildQuery(defaultAnalyticsFilters()),
     [],
@@ -654,7 +655,7 @@ export function MoneyCommandCenter({
       if (tagNames.length) body.tagNames = tagNames;
       if (excluded) body.excludeFromAnalyticsAndBudget = true;
       if (repeat && ledgerKind !== "transfer") {
-        const merchantName = merchantQuery.data?.moneyMerchants.find((m) => m.id === merchantId)?.name;
+        const merchantName = selectedMerchantName;
         const name = savedNotes || merchantName || categoryForDraft?.name || "Recurring transaction";
         body.recurrence = { cadence: repeat, name: name.slice(0, 200) };
       }
@@ -715,6 +716,7 @@ export function MoneyCommandCenter({
       applying: isFilterPending,
       dirty,
       activeCount: activeFilterCount,
+      canReset: !analyticsFiltersEqual(applied, defaultAnalyticsFilters()),
       merchants,
       recurrenceTemplates,
       workspaces,
@@ -727,6 +729,7 @@ export function MoneyCommandCenter({
     }),
     [
       activeFilterCount,
+      applied,
       dirty,
       draft,
       handleApplyFilters,
@@ -804,7 +807,7 @@ export function MoneyCommandCenter({
               value={commandInput}
               onChange={(e) => handleSetCommand(e.target.value)}
               onKeyDown={handleCommandKeyDown}
-              placeholder="Type a command (a, c, t, r, s) or add a transaction (e.g. Lunch $18)..."
+              placeholder={`Try ${commandExample}`}
               aria-label="Money command bar"
               className="h-full flex-1 border-0! bg-transparent! py-0! pl-2.5! pr-0! focus-visible:ring-0!"
             />
@@ -824,6 +827,9 @@ export function MoneyCommandCenter({
           </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Link href={moneyHomeUrl("quick-add")} className="fx-press inline-flex min-h-9 items-center rounded-[var(--radius-sm)] bg-accent px-3 py-1.5 text-sm font-medium text-accent-foreground [@media(pointer:coarse)]:min-h-11">
+              Add transaction
+            </Link>
             {QUICK_JUMP_CHIPS.map((chip) => {
               const active = isChipActive(chip.id);
               return (
@@ -843,20 +849,14 @@ export function MoneyCommandCenter({
                   )}
                 >
                   <span>{chip.label}</span>
-                  <kbd
-                    className={cn(
-                      "rounded-[var(--radius-sm)] px-1.5 py-0.5 text-sm font-normal [@media(pointer:coarse)_and_(hover:none)]:hidden",
-                      active
-                        ? "bg-accent-foreground/15 text-accent-foreground"
-                        : "bg-surface text-muted",
-                    )}
-                  >
-                    {chip.shortcut}
-                  </kbd>
                 </button>
               );
             })}
           </div>
+          <details className="mt-2 text-sm text-muted">
+            <summary className="w-fit cursor-pointer">Command shortcuts</summary>
+            <p className="mt-1">{QUICK_JUMP_CHIPS.map(({ shortcut, label }) => `${shortcut} · ${label}`).join(" / ")}</p>
+          </details>
         </section>
 
         {/* Active Mode Content */}
@@ -870,7 +870,9 @@ export function MoneyCommandCenter({
             {workspaceSyncPending || !activeWorkspaceId ? (
               <>
                 <MoneyHairlineSummaryStripSkeleton slots={3} />
-                <MoneyTransactionStreamSkeleton compact showFilters />
+                <Skeleton className="h-6 w-44 rounded-[var(--radius-sm)]" />
+                <MoneyTransactionStreamSkeleton compact showFilters showScopeCaption />
+                <Skeleton className="h-5 w-40 rounded-[var(--radius-sm)]" />
               </>
             ) : (
               <>
@@ -881,6 +883,7 @@ export function MoneyCommandCenter({
                   enabled={canRunMoneyQueries && workspaceReady}
                   cardOrder={statCardOrder}
                 />
+                <h2 className="text-base font-semibold text-foreground">Recent transactions</h2>
                 <MoneyTransactionStream
                   filterQuery={homeFilterQuery}
                   activeWorkspaceId={activeWorkspaceId}
@@ -891,6 +894,7 @@ export function MoneyCommandCenter({
                   compact
                   filters={streamFiltersProps}
                 />
+                <Link href={moneyHomeUrl("transactions")} className="w-fit text-sm font-medium text-accent underline-offset-4 hover:underline">View all transactions</Link>
               </>
             )}
           </div>
@@ -1294,7 +1298,7 @@ export function MoneyCommandCenter({
                 editReturnTo={location.returnTo}
               />
             ) : (
-              <MoneyTransactionStreamSkeleton />
+              <MoneyTransactionStreamSkeleton showScopeCaption />
             )}
           </div>
         ) : null}
@@ -1348,6 +1352,7 @@ export function MoneyCommandCenter({
             >
               <MoneyNLInputBar
                 hideInput
+                topThree
                 value={commandInput}
                 onChange={handleSetCommand}
                 parsed={nlParsed}
@@ -1393,6 +1398,8 @@ export function MoneyCommandCenter({
                 <Field group label="To account" required>
                   <MoneyChipSelect value={effectiveToAccountId} onSelect={(choice) => setToAccountId(choice)}
                     aria-label="To account"
+                    required
+                    topThree
                     items={[
                       { id: "", label: "Choose an account" },
                       ...accounts
@@ -1406,11 +1413,16 @@ export function MoneyCommandCenter({
                   />
                 </Field>
               ) : null}
-              <div id={extraFieldsId} role="group" aria-label="Extra fields" hidden={!showAllFields}>
+              <div id={extraFieldsId} role="group" aria-label="Details" hidden={!showAllFields}>
                 <div className="grid gap-4 rounded-[var(--radius-md)] border border-border bg-surface p-5">
-                  <Field group label="Merchant">
+                  <Field
+                    group
+                    label="Merchant"
+                    hint={selectedMerchantName ? `Selected: ${selectedMerchantName}` : undefined}
+                  >
                     <MoneyChipSelect value={merchantId} onSelect={(choice) => setMerchantId(choice)}
                       aria-label="Merchant"
+                      topThree
                       items={[
                         { id: "", label: "No merchant" },
                         ...(merchantQuery.data?.moneyMerchants ?? []).map((merchant) => ({

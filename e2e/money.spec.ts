@@ -18,7 +18,7 @@ import {
 const SETTINGS_CHILDREN = [
   { path: "/money/settings/accounts", title: "Accounts" },
   { path: "/money/settings/categories", title: "Categories" },
-  { path: "/money/settings/recurrence", title: "Recurrence" },
+  { path: "/money/settings/recurrence", title: "Recurring transactions" },
   { path: "/money/settings/budgets", title: "Budgets" },
   { path: "/money/settings/rules", title: "Rules" },
   { path: "/money/settings/merchants", title: "Merchants" },
@@ -95,13 +95,13 @@ test.describe("Money e2e", () => {
     await expectMoneyWorkspaceReady(page);
     const form = page.getByRole("region", { name: "Quick add transaction" });
     await page.getByRole("textbox", { name: "Money command bar" }).fill("1");
-    await form.getByRole("button", { name: "All fields" }).click();
-    const extras = form.getByRole("group", { name: "Extra fields" });
+    await form.getByRole("button", { name: "Details" }).click();
+    const extras = form.getByRole("group", { name: "Details" });
     const note = uniqueNote("money");
     await extras.getByLabel("Notes").fill(note);
-    await form.getByRole("button", { name: "Hide fields" }).click();
+    await form.getByRole("button", { name: "Hide details" }).click();
     await expect(extras).toBeHidden();
-    await form.getByRole("button", { name: "All fields" }).click();
+    await form.getByRole("button", { name: "Details" }).click();
     await expect(extras.getByLabel("Notes")).toHaveValue(note);
     for (const field of ["Type", "Amount", "Account", "Category", "Date"]) {
       await expect(extras.getByLabel(field, { exact: true })).toHaveCount(0);
@@ -125,8 +125,8 @@ test.describe("Money e2e", () => {
     async function addTransaction(text: string, note: string) {
       await command.fill(text);
       const form = page.getByRole("region", { name: "Quick add transaction" });
-      await form.getByRole("button", { name: "All fields" }).click();
-      await form.getByRole("group", { name: "Extra fields" }).getByLabel("Notes").fill(note);
+      await form.getByRole("button", { name: "Details" }).click();
+      await form.getByRole("group", { name: "Details" }).getByLabel("Notes").fill(note);
       await form.getByRole("button", { name: /Confirm & Route/ }).click();
       await expect(command).toHaveValue("");
       await expect(page).toHaveURL("/money");
@@ -174,9 +174,11 @@ test.describe("Money e2e", () => {
     const bar = page.getByRole("region", { name: "Money command bar" });
     await bar.getByRole("button", { name: /^Reports/ }).click();
     await expect(page).toHaveURL(/\/money\?view=reports$/);
-    await expect(page.getByText("Projected Horizon", { exact: true })).toBeVisible();
+    await expect(page.getByText("Cash flow estimate", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "30 days" })).toHaveAttribute("aria-pressed", "true");
     await page.reload();
-    await expect(page.getByText("Projected Horizon", { exact: true })).toBeVisible();
+    await expect(page.getByText("Cash flow estimate", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "30 days" })).toHaveAttribute("aria-pressed", "true");
     await page.goBack();
     await expect(page).toHaveURL(/\/money$/);
   });
