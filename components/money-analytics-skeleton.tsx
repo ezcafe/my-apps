@@ -698,9 +698,11 @@ export function MoneyCommandCenterSkeleton() {
 export function MoneyQuickAddSkeleton({
   showInput = false,
   editing = false,
+  showDelete = false,
 }: {
   showInput?: boolean;
   editing?: boolean;
+  showDelete?: boolean;
 }) {
   return (
     <div className="grid min-w-0 gap-6" role="status" aria-busy="true" aria-label="Loading transaction">
@@ -717,7 +719,12 @@ export function MoneyQuickAddSkeleton({
         </div>
       </div>
       {editing ? (
-        <Skeleton className="h-[2.375rem] w-20 rounded-[var(--radius-md)]" />
+        <div className="flex flex-wrap items-center gap-3">
+          {showDelete ? (
+            <Skeleton className="h-[2.375rem] w-[4.5rem] rounded-[var(--radius-md)]" />
+          ) : null}
+          <Skeleton className="h-[2.375rem] w-20 rounded-[var(--radius-md)]" />
+        </div>
       ) : null}
     </div>
   );

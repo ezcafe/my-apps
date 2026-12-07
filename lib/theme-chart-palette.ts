@@ -83,6 +83,18 @@ export function colorByIndex(
   return pal[index % pal.length] ?? pal[0];
 }
 
+export function colorByKey(
+  resolved: "light" | "dark",
+  key: string,
+  style: StylePreset = "2036",
+): string {
+  let hash = 0;
+  for (let index = 0; index < key.length; index++) {
+    hash = Math.imul(hash, 31) + key.charCodeAt(index);
+  }
+  return colorByIndex(resolved, hash >>> 0, style);
+}
+
 /** Expense-series red (e.g. cumulative flow). */
 const EXPENSE_HOT_PASTEL: Record<
   StylePreset,

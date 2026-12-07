@@ -4,6 +4,7 @@ import {
   chartExpenseHotPastel,
   chartPaletteFor,
   colorByIndex,
+  colorByKey,
 } from "@/lib/theme-chart-palette";
 
 const HEX_RE = /^#[0-9a-f]{6}$/i;
@@ -33,6 +34,15 @@ describe("theme-chart-palette", () => {
     const palette = chartPaletteFor("2036", "dark");
     assert.equal(colorByIndex("dark", 0, "2036"), palette[0]);
     assert.equal(colorByIndex("dark", 9, "2036"), palette[1]);
+  });
+
+  it("colorByKey keeps the same palette slot across light and dark", () => {
+    const id = "00000000-0000-4000-8000-000000000001";
+    for (const style of ["quiet", "2036"] as const) {
+      for (const mode of ["light", "dark"] as const) {
+        assert.equal(colorByKey(mode, id, style), chartPaletteFor(style, mode)[5]);
+      }
+    }
   });
 
   it("chartExpenseHotPastel returns valid hex for 2036", () => {

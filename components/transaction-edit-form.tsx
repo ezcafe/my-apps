@@ -75,12 +75,14 @@ export function TransactionEditForm({
   returnTo: returnToProp,
   variant = "page",
   onClose,
+  onDelete,
   onSaved,
 }: {
   transactionId: string;
   returnTo?: string | null;
   variant?: "page" | "modal" | "inline";
   onClose?: () => void;
+  onDelete?: () => void;
   onSaved?: () => void;
 }) {
   const router = useRouter();
@@ -309,7 +311,7 @@ export function TransactionEditForm({
   }
 
   if (loading) {
-    return <MoneyQuickAddSkeleton editing />;
+    return <MoneyQuickAddSkeleton editing showDelete={Boolean(onDelete)} />;
   }
 
   if (!loaded && loadError) {
@@ -466,6 +468,17 @@ export function TransactionEditForm({
             </Field>
           ) : null}
           <div className="flex flex-wrap items-center gap-3">
+            {onDelete ? (
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                disabled={saving || deleting}
+                onClick={onDelete}
+              >
+                Delete
+              </Button>
+            ) : null}
             {isModal || inline ? (
               <Button
                 type="button"

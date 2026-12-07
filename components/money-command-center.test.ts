@@ -246,8 +246,12 @@ describe("Money quick add and retired screens", () => {
     assert.match(commandCenterSrc, /<MoneyNLInputBar[\s\S]{0,500}hideInput/);
   });
 
-  it("puts Full edit in the expanded item and retires the exact legacy pages", () => {
+  it("opens the editor directly in the transaction row and retires the exact legacy pages", () => {
     assert.match(streamSrc, /<li key=\{row.id\}[\s\S]*<TransactionEditFormLazy/);
+    assert.match(streamSrc, /else openEdit\(row.id\)/);
+    assert.doesNotMatch(streamSrc, /Quick category|>\s*Full edit\s*</);
+    const editor = readFileSync("components/transaction-edit-form.tsx", "utf8");
+    assert.match(editor, /onClick=\{onDelete\}[\s\S]*?>\s*Delete\s*<[\s\S]*?onClick=\{onClose\}[\s\S]*?>\s*Cancel/);
     for (const path of [
       "app/(shell)/money/(tabs)/new/page.tsx",
       "app/(shell)/money/(tabs)/insights/page.tsx",

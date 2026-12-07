@@ -5,9 +5,8 @@ import { MONEY_RECORD_SURFACE, MONEY_RECORD_HEADER, MONEY_RECORD_LIST, MONEY_REC
 import { MoneyWidgetFiltersButton } from "@/components/money-widget-filters-button";
 
 import dynamic from "next/dynamic";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   AnalyticsFiltersValue,
@@ -30,22 +29,17 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
-import { MoneyChipSelect } from "@/components/money-chip-select";
 import { cn } from "@/lib/cn";
 import { formatCompactMinor, formatMinor } from "@/lib/format-money";
 import { moneyGraphQLRequest } from "@/lib/gql-client";
 import {
-  categoriesOfKind,
   moneyCategoryById,
   moneyCategoryLabel,
   type MoneyCategoryRow,
 } from "@/lib/money-category-ui";
 import { moneyFullEditHistoryUrl, moneyHomeUrl, moneyTransactionEditUrl, resolveMoneyEditReturn } from "@/lib/money-home-url";
 import { MONEY_COLD_INSIGHTS_TRANSACTIONS_EMPTY } from "@/lib/money-cold-path-copy";
-import {
-  MONEY_TRANSACTION_DELETE_MUTATION,
-  MONEY_TRANSACTION_UPDATE_MUTATION,
-} from "@/lib/money-gql-documents";
+import { MONEY_TRANSACTION_DELETE_MUTATION } from "@/lib/money-gql-documents";
 import type { MoneyLedgerEmptyState } from "@/lib/money-ledger-presets";
 import {
   invalidateMoneyTransactionQueries,
@@ -144,8 +138,6 @@ export function MoneyTransactionStream({
   editReturnTo?: string;
 }) {
   const router = useRouter();
-  const pathname = usePathname();
-  const rowEditReturnTo = pathname === "/money" ? undefined : pathname;
   const queryClient = useQueryClient();
   const notify = useNotify();
   const { resolved, style } = useTheme();
@@ -154,7 +146,6 @@ export function MoneyTransactionStream({
   const modeGroupName = useId();
   const [mode, setMode] = useState<StreamFilterMode>("all");
   const [search, setSearch] = useState("");
-  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [localEditId, setLocalEditId] = useState<string | null>(null);
   const [dismissedLinkedEditId, setDismissedLinkedEditId] = useState<string>();
   const editHistory = useRef<{ id: string; href: string } | null>(null);
@@ -172,10 +163,7 @@ export function MoneyTransactionStream({
     return () => window.removeEventListener("popstate", restoreEditor);
   }, [syncEditUrl]);
 
-  const openEdit = (event: MouseEvent<HTMLAnchorElement>, id: string) => {
-    if (event.defaultPrevented || event.button !== 0 ||
-      event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-    event.preventDefault();
+  const openEdit = (id: string) => {
     setLocalEditId(id);
     const href = syncEditUrl && moneyFullEditHistoryUrl(new URL(window.location.href), id);
     if (!href) return;
@@ -291,22 +279,6 @@ export function MoneyTransactionStream({
     });
   }, []);
 
-  const handleQuickCategory = async (rowId: string, categoryId: string) => {
-    try {
-      setBusyId(rowId);
-      await moneyGraphQLRequest(MONEY_TRANSACTION_UPDATE_MUTATION, {
-        id: rowId,
-        input: { categoryId: categoryId || null },
-      });
-      await invalidateMoneyTransactionQueries(queryClient, { includeInvestmentJournal: true });
-      notify.success("Category updated", "Saved inline.");
-    } catch (err: unknown) {
-      notify.error("Update failed", toUserFacingMessage(err, "Try again."));
-    } finally {
-      setBusyId(null);
-    }
-  };
-
   const confirmDelete = async () => {
     if (!deleteConfirm) return;
     if (deleteConfirm.mode === "single") {
@@ -318,7 +290,6 @@ export function MoneyTransactionStream({
         });
         if (rowId === editId) closeEdit(true);
         await invalidateMoneyTransactionQueries(queryClient, { includeInvestmentJournal: true });
-        setExpandedId((cur) => (cur === rowId ? null : cur));
         setSelectedIds((prev) => {
           if (!prev.has(rowId)) return prev;
           const next = new Set(prev);
@@ -639,13 +610,7 @@ export function MoneyTransactionStream({
                   const dotColor = colorByIndex(resolved, dotIdx, style);
                   const title = row.notes?.trim() || catLabel;
                   const isEditing = editId === row.id;
-                  const isExpanded = isEditing || expandedId === row.id;
-                  const isBusy = busyId === row.id;
                   const isSelected = selectedIds.has(row.id);
-                  const kindCategories =
-                    row.kind === "transfer"
-                      ? []
-                      : categoriesOfKind(categories, row.kind);
 
                   return (
                     <li key={row.id} className={MONEY_RECORD_ROW}>
@@ -661,9 +626,9 @@ export function MoneyTransactionStream({
                           type="button"
                           onClick={() => {
                             if (isEditing) closeEdit();
-                            else setExpandedId((cur) => cur === row.id ? null : row.id);
+                            else openEdit(row.id);
                           }}
-                          aria-expanded={isExpanded}
+                          aria-expanded={isEditing}
                           className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left transition-[color,opacity] duration-150 hover:opacity-90 focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -702,68 +667,25 @@ export function MoneyTransactionStream({
                       </div>
 
                       <div
-                        inert={!isExpanded}
+                        inert={!isEditing}
                         className={cn(
                           "grid min-w-0 grid-cols-1 transition-[grid-template-rows,opacity] duration-200 motion-reduce:transition-none",
-                          isExpanded
+                          isEditing
                             ? "mt-3 grid-rows-[1fr] opacity-100"
                             : "grid-rows-[0fr] opacity-0",
                         )}
                       >
                         <div className="min-w-0 overflow-hidden">
-                          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-sm">
-                            <div className="min-w-0">
-                              {kindCategories.length > 0 ? (
-                                <MoneyChipSelect
-                                  aria-label="Quick category"
-                                  value={row.categoryId ?? ""}
-                                  disabled={isBusy}
-                                  onSelect={(choice) =>
-                                    void handleQuickCategory(
-                                      row.id,
-                                      choice,
-                                    )
-                                  }
-                                  items={[
-                                    { id: "", label: "Uncategorized" },
-                                    ...kindCategories.map((c) => ({ id: c.id, label: c.name, usageCount: c.usageCount })),
-                                  ]}
-                                />
-                              ) : null}
-                            </div>
-                            <div className="ml-auto flex shrink-0 items-center gap-2">
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                disabled={isBusy}
-                                onClick={() =>
-                                  setDeleteConfirm({
-                                    mode: "single",
-                                    rowId: row.id,
-                                    label: title,
-                                  })
-                                }
-                                className="text-signal-debt hover:text-signal-debt"
-                              >
-                                Delete
-                              </Button>
-                              {!isEditing ? (
-                                <Link
-                                  href={moneyTransactionEditUrl(row.id, rowEditReturnTo)}
-                                  onClick={(event) => openEdit(event, row.id)}
-                                  className="inline-flex min-h-9 items-center whitespace-nowrap text-sm font-medium text-accent underline-offset-2 hover:underline"
-                                >
-                                  Full edit
-                                </Link>
-                              ) : null}
-                            </div>
-                          </div>
                           {isEditing ? (
-                            <section className="mt-6 border-t border-border pt-6" aria-label="Edit transaction">
+                            <section className="border-t border-border pt-3" aria-label="Edit transaction">
                               <TransactionEditFormLazy
                                 key={`${activeWorkspaceId}:${row.id}`}
                                 transactionId={row.id}
+                                onDelete={() => setDeleteConfirm({
+                                  mode: "single",
+                                  rowId: row.id,
+                                  label: title,
+                                })}
                                 onClose={() => closeEdit()}
                               />
                             </section>

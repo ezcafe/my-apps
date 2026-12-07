@@ -197,7 +197,6 @@ test.describe("Money e2e", () => {
     const row = page.getByRole("button", { name: new RegExp(`^${expenseNote}`) });
     const item = page.getByRole("listitem").filter({ has: row });
     await row.click();
-    await item.getByRole("link", { name: "Full edit" }).click();
     const editor = item.getByRole("region", { name: "Edit transaction" });
     await editor.getByRole("button", { name: /^Amount:/ }).click();
     const keypad = editor.getByRole("group", { name: "Tactile numeric keypad" });
@@ -515,10 +514,7 @@ test.describe("Money command center regressions", () => {
       await expectMoneyWorkspaceReady(page);
       const row = page.getByRole("button", { name: /^Transaction to delete/ });
       const item = page.getByRole("listitem").filter({ has: row });
-      if (!openFromLink) {
-        await row.click();
-        await item.getByRole("link", { name: "Full edit" }).click();
-      }
+      if (!openFromLink) await row.click();
       const editor = item.getByRole("region", { name: "Edit transaction" });
       await expect(editor.getByRole("button", { name: "Save changes" })).toBeVisible();
       await page.evaluate(() => {
@@ -545,10 +541,12 @@ test.describe("Money command center regressions", () => {
     });
   }
 
-  test("Full edit keeps its original row and only updates the dedicated Transactions URL", async ({ page }) => {
+  test("Clicking a transaction opens its editor in the original row", async ({ page }) => {
     test.setTimeout(180_000);
     // Let the mocked client queries replace any fresh server-prefetched records.
     await page.clock.setFixedTime(Date.now() + 10 * 60_000);
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.addInitScript(() => localStorage.setItem("workspace_theme", "system"));
     const transaction = {
       id: "c77bff58-0bdf-4c4c-8efa-d2f8e897e776", accountId: "fixture-cash", kind: "expense",
       amountMinor: 48_000, occurredAt: "2026-12-01T12:00:00.000Z", categoryId: "food",
@@ -562,7 +560,18 @@ test.describe("Money command center regressions", () => {
     };
     await page.route("**/api/graphql", async (route) => {
       const { query = "" } = route.request().postDataJSON();
-      if (/mutation MoneyTransaction(?:Create|Update|Delete)/.test(query)) {
+      if (query.includes("query MoneyBootstrap")) {
+        const workspaceId = "00000000-0000-4000-8000-000000000003";
+        await route.fulfill({ json: { data: { moneyBootstrap: {
+          workspaceId, defaultWorkspaceId: workspaceId, defaultCurrency: "VND",
+          tzName: "Asia/Ho_Chi_Minh", needsCurrencySetup: false,
+          workspaces: [{
+            id: workspaceId, name: "Test workspace", kind: "personal", ownedByUserSub: "test-user",
+            defaultCurrency: "VND", role: "owner", isDefault: true,
+          }],
+          accounts: lookups.moneyAccounts, categories: lookups.moneyCategories, tags: [],
+        } } } });
+      } else if (/mutation MoneyTransaction(?:Create|Update|Delete)/.test(query)) {
         writes.push(query);
         await route.fulfill({ json: { errors: [{ message: "Unexpected transaction write" }] } });
       } else if (query.includes("query MoneyTransactions")) {
@@ -581,33 +590,19 @@ test.describe("Money command center regressions", () => {
     const row = page.getByRole("button", { name: /^Full edit fixture/ });
     const item = page.getByRole("listitem").filter({ has: row });
     const editor = item.getByRole("region", { name: "Edit transaction" });
-    async function openEditor(returnTo?: string) {
+    async function openEditor() {
       const original = await item.elementHandle();
       await row.click();
-      const link = item.getByRole("link", { name: "Full edit" });
-      const params = new URLSearchParams({ view: "transactions", edit: transaction.id });
-      if (returnTo) params.set("returnTo", returnTo);
-      await expect(link).toHaveAttribute("href", `/money?${params}`);
-      await link.click();
-      await expect(editor.getByRole("button", { name: "Cancel" })).toBeVisible();
+      const cancel = editor.getByRole("button", { name: "Cancel" });
+      await expect(cancel).toBeVisible();
+      const remove = editor.getByRole("button", { name: "Delete", exact: true });
+      await expect(remove).toBeVisible();
+      expect(await remove.evaluate((node) => node.nextElementSibling?.textContent?.trim())).toBe("Cancel");
+      await expect(item.getByRole("group", { name: "Quick category" })).toHaveCount(0);
+      await expect(item.getByRole("link", { name: "Full edit" })).toHaveCount(0);
       await expect(item.getByRole("heading", { name: "Quick add transaction" })).toHaveCount(0);
-      await expect(editor.getByRole("button", { name: "Delete transaction", exact: true })).toHaveCount(0);
       expect(await original?.evaluate((node) => node.isConnected && !!node.querySelector('section[aria-label="Edit transaction"]'))).toBe(true);
       return original;
-    }
-
-    for (const [path, command] of [["/money", ""], ["/money", "a cash"], ["/money", "c food"], ["/money/bills", ""], ["/money/savings", ""]]) {
-      await gotoAppPath(page, path);
-      await expectMoneyWorkspaceReady(page);
-      if (command) await page.getByRole("textbox", { name: "Money command bar" }).fill(command);
-      const originalUrl = page.url();
-      const historyLength = await page.evaluate(() => history.length);
-      await openEditor(path === "/money" ? undefined : path);
-      await expect(page).toHaveURL(originalUrl);
-      await editor.getByRole("button", { name: "Cancel" }).click();
-      await expect(editor).toHaveCount(0);
-      await expect(page).toHaveURL(originalUrl);
-      expect(await page.evaluate(() => history.length)).toBe(historyLength);
     }
 
     await gotoAppPath(page, "/money?view=transactions");
@@ -623,6 +618,29 @@ test.describe("Money command center regressions", () => {
     await editor.getByRole("button", { name: "Cancel" }).click();
     await expect(page).toHaveURL(originalUrl);
     await expect(editor).toHaveCount(0);
+
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    await openEditor();
+    await editor.getByRole("button", { name: "Cancel" }).click();
+    await expect(editor).toHaveCount(0);
+    await expect(page).toHaveURL(originalUrl);
+
+    for (const [path, command] of [["/money", ""], ["/money", "a cash"], ["/money", "c food"], ["/money/bills", ""], ["/money/savings", ""]]) {
+      await gotoAppPath(page, path);
+      await expectMoneyWorkspaceReady(page);
+      if (command) await page.getByRole("textbox", { name: "Money command bar" }).fill(command);
+      const originalUrl = page.url();
+      const historyLength = await page.evaluate(() => history.length);
+      await openEditor();
+      await expect(page).toHaveURL(originalUrl);
+      await editor.getByRole("button", { name: "Cancel" }).click();
+      await expect(editor).toHaveCount(0);
+      await expect(page).toHaveURL(originalUrl);
+      expect(await page.evaluate(() => history.length)).toBe(historyLength);
+    }
+
     expect(writes).toEqual([]);
   });
 
@@ -704,34 +722,8 @@ test.describe("Money command center regressions", () => {
   });
 
 
-  test("selection and Quick category remain centered in both themes", async ({ page }, testInfo) => {
-    const seed = {
-      id: "fixture-transaction", accountId: "fixture-cash", kind: "expense",
-      amountMinor: 48_000, occurredAt: "2026-12-01T12:00:00.000Z",
-      categoryId: "", merchantId: null, notes: "Widget styling fixture",
-      tagIds: [], excludeFromAnalyticsAndBudget: false,
-    };
-    await page.route("**/api/graphql", async (route) => {
-      const { query, variables } = route.request().postDataJSON();
-      if (query?.includes("query MoneyAnalyticsChartLookups")) {
-        await route.fulfill({ json: { data: {
-          moneyAccounts: [{ id: seed.accountId, name: "Cash", currency: "VND", type: "cash", balanceMinor: 100_000 }],
-          moneyCategories: [{ id: "food", name: "Food", parentId: null, kind: "expense" }],
-          moneyTags: [],
-        } } });
-      } else if (query?.includes("query MoneyTransactions")) {
-        await route.fulfill({ json: { data: {
-          moneyTransactions: { data: [{ ...seed }], total: 1, hasMore: false, page: 1, pageSize: 40 },
-        } } });
-      } else if (query?.includes("mutation MoneyTransactionUpdate")) {
-        seed.categoryId = variables.input.categoryId;
-        await route.fulfill({ json: { data: { moneyTransactionUpdate: { ...seed } } } });
-      } else {
-        await route.fallback();
-      }
-    });
+  test("selection controls remain centered in both themes", async ({ page }, testInfo) => {
     for (const theme of ["light", "dark"]) {
-      seed.categoryId = "";
       await gotoAppPath(page, "/settings");
       const appearance = page.getByRole("radiogroup", { name: "Appearance mode" });
       await appearance.getByRole("radio", { name: theme === "dark" ? "Dark" : "Light" }).click();
@@ -754,17 +746,6 @@ test.describe("Money command center regressions", () => {
         await testInfo.attach(`${theme}-${label}`, { body: await button.screenshot(), contentType: "image/png" });
         await button.click();
       }
-
-      const row = page.getByRole("button", { name: /^Widget styling fixture/ });
-      await row.click();
-      const category = page.getByRole("group", { name: "Quick category" });
-      await expect(category.getByRole("button", { name: "Uncategorized" })).toHaveAttribute("aria-pressed", "true");
-      await testInfo.attach(`${theme}-uncategorized`, { body: await category.screenshot(), contentType: "image/png" });
-      const food = category.getByRole("button", { name: "Food", exact: true });
-      await food.focus();
-      await food.press("Enter");
-      await expect(food).toHaveAttribute("aria-pressed", "true");
-      await testInfo.attach(`${theme}-category`, { body: await category.screenshot(), contentType: "image/png" });
     }
   });
 

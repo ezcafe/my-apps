@@ -92,7 +92,7 @@ import {
   prefersReducedMotion,
   withViewTransition,
 } from "@/lib/microinteractions";
-import { colorByIndex } from "@/lib/theme-chart-palette";
+import { colorByIndex, colorByKey } from "@/lib/theme-chart-palette";
 import { cadenceLabel, getRecurrenceFormCadences, type RecurrenceFormCadence } from "@/lib/recurrence";
 import { queryErrorMessage } from "@/lib/user-facing-error";
 
@@ -1187,8 +1187,13 @@ export function MoneyCommandCenter({
                       </span>
                     </header>
                     {chartLookupsQuery.isLoading ? (
-                      <div className="px-4 py-3" aria-busy="true">
-                        <Skeleton className="h-5 w-28 rounded-[var(--radius-sm)]" />
+                      <div className={cn(MONEY_RECORD_ROW, "flex items-center gap-3")} aria-busy="true">
+                        <Skeleton className="size-2.5 shrink-0 rounded-full" />
+                        <div className="min-w-0 flex-1">
+                          <Skeleton className="h-5 w-28 max-w-full rounded-[var(--radius-sm)]" />
+                        </div>
+                        <Skeleton className="h-4 w-12 shrink-0 rounded-[var(--radius-sm)]" />
+                        <Skeleton className="h-4 w-1.5 shrink-0 rounded-[var(--radius-sm)]" />
                       </div>
                     ) : items.length === 0 ? (
                       <p className="px-4 py-3 text-sm text-muted">
@@ -1198,7 +1203,7 @@ export function MoneyCommandCenter({
                       </p>
                     ) : (
                       <ul className={MONEY_RECORD_LIST}>
-                        {items.map((cat, idx) => {
+                        {items.map((cat) => {
                           const totalMinor = spendByCategoryId.get(cat.id) ?? 0;
                           const budget = budgetByCategoryId.get(cat.id);
                           return (
@@ -1216,11 +1221,7 @@ export function MoneyCommandCenter({
                                     aria-hidden
                                     className="size-2.5 shrink-0 rounded-full"
                                     style={{
-                                      backgroundColor: colorByIndex(
-                                        resolved,
-                                        idx,
-                                        style,
-                                      ),
+                                      backgroundColor: colorByKey(resolved, cat.id, style),
                                     }}
                                   />
                                   <div className="min-w-0 flex-1">

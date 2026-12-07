@@ -335,6 +335,74 @@ test("Money distribution returns data for the reported December range", async ({
   for (const field of fields) expect(result.data[field]).toBeTruthy();
 });
 
+for (const theme of ["light", "dark"]) {
+  test(`Money category dot keeps its color after searching in ${theme}`, async ({ page }) => {
+    test.skip(!hasAuthStorage(), "requires an authenticated Money workspace");
+    await page.addInitScript((preference) => {
+      localStorage.setItem("workspace_theme", preference);
+    }, theme);
+    const categories = ["Groceries", "Transport"].map((name, index) => ({
+      id: `00000000-0000-4000-8000-00000000000${index + 1}`,
+      name,
+      kind: "expense",
+      parentId: null,
+      usageCount: 0,
+    }));
+    const workspaceId = "00000000-0000-4000-8000-000000000003";
+    const tzName = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+    await page.route("**/api/graphql", async (route) => {
+      const query = route.request().postDataJSON()?.query ?? "";
+      if (/query MoneyBootstrap\b/.test(query)) {
+        await route.fulfill({ json: { data: { moneyBootstrap: {
+          workspaceId,
+          defaultWorkspaceId: workspaceId,
+          defaultCurrency: "VND",
+          tzName,
+          needsCurrencySetup: false,
+          workspaces: [{
+            id: workspaceId,
+            name: "Test workspace",
+            kind: "personal",
+            ownedByUserSub: "test-user",
+            defaultCurrency: "VND",
+            role: "owner",
+            isDefault: true,
+          }],
+          accounts: [],
+          categories,
+          tags: [],
+        } } } });
+      } else if (/query MoneyAnalyticsChartLookups\b/.test(query)) {
+        await route.fulfill({ json: { data: {
+          moneyAccounts: [],
+          moneyCategories: categories,
+          moneyTags: [],
+        } } });
+      } else {
+        await route.fallback();
+      }
+    });
+
+    await gotoAppPath(page, "/money?view=categories");
+    if (theme === "dark") {
+      await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    } else {
+      await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
+    }
+    const rows = page.getByRole("region", { name: "Expense", exact: true }).getByRole("listitem");
+    await expect(rows).toHaveCount(2);
+    const transport = rows.filter({ hasText: "Transport" });
+    await expect(rows.last()).toHaveText(/Transport/);
+    const dot = transport.locator("span[aria-hidden][style]");
+    const color = await dot.evaluate((element) => getComputedStyle(element).backgroundColor);
+
+    await page.getByRole("button", { name: "Filters & actions" }).click();
+    await page.getByRole("searchbox", { name: "Search categories" }).fill("Transport");
+    await expect(rows).toHaveCount(1);
+    await expect(dot).toHaveCSS("background-color", color);
+  });
+}
+
 test("Money categories keeps frequent choices above inline search", async ({ page }) => {
   test.setTimeout(120_000);
   test.skip(!hasAuthStorage(), "requires an authenticated Money workspace");
@@ -553,18 +621,25 @@ test.describe("Money mobile controls", () => {
   test.use({ viewport: { width: 320, height: 800 }, hasTouch: true, isMobile: true });
   test.skip(!hasAuthStorage(), "requires an authenticated Money workspace");
 
-  test("long notes fit and transaction actions share a row", async ({ page }) => {
+  test("long notes and the transaction editor fit on mobile", async ({ page }) => {
     const notes = "TCH HCM NGO THOI NHIEM HO CHI MINH VN";
+    const transaction = {
+      id: "00000000-0000-4000-8000-000000000004",
+      accountId: "fixture", kind: "expense",
+      amountMinor: 48_000, occurredAt: "2026-12-06T12:00:00.000Z", notes,
+      categoryId: null, merchantId: null, tagIds: [], excludeFromAnalyticsAndBudget: false,
+    };
     await page.route("**/api/graphql", async (route) => {
-      if (!route.request().postDataJSON()?.query?.includes("query MoneyTransactions")) return route.fallback();
-      await route.fulfill({ json: { data: { moneyTransactions: {
-        data: [{
-          id: "mobile-note", accountId: "fixture", kind: "expense",
-          amountMinor: 48_000, occurredAt: "2026-12-06T12:00:00.000Z", notes,
-          categoryId: null, merchantId: null, tagIds: [], excludeFromAnalyticsAndBudget: false,
-        }],
-        total: 1, hasMore: false, page: 1, pageSize: 40,
-      } } } });
+      const query = route.request().postDataJSON()?.query ?? "";
+      if (query.includes("query MoneyTransactionById")) {
+        await route.fulfill({ json: { data: { moneyTransaction: transaction } } });
+      } else if (query.includes("query MoneyTransactions")) {
+        await route.fulfill({ json: { data: { moneyTransactions: {
+          data: [transaction], total: 1, hasMore: false, page: 1, pageSize: 40,
+        } } } });
+      } else {
+        await route.fallback();
+      }
     });
     await gotoAppPath(page, "/money?view=transactions");
     await page.waitForLoadState("networkidle");
@@ -572,17 +647,14 @@ test.describe("Money mobile controls", () => {
     await expect(row).toBeVisible();
     await row.click();
     const item = page.getByRole("listitem").filter({ has: row });
-    const edit = item.getByRole("link", { name: "Full edit" });
-    const remove = item.getByRole("button", { name: "Delete", exact: true });
-    await expect(edit).toBeVisible();
+    const editor = item.getByRole("region", { name: "Edit transaction" });
+    const remove = editor.getByRole("button", { name: "Delete", exact: true });
+    await expect(editor).toBeVisible();
     await expect(remove).toBeVisible();
     await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
     const note = row.getByText(notes, { exact: true });
     await expect(note).toHaveCSS("overflow-wrap", "anywhere");
     expect(await note.evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(Math.ceil((await note.boundingBox())!.width));
-    const editBox = (await edit.boundingBox())!;
-    const removeBox = (await remove.boundingBox())!;
-    expect.soft(Math.abs(editBox.y + editBox.height / 2 - removeBox.y - removeBox.height / 2)).toBeLessThanOrEqual(1);
     await expect(item.getByRole("button", { name: "Duplicate" })).toHaveCount(0);
   });
 
@@ -701,7 +773,6 @@ test("Edit transaction uses filter pill and chip styles and keeps choices single
   const row = page.getByRole("button", { name: /^Picker styling fixture/ });
   await row.click();
   const item = page.getByRole("listitem").filter({ has: row });
-  await item.getByRole("link", { name: "Full edit" }).click();
   const editor = item.getByRole("region", { name: "Edit transaction" });
   const layoutStyle = (locator: Locator) => locator.evaluate((element) => {
     const style = getComputedStyle(element);
