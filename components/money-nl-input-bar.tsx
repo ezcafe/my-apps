@@ -4,6 +4,7 @@
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { moneyCompactChipCls, moneyKeypadButtonCls } from "@/lib/money-quick-pick-chip-cls";
 import { MoneyRowPicker, type MoneyRowPickerProps } from "@/components/money-row-picker";
+import { MoneyPickerLabel } from "@/components/money-picker-panel";
 import { MoneyFilterChevron, moneyFilterPillCls, moneyFilterTrayCls, moneyFilterTrayHeaderCls } from "@/components/money-filter-chrome";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
@@ -246,6 +247,7 @@ export function MoneyNLInputBar({
           : `Reduces daily safe-to-spend by ${formattedAmount}.`;
 
   const pillCls = moneyCompactChipCls(false);
+  const selectedCategory = categories.find((item) => item.id === selectedCategoryId);
 
   return (
     <div className="space-y-4 rounded-[var(--radius-md)] border border-border bg-surface p-5 [grid-column:1/-1]">
@@ -296,7 +298,10 @@ export function MoneyNLInputBar({
         </button>
 
         <MoneyRowPicker kind="category" label="Category" compact appearance={pickerAppearance}
-          trigger={categoryLabel || emptyCategoryLabel} triggerLabel={`Category: ${categoryLabel || emptyCategoryLabel}`}
+          trigger={selectedCategory?.parentName
+            ? <MoneyPickerLabel label={selectedCategory.name} description={selectedCategory.parentName} />
+            : categoryLabel || emptyCategoryLabel}
+          triggerLabel={`Category: ${categoryLabel || emptyCategoryLabel}`}
           disabled={kind === "transfer"} open={activePanel === "category"}
           onOpenChange={(open) => changePanel(open ? "category" : null)}
           selectedId={selectedCategoryId} onSelect={onSelectCategory}

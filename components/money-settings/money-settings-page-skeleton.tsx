@@ -1,8 +1,11 @@
+import { TabListSkeleton } from "@/components/ui/tab-list-skeleton";
 import { MONEY_RECORD_HEADER } from "@/lib/money-record-styles";
 import type { ReactNode } from "react";
 import { MoneyQuickPickGroupSkeleton } from "@/components/money-dashboard-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MONEY_CONTENT_PAGE } from "@/lib/money-content-layout";
+import { moneyCompactChipHeightCls } from "@/lib/money-quick-pick-chip-cls";
+import { cn } from "@/lib/cn";
 
 function SettingsLoadingPage({ children }: { children: ReactNode }) {
   return (
@@ -27,8 +30,8 @@ function Section({ children }: { children: ReactNode }) {
 function TransferActions() {
   return (
     <div className="mb-4 flex flex-wrap gap-2">
-      <Skeleton className="h-[2.375rem] w-32 rounded-[var(--radius-sm)]" />
-      <Skeleton className="h-[2.375rem] w-16 rounded-[var(--radius-sm)]" />
+      <Skeleton className={cn(moneyCompactChipHeightCls, "w-24 rounded-[var(--radius-sm)]")} />
+      <Skeleton className={cn(moneyCompactChipHeightCls, "w-14 rounded-[var(--radius-sm)]")} />
     </div>
   );
 }
@@ -84,10 +87,7 @@ export function MoneyCategoriesSkeleton() {
     <SettingsLoadingPage>
       <Section>
         <TransferActions />
-        <div className="mt-1 flex h-[2.375rem] flex-wrap items-center gap-1 border-b border-border px-3">
-          <Skeleton className="h-5 w-16 rounded-[var(--radius-sm)]" />
-          <Skeleton className="h-5 w-16 rounded-[var(--radius-sm)]" />
-        </div>
+        <TabListSkeleton labels={["Expense", "Income"]} className="mt-1" />
         <div className="mt-6">
           <Skeleton className="h-5 w-full max-w-md rounded-[var(--radius-sm)]" />
           <div className="mt-4 flex max-w-xl flex-col gap-3">

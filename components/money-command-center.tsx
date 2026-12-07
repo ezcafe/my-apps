@@ -163,6 +163,7 @@ export function MoneyCommandCenter({
   const canRunMoneyQueries = authenticated;
 
   const [commandInput, setCommandInput] = useState("");
+  const [quickAddPressed, setQuickAddPressed] = useState(false);
   const quickFormId = useId();
   const quickFormRef = useRef<HTMLFormElement>(null);
   const submitLock = useRef(false);
@@ -418,6 +419,18 @@ export function MoneyCommandCenter({
     if (initialView !== "quick-add" || specializedCreate) setShowDefaultView(false);
     setCommandInput(next);
   }, [clearDraft, initialView, quickAdd, specializedCreate]);
+
+  function handleQuickAddToggle() {
+    if (quickAddPressed && quickAdd) {
+      setQuickAddPressed(false);
+      return;
+    }
+    if (!quickAdd) {
+      clearDraft();
+      setCommandInput("");
+    }
+    setQuickAddPressed(true);
+  }
 
   const handleWidgetJump = useCallback((href: string, view: QuickJumpChip["id"]) => {
     function navigate() {
@@ -830,9 +843,20 @@ export function MoneyCommandCenter({
           </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Link href={moneyHomeUrl("quick-add")} className="fx-press inline-flex min-h-9 items-center rounded-[var(--radius-sm)] bg-accent px-3 py-1.5 text-sm font-medium text-accent-foreground [@media(pointer:coarse)]:min-h-11">
-              Add transaction
-            </Link>
+            {initialView === "quick-add" && !specializedCreate ? (
+              <button
+                type="button"
+                onClick={handleQuickAddToggle}
+                aria-pressed={quickAddPressed && quickAdd}
+                className="fx-press inline-flex min-h-9 items-center rounded-[var(--radius-sm)] border border-border bg-background px-3 py-1.5 text-sm font-medium text-foreground transition-[border-color,background-color,color] hover:border-foreground/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-accent-foreground [@media(pointer:coarse)]:min-h-11"
+              >
+                Add transaction
+              </button>
+            ) : (
+              <Link href={moneyHomeUrl("quick-add")} className="fx-press inline-flex min-h-9 items-center rounded-[var(--radius-sm)] bg-accent px-3 py-1.5 text-sm font-medium text-accent-foreground [@media(pointer:coarse)]:min-h-11">
+                Add transaction
+              </Link>
+            )}
             {QUICK_JUMP_CHIPS.map((chip) => {
               const active = isChipActive(chip.id);
               return (

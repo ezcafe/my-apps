@@ -10,6 +10,7 @@ import {
 } from "@/components/money-filter-chrome";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { IconSwap } from "@/components/ui/icon-swap";
+import { MoneyPickerLabel } from "@/components/money-picker-panel";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
 import { moneyCompactChipCls, moneyQuickPickGroupCls } from "@/lib/money-quick-pick-chip-cls";
@@ -80,7 +81,10 @@ export function MoneyRowPicker({
     button.current?.focus();
   }
 
-  const value = trigger ?? rows.find((row) => row.id === selectedId)?.label ?? `Select ${label.toLowerCase()}`;
+  const selectedRow = rows.find((row) => row.id === selectedId);
+  const value = trigger ?? (selectedRow && filterStyle && kind === "category"
+    ? <MoneyPickerLabel label={selectedRow.label} description={selectedRow.group} />
+    : selectedRow?.label ?? `Select ${label.toLowerCase()}`);
   return (
     <>
       <button
@@ -199,15 +203,14 @@ function PickerRows({
             <path d="m3.5 8 3 3 6-6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>}
           inactiveIcon={<span className={cn("block", filterStyle ? "size-3.5" : "size-4")} />} />
-        <span className="min-w-0 break-words">
-          {row.label}
-          {row.group && kind === "category" && (
-            <span className={cn("text-sm text-muted", !filterStyle && "block")}>
-              {filterStyle ? ` · ${row.group}` : row.group}
-            </span>
-          )}
-        </span>
-        {row.detail && <span className="text-end text-sm text-muted">{row.detail}</span>}
+        {kind === "merchant" ? <span className="min-w-0 break-words">{row.label}</span> : (
+          <MoneyPickerLabel
+            label={row.label}
+            description={kind === "category" ? row.group : undefined}
+            stacked={!filterStyle}
+          />
+        )}
+        {row.detail && <span className="text-end text-[0.875em] font-normal text-muted">{row.detail}</span>}
       </div>
     );
   }

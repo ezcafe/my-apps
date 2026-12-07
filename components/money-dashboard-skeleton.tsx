@@ -58,7 +58,10 @@ export function MoneyRowPickerSkeleton({ legend, required, className, appearance
   return (
     <fieldset className={cn("grid min-w-0 gap-1.5 text-sm", className)}>
       <legend className="text-muted">{legend}{required && <span aria-hidden> *</span>}</legend>
-      <Skeleton className={appearance === "filter" ? "h-8 w-28 rounded-[var(--radius-sm)]" : "h-11 w-full rounded-[var(--radius-md)]"} />
+      <Skeleton className={appearance === "filter"
+        ? cn(moneyCompactChipHeightCls, "w-28 rounded-[var(--radius-sm)]")
+        : "h-11 w-full rounded-[var(--radius-md)]"}
+      />
     </fieldset>
   );
 }

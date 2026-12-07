@@ -256,7 +256,8 @@ function RulesKindSection({
     () =>
       visibleCategories.map((c) => ({
         id: c.id,
-        label: moneyCategoryLabel(c, categoryById),
+        label: c.name,
+        description: c.parentId ? categoryById.get(c.parentId)?.name : undefined,
         usageCount: c.usageCount,
       })),
     [visibleCategories, categoryById],

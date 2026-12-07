@@ -7,7 +7,7 @@ import { MoneyWidgetFiltersButton } from "@/components/money-widget-filters-butt
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   AnalyticsFiltersValue,
@@ -52,7 +52,7 @@ import {
   moneyTransactionsQueryOptions,
   moneyTransactionQueryOptions,
 } from "@/lib/money-query-options";
-import { moneyQuickPickChipCls } from "@/lib/money-quick-pick-chip-cls";
+import { moneyCompactChipCls, moneyQuickPickChipCls } from "@/lib/money-quick-pick-chip-cls";
 import {
   filterStreamMode,
   groupTransactionsByDate,
@@ -151,6 +151,7 @@ export function MoneyTransactionStream({
   const { resolved, style } = useTheme();
   const { ref: viewportRef, isInView } = useInViewOnce();
 
+  const modeGroupName = useId();
   const [mode, setMode] = useState<StreamFilterMode>("all");
   const [search, setSearch] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -431,26 +432,37 @@ export function MoneyTransactionStream({
                 <div
                   role="radiogroup"
                   aria-label="Stream filter mode"
-                  className="inline-flex h-9 items-center gap-0.5 rounded-[var(--radius-sm)] border border-border bg-background p-0.5"
+                  className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-1 rounded-[var(--radius-sm)] border border-border bg-background p-0.5"
                 >
                   {STREAM_MODES.map((m) => {
                     const active = mode === m.id;
                     return (
-                      <button
+                      <label
                         key={m.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={active}
-                        onClick={() => setMode(m.id)}
                         className={cn(
-                          "fx-press inline-flex h-7.5 items-center justify-center rounded-[var(--radius-sm)] px-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring",
+                          "fx-press inline-flex min-h-11 min-w-0 cursor-pointer items-center gap-1.5 rounded-[var(--radius-sm)] px-2.5 text-sm font-medium transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-ring",
                           active
-                            ? "bg-surface text-foreground shadow-[var(--shadow-sm)]"
+                            ? "bg-muted-surface text-foreground"
                             : "text-muted hover:text-foreground",
                         )}
                       >
+                        <input
+                          type="radio"
+                          name={modeGroupName}
+                          value={m.id}
+                          checked={active}
+                          onChange={() => setMode(m.id)}
+                          className="sr-only"
+                        />
+                        <span className="grid size-4 shrink-0 place-items-center" aria-hidden>
+                          {active ? (
+                            <svg viewBox="0 0 16 16" className="size-4" fill="none">
+                              <path d="m3.5 8 3 3 6-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                            </svg>
+                          ) : null}
+                        </span>
                         {m.label}
-                      </button>
+                      </label>
                     );
                   })}
                 </div>
@@ -506,7 +518,7 @@ export function MoneyTransactionStream({
                         <button
                           type="button"
                           onClick={onExportCsv}
-                          className="fx-press inline-flex min-h-9 items-center rounded-[var(--radius-sm)] px-2.5 text-sm font-medium text-muted transition-colors hover:text-foreground"
+                          className={moneyCompactChipCls(false)}
                         >
                           Export all workspace transactions
                         </button>

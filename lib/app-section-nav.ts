@@ -1,4 +1,5 @@
 import type { MoneyOptionalSectionTabKey } from "@/lib/money-section-tab-visibility";
+import type { MoneyHomeView } from "@/lib/money-home-url";
 
 /** Product areas reachable from the in-page hamburger. */
 export type AppSectionKey = "money" | "investments" | "loans" | "baby";
@@ -283,7 +284,11 @@ export function isAppSectionNavItemActive(
   pathname: string,
   href: string,
   exact: boolean,
+  moneyHomeView?: MoneyHomeView,
 ): boolean {
+  if (pathname === "/money" && href === "/money" && moneyHomeView !== undefined) {
+    return false;
+  }
   return exact
     ? pathname === href
     : pathname === href || pathname.startsWith(`${href}/`);

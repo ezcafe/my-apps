@@ -101,7 +101,7 @@ export function MoneySettingsCategoriesSection() {
           exportHref="/api/money/export/categories"
         />
         <Tabs
-          name="money-settings-category-kind"
+          label="Category type"
           items={[
             { id: "expense", label: "Expense" },
             { id: "income", label: "Income" },
@@ -109,20 +109,17 @@ export function MoneySettingsCategoriesSection() {
           value={kindTab}
           onChange={(id) => setKindTab(id as MoneyCategoryKind)}
           className="mt-1"
+          panelClassName="mt-6"
+          renderPanel={() => (
+            <CategoryKindPanel
+              key={kindTab}
+              kind={kindTab}
+              categories={categories}
+              notify={notify}
+              reload={loadCategories}
+            />
+          )}
         />
-        <div
-          role="tabpanel"
-          className="mt-6"
-          aria-label={kindTab === "expense" ? "Expense categories" : "Income categories"}
-        >
-          <CategoryKindPanel
-            key={kindTab}
-            kind={kindTab}
-            categories={categories}
-            notify={notify}
-            reload={loadCategories}
-          />
-        </div>
       </SettingsSection>
     </div>
   );

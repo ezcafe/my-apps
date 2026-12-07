@@ -922,6 +922,14 @@ dialog::backdrop {
     }
   }
 
+  .nav-current-marker[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    inset-block: 25%;
+    inset-inline-start: 0;
+    border-inline-start: 2px solid currentColor;
+  }
+
   /* Hit-area extender for icon-only controls smaller than 44×44.
      Class name kept as fx-hit-40 for caller compatibility. The
      pseudo-element extends the touch target without visually inflating

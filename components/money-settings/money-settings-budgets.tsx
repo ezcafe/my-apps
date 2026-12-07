@@ -148,6 +148,7 @@ export function MoneySettingsBudgetsSection() {
     const items: {
       id: string;
       label: string;
+      description?: string;
       usageCount?: number;
       isChild?: boolean;
     }[] = [];
@@ -167,7 +168,8 @@ export function MoneySettingsBudgetsSection() {
       for (const child of g.children) {
         items.push({
           id: child.id,
-          label: categoryOptionLabel(child, categoryById),
+          label: child.name,
+          description: `${g.parent.name} (${KIND_TAG[child.kind]})`,
           usageCount: child.usageCount,
           isChild: true,
         });

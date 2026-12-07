@@ -1161,6 +1161,7 @@ export function MoneyTransactionForm({
         >
           {use2036Form ? (
             <MoneyNLInputBar
+              pickerAppearance="filter"
               value={nlInput}
               onChange={handleNlChange}
               parsed={parsedNl}
@@ -1402,10 +1403,11 @@ export function MoneyTransactionForm({
 
           {kind !== "transfer" && !isInvestmentKind ? (
             lookupSkeletonVisible ? (
-              <MoneyRowPickerSkeleton legend="Category" className="[grid-column:1/-1]" />
+              <MoneyRowPickerSkeleton legend="Category" appearance="filter" className="[grid-column:1/-1]" />
             ) : (
               <MoneyCategoryField
                 rowPicker="category"
+                rowPickerAppearance="filter"
                 legend="Category"
                 ariaLabel="Category"
                 className="[grid-column:1/-1]"
@@ -1422,10 +1424,11 @@ export function MoneyTransactionForm({
           ) : null}
 
           {lookupSkeletonVisible ? (
-            <MoneyRowPickerSkeleton legend="Account" required className="[grid-column:1/-1]" />
+            <MoneyRowPickerSkeleton legend="Account" appearance="filter" required className="[grid-column:1/-1]" />
           ) : (
             <MoneyUsageQuickPick
               rowPicker="account"
+              rowPickerAppearance="filter"
               legend={kind === "transfer" ? "From account" : "Account"}
               ariaLabel={kind === "transfer" ? "From account" : "Account"}
               required
@@ -1442,7 +1445,7 @@ export function MoneyTransactionForm({
           </> : null}
           {kind === "transfer" ? (
             lookupSkeletonVisible ? (
-              <MoneyRowPickerSkeleton legend="To Account" required className="[grid-column:1/-1]" />
+              <MoneyRowPickerSkeleton legend="To Account" appearance="filter" required className="[grid-column:1/-1]" />
             ) : !accountsReady ? (
               <fieldset className="grid min-w-0 gap-1.5 text-sm [grid-column:1/-1]">
                 <legend className="text-muted">
@@ -1458,6 +1461,7 @@ export function MoneyTransactionForm({
             ) : (
               <MoneyUsageQuickPick
                 rowPicker="account"
+                rowPickerAppearance="filter"
                 legend="To Account"
                 ariaLabel="To Account"
                 required
@@ -1525,10 +1529,11 @@ export function MoneyTransactionForm({
 
           {showInvestmentResult ? (
             lookupSkeletonVisible ? (
-              <MoneyRowPickerSkeleton legend="Category" className="[grid-column:1/-1]" />
+              <MoneyRowPickerSkeleton legend="Category" appearance="filter" className="[grid-column:1/-1]" />
             ) : (
               <MoneyCategoryField
                 rowPicker="category"
+                rowPickerAppearance="filter"
                 legend="Category"
                 ariaLabel="Category"
                 className="[grid-column:1/-1]"
@@ -1579,10 +1584,11 @@ export function MoneyTransactionForm({
           {!isSpecialKind ? (
             <>
           {lookupSkeletonVisible ? (
-            <MoneyRowPickerSkeleton legend="Merchant" />
+            <MoneyRowPickerSkeleton legend="Merchant" appearance="filter" />
           ) : (
             <MoneyUsageQuickPick
               rowPicker="merchant"
+              rowPickerAppearance="filter"
               legend="Merchant"
               ariaLabel="Merchant"
               items={merchantQuickItems}

@@ -192,7 +192,7 @@ function NavLinkRail({
       aria-label={label}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex size-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] transition-colors duration-200 focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "fx-hit-40 relative flex size-11 shrink-0 items-center justify-center rounded-[var(--radius-md)] transition-colors duration-200 nav-current-marker focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         active
           ? "fx-vt-shell-nav-active bg-muted-surface text-foreground ring-1 ring-border"
           : "text-muted hover:bg-[color-mix(in_oklab,var(--foreground)_8%,transparent)] hover:text-foreground",

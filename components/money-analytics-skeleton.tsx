@@ -549,8 +549,10 @@ export function MoneyTransactionStreamSkeleton({
       aria-label="Loading transactions"
     >
       {showFilters ? (
-        <div className="grid gap-3" aria-hidden>
-          <MoneyWidgetFiltersButtonSkeleton />
+        <div className="space-y-3" aria-hidden>
+          <div className="flex flex-wrap items-center gap-2">
+            <MoneyWidgetFiltersButtonSkeleton />
+          </div>
           {showScopeCaption ? <AnalyticsPeriodChipSkeleton /> : null}
         </div>
       ) : null}
@@ -674,7 +676,7 @@ export function MoneyCommandCenterSkeleton() {
             <Skeleton className="h-6 w-20 shrink-0 rounded-[var(--radius-sm)]" />
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Skeleton className="h-9 w-32 rounded-[var(--radius-sm)]" />
+            <Skeleton className="h-9 w-32 rounded-[var(--radius-sm)] [@media(pointer:coarse)]:h-11" />
             <Skeleton className="h-9 w-24 rounded-[var(--radius-sm)]" />
             <Skeleton className="h-9 w-24 rounded-[var(--radius-sm)]" />
             <Skeleton className="h-9 w-28 rounded-[var(--radius-sm)]" />

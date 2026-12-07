@@ -27,6 +27,7 @@ export type MoneyCategoryFieldProps = {
   compact?: boolean;
   inlineChips?: boolean;
   rowPicker?: "category";
+  rowPickerAppearance?: "filter";
   hideLegend?: boolean;
   /** Max quick chips; defaults to `QUICK_PICK_N` (5). */
   n?: number;

@@ -745,7 +745,15 @@ export function AnalyticsFiltersBar({
   }, [morePanelMounted, onAdvancedFiltersNeeded]);
 
   const accountItems = useMemo<UsageRankedItem[]>(
-    () => accounts.map((a) => ({ id: a.id, label: a.name, usageCount: a.usageCount })),
+    () => accounts.map((account) => {
+      const type = account.type?.replaceAll("_", " ");
+      return {
+        id: account.id,
+        label: account.name,
+        description: type?.toLowerCase() === account.name.trim().toLowerCase() ? undefined : type,
+        usageCount: account.usageCount,
+      };
+    }),
     [accounts],
   );
 
@@ -781,7 +789,7 @@ export function AnalyticsFiltersBar({
         } else {
           grouped.push({ id: g.parent.id, label: g.parent.name, usageCount: g.parent.usageCount });
           for (const c of g.children) {
-            grouped.push({ id: c.id, label: c.name, usageCount: c.usageCount });
+            grouped.push({ id: c.id, label: c.name, description: g.parent.name, usageCount: c.usageCount });
           }
         }
       }

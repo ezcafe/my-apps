@@ -14,10 +14,9 @@ import {
   useAppHeaderActions,
   useAppHeaderOverride,
 } from "@/components/app-header-override";
-import { PageHeading } from "@/components/page-heading";
+import { PageHeading, PageHeadingSkeleton } from "@/components/page-heading";
 import { Popover } from "@/components/ui/popover";
 import { buttonClassName } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/cn";
 import {
   isShellNavActive,
@@ -25,7 +24,7 @@ import {
   type ShellNavIconId,
   type ShellNavItem,
 } from "@/lib/features/registry";
-import { parseMoneyHomeView } from "@/lib/money-home-url";
+import { parseMoneyHomeView, type MoneyHomeView } from "@/lib/money-home-url";
 import { resolveMoneyAppHeader } from "@/lib/money-app-header";
 import { SHELL_FULL_SPAN } from "@/lib/shell-layout";
 import {
@@ -382,7 +381,7 @@ const shellMenuIcons: Record<
 
 const menuItemClassName = (active: boolean) =>
   cn(
-    "flex min-h-10 items-center gap-2.5 rounded-[var(--radius-sm)] px-3 py-2.5 text-sm font-medium transition-colors duration-200 focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+    "relative flex min-h-11 items-center gap-2.5 rounded-[var(--radius-sm)] px-3 py-2.5 text-sm font-medium transition-colors duration-200 nav-current-marker focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
     active
       ? "bg-muted-surface text-foreground"
       : "text-muted hover:bg-muted-surface hover:text-foreground",
@@ -421,17 +420,15 @@ function MoneyAppMenuNavLink({
   href,
   label,
   icon,
-  exact,
+  active,
   onNavigate,
 }: {
   href: string;
   label: string;
   icon: MoneySectionTabIconId;
-  exact: boolean;
+  active: boolean;
   onNavigate: () => void;
 }) {
-  const pathname = usePathname();
-  const active = isAppSectionNavItemActive(pathname, href, exact);
   const Icon = moneySectionTabIcons[icon];
 
   return (
@@ -449,11 +446,15 @@ function MoneyAppMenuNavLink({
 
 function AppSectionNavPanel({
   appKey,
+  pathname,
+  moneyHomeView,
   isTabVisible,
   onNavigate,
   showAppHeading = false,
 }: {
   appKey: AppSectionKey;
+  pathname: string;
+  moneyHomeView?: MoneyHomeView;
   isTabVisible: (key: MoneyOptionalSectionTabKey | undefined) => boolean;
   onNavigate: () => void;
   /** When groups are labeled, keep false to avoid a second app title. */
@@ -476,7 +477,7 @@ function AppSectionNavPanel({
             href={href}
             label={label}
             icon={icon}
-            exact={exact}
+            active={isAppSectionNavItemActive(pathname, href, exact, moneyHomeView)}
             onNavigate={onNavigate}
           />
         )),
@@ -590,7 +591,7 @@ function MoneyMenuAuth({ onNavigate }: { onNavigate: () => void }) {
  * Capture / Configure), other apps under an Other apps label, workspace footer.
  * Page actions sit at the top when registered. Config: {@link APP_SECTION_NAV}.
  */
-export function MoneyAppMenu() {
+export function MoneyAppMenu({ moneyHomeView }: { moneyHomeView?: MoneyHomeView }) {
   const pathname = usePathname();
   const pageActions = useMoneyMenuPageActions();
   const { isTabVisible } = useMoneySectionTabVisibility();
@@ -662,6 +663,8 @@ export function MoneyAppMenu() {
           <>
             <AppSectionNavPanel
               appKey={currentApp}
+              pathname={pathname}
+              moneyHomeView={moneyHomeView}
               isTabVisible={isTabVisible}
               onNavigate={close}
               showAppHeading={false}
@@ -760,7 +763,7 @@ export function MoneySectionTabs() {
   return (
     <PageHeading
       className={SHELL_FULL_SPAN}
-      leading={<MoneyAppMenu />}
+      leading={<MoneyAppMenu moneyHomeView={view} />}
       title={title}
       description={description}
       meta={meta}
@@ -776,15 +779,5 @@ export function MoneySectionChromeSkeleton({
 }: {
   showTitle?: boolean;
 }) {
-  return (
-    <div
-      className={cn(SHELL_FULL_SPAN, "flex items-center gap-3")}
-      aria-hidden
-    >
-      <Skeleton className="size-10 shrink-0 rounded-[var(--radius-md)]" />
-      {showTitle ? (
-        <Skeleton className="h-7 min-w-0 flex-1 max-w-[12rem] rounded-[var(--radius-sm)] sm:h-8 sm:max-w-[14rem]" />
-      ) : null}
-    </div>
-  );
+  return <PageHeadingSkeleton className={SHELL_FULL_SPAN} showTitle={showTitle} />;
 }

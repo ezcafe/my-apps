@@ -11,7 +11,7 @@ import {
 import { MoneyRowPicker } from "@/components/money-row-picker";
 import type { MoneyPickerKind } from "@/lib/money-row-picker";
 import { MoneyInlineChips } from "@/components/money-inline-chips";
-import { MoneyPickerOption, MoneyPickerPanel } from "@/components/money-picker-panel";
+import { MoneyPickerLabel, MoneyPickerOption, MoneyPickerPanel } from "@/components/money-picker-panel";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
 import {
@@ -126,11 +126,13 @@ export function budgetFillTitle(fill: BudgetUtilizationChipFill): string {
 
 function QuickPickChipLabel({
   label,
+  description,
   fill,
   align = "center",
   selected = false,
 }: {
   label: string;
+  description?: string;
   fill: BudgetUtilizationChipFill | null;
   align?: "center" | "start";
   selected?: boolean;
@@ -144,7 +146,9 @@ function QuickPickChipLabel({
           : "flex-1 items-start text-start",
       )}
     >
-      <span className="max-w-full truncate leading-tight">{label}</span>
+      {description ? <MoneyPickerLabel label={label} description={description} /> : (
+        <span className="max-w-full truncate leading-tight">{label}</span>
+      )}
       {fill ? (
         <span
           className={cn(
@@ -573,7 +577,7 @@ function InlineUsageQuickPick({
           const fill = item.id ? budgetUtilizationChipFill(chipBudgetProgressPct?.(item.id)) : null;
           return (
             <>
-              <QuickPickChipLabel label={item.label} fill={fill} selected={selected} />
+              <QuickPickChipLabel label={item.label} description={item.description} fill={fill} selected={selected} />
               {renderPickerRow && <span className="text-sm text-muted">{renderPickerRow(item)}</span>}
             </>
           );

@@ -1,3 +1,6 @@
+export const API_HELP_INTRO =
+  "Interactive developer guides and complete API reference for Money, Loans, and Investment workspaces. Authenticate with Bearer tokens or browser sessions.";
+
 export type ApiHelpSectionId =
   | "overview"
   | "token"

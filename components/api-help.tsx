@@ -24,6 +24,7 @@ import { SettingsSection } from "@/components/settings/settings-section";
 import { CoreShellPage } from "@/components/core-shell-page";
 import {
   API_HELP_BASE_URL_PLACEHOLDER,
+  API_HELP_INTRO,
   apiHelpGraphqlMutationExamples,
   apiHelpGraphqlQueryExamples,
   apiHelpRestApiExamples,
@@ -492,7 +493,7 @@ export function ApiHelp() {
 
   return (
     <CoreShellPage
-      description="Interactive developer guides and complete API reference for Money, Loans, and Investment workspaces. Authenticate with Bearer tokens or browser sessions."
+      description={API_HELP_INTRO}
     >
       {/* Anchor Navigation Bar */}
       <div className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
@@ -560,23 +561,18 @@ export function ApiHelp() {
         description="Follow step-by-step developer walkthroughs for querying reference data, adding transactions, managing loans, and recording investment activities."
       >
         <Tabs
-          name="workflow-guides-tabs"
+          label="Workflow guide"
           items={apiHelpWorkflowGuides.map((guide) => ({
             id: guide.id,
             label: guide.shortTitle,
           }))}
           value={activeGuide?.id ?? ""}
           onChange={setSelectedGuideId}
-        />
-
-        <div className="mt-5">
-          {activeGuide ? (
-            <HelpWorkflowGuideView
-              guide={activeGuide}
-              baseUrl={resolvedBase}
-            />
+          panelClassName="mt-5"
+          renderPanel={() => activeGuide ? (
+            <HelpWorkflowGuideView guide={activeGuide} baseUrl={resolvedBase} />
           ) : null}
-        </div>
+        />
       </SettingsSection>
 
       {/* 3. Categorized Full API Catalog */}
@@ -585,69 +581,69 @@ export function ApiHelp() {
         title="API Reference Catalog"
         description="Searchable reference of all GraphQL queries, mutations, and REST endpoints across Money, Loans, and Investment domains."
       >
-        <div className="space-y-4">
-          <Tabs
-            name="catalog-category-tabs"
-            items={[
-              { id: "queries", label: "GraphQL Queries" },
-              { id: "mutations", label: "GraphQL Mutations" },
-              { id: "rest", label: "REST Endpoints" },
-            ]}
-            value={catalogCategory}
-            onChange={(val) => setCatalogCategory(val as "queries" | "mutations" | "rest")}
-          />
-
-          {catalogCategory === "queries" ? (
-            <div className="space-y-4">
-              <Tabs
-                name="catalog-query-items"
-                items={apiHelpGraphqlQueryExamples.map((q) => ({
-                  id: q.id,
-                  label: q.tabLabel ?? q.field,
-                }))}
-                value={activeQuery?.id ?? ""}
-                onChange={setSelectedQueryId}
-              />
-              {activeQuery ? (
-                <HelpGraphqlExample example={activeQuery} baseUrl={resolvedBase} />
+        <Tabs
+          label="API reference category"
+          items={[
+            { id: "queries", label: "GraphQL Queries" },
+            { id: "mutations", label: "GraphQL Mutations" },
+            { id: "rest", label: "REST Endpoints" },
+          ]}
+          value={catalogCategory}
+          onChange={(val) => setCatalogCategory(val as "queries" | "mutations" | "rest")}
+          panelClassName="mt-4"
+          renderPanel={() => (
+            <>
+              {catalogCategory === "queries" ? (
+                <Tabs
+                  key="queries"
+                  label="GraphQL query"
+                  items={apiHelpGraphqlQueryExamples.map((q) => ({
+                    id: q.id,
+                    label: q.tabLabel ?? q.field,
+                  }))}
+                  value={activeQuery?.id ?? ""}
+                  onChange={setSelectedQueryId}
+                  panelClassName="mt-4"
+                  renderPanel={() => activeQuery ? (
+                    <HelpGraphqlExample example={activeQuery} baseUrl={resolvedBase} />
+                  ) : null}
+                />
               ) : null}
-            </div>
-          ) : null}
-
-          {catalogCategory === "mutations" ? (
-            <div className="space-y-4">
-              <Tabs
-                name="catalog-mutation-items"
-                items={apiHelpGraphqlMutationExamples.map((m) => ({
-                  id: m.id,
-                  label: m.tabLabel ?? m.field,
-                }))}
-                value={activeMutation?.id ?? ""}
-                onChange={setSelectedMutationId}
-              />
-              {activeMutation ? (
-                <HelpGraphqlExample example={activeMutation} baseUrl={resolvedBase} />
+              {catalogCategory === "mutations" ? (
+                <Tabs
+                  key="mutations"
+                  label="GraphQL mutation"
+                  items={apiHelpGraphqlMutationExamples.map((m) => ({
+                    id: m.id,
+                    label: m.tabLabel ?? m.field,
+                  }))}
+                  value={activeMutation?.id ?? ""}
+                  onChange={setSelectedMutationId}
+                  panelClassName="mt-4"
+                  renderPanel={() => activeMutation ? (
+                    <HelpGraphqlExample example={activeMutation} baseUrl={resolvedBase} />
+                  ) : null}
+                />
               ) : null}
-            </div>
-          ) : null}
-
-          {catalogCategory === "rest" ? (
-            <div className="space-y-4">
-              <Tabs
-                name="catalog-rest-items"
-                items={apiHelpRestApiExamples.map((r) => ({
-                  id: r.id,
-                  label: r.tabLabel,
-                }))}
-                value={activeRest?.id ?? ""}
-                onChange={setSelectedRestId}
-              />
-              {activeRest ? (
-                <HelpRestApiExample example={activeRest} baseUrl={resolvedBase} />
+              {catalogCategory === "rest" ? (
+                <Tabs
+                  key="rest"
+                  label="REST endpoint"
+                  items={apiHelpRestApiExamples.map((r) => ({
+                    id: r.id,
+                    label: r.tabLabel,
+                  }))}
+                  value={activeRest?.id ?? ""}
+                  onChange={setSelectedRestId}
+                  panelClassName="mt-4"
+                  renderPanel={() => activeRest ? (
+                    <HelpRestApiExample example={activeRest} baseUrl={resolvedBase} />
+                  ) : null}
+                />
               ) : null}
-            </div>
-          ) : null}
-        </div>
+            </>
+          )}
+        />
       </SettingsSection>
 
       {/* 4. Utilities, Errors & Security */}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from "react";
-import { MoneyPickerOption } from "@/components/money-picker-panel";
+import { MoneyPickerLabel, MoneyPickerOption } from "@/components/money-picker-panel";
 import { IconSwap } from "@/components/ui/icon-swap";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
@@ -66,7 +66,8 @@ export function MoneyInlineChips<T extends UsageRankedItem & { disabled?: boolea
   const term = foldDiacritics(query.trim()).toLowerCase();
   const searchName = searchLabel ??
     (ariaLabel ? `Search ${ariaLabel.replace(/^filter by /i, "").toLowerCase()}` : "Search choices");
-  const matchesLabel = (item: T) => foldDiacritics(item.label).toLowerCase().includes(term);
+  const matchesLabel = (item: T) =>
+    foldDiacritics(`${item.label} ${item.description ?? ""}`).toLowerCase().includes(term);
   const filteringAll = alwaysSearch && Boolean(term);
   const searchItems = filteringAll ? allItems : remaining;
   const matches = term ? searchItems.filter(matchesLabel) : remaining;
@@ -121,7 +122,9 @@ export function MoneyInlineChips<T extends UsageRankedItem & { disabled?: boolea
           inactiveIcon={<span className="block size-3.5" />}
           className="shrink-0"
         />
-        {renderChip?.(item, selected) ?? <span className="truncate">{item.label}</span>}
+        {renderChip?.(item, selected) ?? (item.description
+          ? <MoneyPickerLabel label={item.label} description={item.description} />
+          : <span className="truncate">{item.label}</span>)}
       </MoneyPickerOption>
     );
   }

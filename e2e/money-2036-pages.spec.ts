@@ -643,7 +643,10 @@ test("Edit transaction uses filter pill and chip styles and keeps choices single
       { id: "edit-cash", name: "Cash", currency: "VND", type: "cash", balanceMinor: 100_000 },
       { id: "edit-bank", name: "Bank", currency: "VND", type: "checking", balanceMinor: 200_000 },
     ],
-    moneyCategories: [{ id: "edit-food", name: "Food", parentId: null, kind: "expense" }],
+    moneyCategories: [
+      { id: "edit-necessities", name: "Necessities", parentId: null, kind: "expense" },
+      { id: "edit-food", name: "Food", parentId: "edit-necessities", kind: "expense" },
+    ],
     moneyMerchants: [{ id: "edit-shop", name: "Coffee shop", usageCount: 1 }],
     moneyTags: [],
     moneyTopAmounts: [],
@@ -676,14 +679,15 @@ test("Edit transaction uses filter pill and chip styles and keeps choices single
   await filters.getByRole("button", { name: "Categories", exact: true }).click();
   const categoryFilter = filters.getByRole("group", { name: "Filter by categories" });
   const search = categoryFilter.getByRole("searchbox", { name: "Search categories…" });
-  const firstCategory = await categoryFilter.getByRole("button").first().innerText();
   await expect(search).toBeVisible();
   await search.fill("no-such-category-2036");
   await expect(categoryFilter.getByRole("status")).toHaveText("No matching choices.");
   await expect(categoryFilter.getByRole("button")).toHaveCount(0);
-  await search.fill(firstCategory);
-  const matchingCategory = categoryFilter.getByRole("button", { name: firstCategory, exact: true });
+  await search.fill("Food");
+  const matchingCategory = categoryFilter.getByRole("button", { name: "Food · Necessities" });
   await expect(matchingCategory).toBeVisible();
+  await expect(matchingCategory.getByText("Food", { exact: true })).toHaveCSS("font-size", "12px");
+  await expect(matchingCategory.getByText(/Necessities/)).toHaveCSS("font-size", "10.5px");
   await matchingCategory.click();
   await expect(matchingCategory).toHaveAttribute("aria-pressed", "true");
   await matchingCategory.click();
@@ -691,7 +695,8 @@ test("Edit transaction uses filter pill and chip styles and keeps choices single
   await filters.getByRole("button", { name: "Done", exact: true }).click();
   const accountFilter = filters.getByRole("button", { name: "Accounts", exact: true });
   await accountFilter.click();
-  const filterChip = filters.getByRole("group", { name: "Filter by accounts" }).getByRole("button").first();
+  const filterChip = filters.getByRole("group", { name: "Filter by accounts" })
+    .getByRole("button").first();
 
   const row = page.getByRole("button", { name: /^Picker styling fixture/ });
   await row.click();
@@ -735,8 +740,17 @@ test("Edit transaction uses filter pill and chip styles and keeps choices single
       await trigger.click();
       const picker = editor.getByRole("group", { name: `${name} picker` });
       await expect(picker.getByRole("button", { name: "Done" })).toBeVisible();
+      if (name === "Category") {
+        const food = picker.getByRole("option", { name: "Food · Necessities" });
+        await expect(food.getByText("Food", { exact: true })).toHaveCSS("font-size", "12px");
+        await expect(food.getByText(/Necessities/)).toHaveCSS("font-size", "10.5px");
+      }
       const option = picker.getByRole("option", { name: new RegExp(`^${choice}`) });
       expect(await layoutStyle(option)).toEqual(await layoutStyle(filterChip));
+      if (name === "Account") {
+        await expect(option.getByText("Bank", { exact: true })).toHaveCSS("font-size", "12px");
+        await expect(option.getByText(/200/)).toHaveCSS("font-size", "10.5px");
+      }
       await option.click();
       await expect(trigger).toHaveAccessibleName(`${name}: ${next}`);
       await expect(picker).toHaveCount(0);

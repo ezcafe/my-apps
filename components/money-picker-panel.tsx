@@ -21,3 +21,24 @@ export function MoneyPickerOption({
     <button type="button" className={cn(compact ? moneyCompactChipCls(selected) : moneyQuickPickChipCls(selected), className)} {...props} />
   );
 }
+
+export function MoneyPickerLabel({
+  label,
+  description,
+  stacked = false,
+}: {
+  label: string;
+  description?: string;
+  stacked?: boolean;
+}) {
+  return (
+    <span className="min-w-0 break-words leading-5">
+      <span className="text-inherit">{label}</span>
+      {description ? (
+        <span className={cn("text-[0.875em] font-normal text-muted", stacked && "block")}>
+          {stacked ? description : ` · ${description}`}
+        </span>
+      ) : null}
+    </span>
+  );
+}

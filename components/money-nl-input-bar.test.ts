@@ -210,6 +210,39 @@ it("shows search in quick-add account pickers even with one account", () => {
   assert.match(html, /aria-label="Search accounts"/);
 });
 
+it("gives category names and account names more emphasis than picker details", () => {
+  const category = renderToStaticMarkup(createElement(MoneyRowPicker, {
+    kind: "category",
+    label: "Category",
+    rows: [{ id: "food", label: "Food", group: "Necessities" }],
+    selectedId: "food",
+    onSelect: () => {},
+    appearance: "filter",
+    open: true,
+  }));
+  assert.match(category, /text-inherit">Food<\/span><span class="text-\[0\.875em\] font-normal text-muted"> · Necessities<\/span>/);
+
+  const account = renderToStaticMarkup(createElement(MoneyRowPicker, {
+    kind: "account",
+    label: "Account",
+    rows: [{ id: "cash", label: "Cash", detail: "₫150,000" }],
+    selectedId: "cash",
+    onSelect: () => {},
+    appearance: "filter",
+    open: true,
+  }));
+  assert.match(account, /text-inherit">Cash<\/span><\/span><span class="text-end text-\[0\.875em\] font-normal text-muted">₫150,000<\/span>/);
+});
+
+it("uses the same label hierarchy in inline filter chips", () => {
+  const html = renderToStaticMarkup(createElement(MoneyInlineChips, {
+    items: [{ id: "food", label: "Food", description: "Necessities" }],
+    selectedIds: ["food"],
+    onSelect: () => {},
+  }));
+  assert.match(html, /text-inherit">Food<\/span><span class="text-\[0\.875em\] font-normal text-muted"> · Necessities<\/span>/);
+});
+
 it("shares the expense button styling with filter and transaction picker triggers", () => {
   for (const active of [false, true]) {
     assert.ok(moneyFilterPillCls(active).startsWith(moneyCompactChipCls(active)));

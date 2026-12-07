@@ -3,6 +3,7 @@ export const QUICK_PICK_N = 5;
 export type UsageRankedItem = {
   id: string;
   label: string;
+  description?: string;
   usageCount?: number;
   /** Indented row in the full picker list (e.g. child categories). */
   isChild?: boolean;

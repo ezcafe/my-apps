@@ -51,8 +51,8 @@ describe("/money/new form details merge", () => {
 
   it("uses one picker trigger and matching loading placeholder per field", () => {
     for (const [kind, label] of [["category", "Category"], ["account", "Account"], ["merchant", "Merchant"]]) {
-      assert.match(formSrc, new RegExp(`rowPicker="${kind}"`));
-      assert.match(formSrc, new RegExp(`<MoneyRowPickerSkeleton legend="${label}"`));
+      assert.match(formSrc, new RegExp(`rowPicker="${kind}"\\s+rowPickerAppearance="filter"`));
+      assert.match(formSrc, new RegExp(`<MoneyRowPickerSkeleton legend="${label}" appearance="filter"`));
     }
   });
 

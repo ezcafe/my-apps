@@ -74,9 +74,9 @@ describe("MoneyCommandCenter 2036 contract", () => {
     assert.match(commandCenterSrc, /fx-fade-in/);
   });
 
-  it("matches quick-jump chip height (min-h-9) with MoneyTransactionStream mode chips", () => {
+  it("keeps compact quick jumps and 44px ledger filter targets", () => {
     assert.match(commandCenterSrc, /min-h-9/);
-    assert.match(streamSrc, /aria-label="Stream filter mode"[\s\S]*min-h-9/);
+    assert.match(streamSrc, /aria-label="Stream filter mode"[\s\S]*min-h-11/);
   });
 
   it("renders Accounts and Categories widgets with Transaction-style sticky hairline headers", () => {
@@ -110,9 +110,9 @@ describe("MoneyCommandCenter 2036 contract", () => {
     assert.match(reportsWidgetSrc, /min-h-9/);
   });
 
-  it("places search and stream mode buttons inside Filters & actions and uses h-9 search height", () => {
-    assert.match(streamSrc, /actionsOpen \? \([\s\S]*aria-label="Search transactions"[\s\S]*h-9/);
-    assert.match(streamSrc, /actionsOpen \? \([\s\S]*aria-label="Stream filter mode"[\s\S]*min-h-9/);
+  it("places 44px search and stream mode controls inside Filters & actions", () => {
+    assert.match(streamSrc, /actionsOpen \? \([\s\S]*aria-label="Search transactions"[\s\S]*min-h-11/);
+    assert.match(streamSrc, /actionsOpen \? \([\s\S]*aria-label="Stream filter mode"[\s\S]*min-h-11/);
   });
 
   it("groups Categories by Income then Expense and omits account type subtitle in Accounts list", () => {
@@ -280,6 +280,11 @@ it("offers direct entry and describes the recent ledger", () => {
   assert.match(commandCenterSrc, /Add transaction/);
   assert.match(commandCenterSrc, /Recent transactions/);
   assert.match(commandCenterSrc, /View all transactions/);
+});
+
+it("starts the Add transaction control neutral and exposes its pressed state", () => {
+  assert.match(commandCenterSrc, /const \[quickAddPressed, setQuickAddPressed\] = useState\(false\)/);
+  assert.match(commandCenterSrc, /<button\s+type="button"\s+onClick=\{handleQuickAddToggle\}\s+aria-pressed=\{quickAddPressed && quickAdd\}/);
 });
 
 it("uses filter styling for Quick Add pickers and the transfer destination", () => {

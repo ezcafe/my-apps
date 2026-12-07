@@ -5,10 +5,20 @@ import {
   APP_NAV_GROUP_ORDER,
   APP_SECTION_NAV,
   appSectionItemsByGroup,
+  isAppSectionNavItemActive,
   resolveAppSectionFromPath,
   visibleAppSectionItems,
   type AppNavGroup,
 } from "@/lib/app-section-nav";
+
+describe("isAppSectionNavItemActive", () => {
+  it("marks Spending only on the Money home view", () => {
+    assert.equal(isAppSectionNavItemActive("/money", "/money", true), true);
+    assert.equal(isAppSectionNavItemActive("/money", "/money", true, "transactions"), false);
+    assert.equal(isAppSectionNavItemActive("/money", "/money", true, "quick-add"), false);
+    assert.equal(isAppSectionNavItemActive("/money/bills", "/money/bills", false), true);
+  });
+});
 
 describe("resolveAppSectionFromPath", () => {
   it("maps product prefixes", () => {

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { buttonClassName } from "@/components/ui/button";
+import { moneyCompactChipCls } from "@/lib/money-quick-pick-chip-cls";
 
 export function MoneySettingsTransferActions({
   importHref,
@@ -8,11 +8,7 @@ export function MoneySettingsTransferActions({
   importHref: string;
   exportHref: string;
 }) {
-  const actionClass = buttonClassName({
-    variant: "secondary",
-    size: "sm",
-    className: "rounded-[var(--radius-sm)]",
-  });
+  const actionClass = moneyCompactChipCls(false);
 
   return (
     <div className="mb-4 flex flex-wrap gap-2">
