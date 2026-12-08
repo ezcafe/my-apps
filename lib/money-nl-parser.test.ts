@@ -187,3 +187,25 @@ describe("parseTransactionNL", () => {
     assert.equal(catMatches[0]?.id, "cat-an-uong");
   });
 });
+
+describe("transaction description", () => {
+  it("matches draft fields without regard to case and validates dates", async () => {
+    const { parseMoneyDescription } = await import("@/lib/money-description");
+    const context = {
+      accounts: [{ id: "cash", name: "Cash" }],
+      categories: [{ id: "refunds", name: "Refunds", kind: "income" }],
+      merchants: [{ id: "shop", name: "Corner Shop" }],
+      tags: [{ id: "home", name: "Home" }],
+      now: new Date(2026, 11, 9),
+    };
+    const parsed = parseMoneyDescription("REFUNDS from CASH at CORNER SHOP #HOME #home YESTERDAY", context);
+    assert.equal(parsed.kind, "income");
+    assert.equal(parsed.accountId, "cash");
+    assert.equal(parsed.categoryId, "refunds");
+    assert.equal(parsed.merchantId, "shop");
+    assert.deepEqual(parsed.tagNames, ["Home"]);
+    assert.equal(parsed.date, "2026-12-08");
+    assert.equal(parseMoneyDescription("Lunch 2026-02-30", context).date, null);
+    assert.deepEqual(parseMoneyDescription("Lunch #new-tag 2026-02-28", context).tagNames, ["new-tag"]);
+  });
+});

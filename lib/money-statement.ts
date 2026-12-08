@@ -1,0 +1,63 @@
+import { defaultAnalyticsFilters } from "./analytics-default-filters";
+
+export function moneyStatementMonth(month?: string | null, now = new Date()) {
+  if (!month || !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month)) return defaultAnalyticsFilters(now);
+  const [year, monthNumber] = month.split("-").map(Number);
+  return defaultAnalyticsFilters(new Date(year, monthNumber - 1, 1));
+}
+
+export function moneyStatementLedgerHref(month: string) {
+  return `/money/transactions?${new URLSearchParams({ scope: "spending", month })}`;
+}
+
+export function moneyDetailReturn(raw?: string | null) {
+  const fallback = "/money/transactions";
+  if (!raw?.startsWith("/money")) return fallback;
+  const url = new URL(raw, "https://money.invalid");
+  if (url.origin !== "https://money.invalid" || !["/money", fallback, "/money/bills", "/money/savings"].includes(url.pathname)) return fallback;
+  return url.pathname + url.search;
+}
+
+export function moneyCurrencyAccountScope(
+  query: string,
+  accounts: readonly { id: string; currency: string }[],
+  currency: string,
+) {
+  const params = new URLSearchParams(query);
+  const selected = new Set(params.getAll("accountIds"));
+  const eligible = accounts.filter((account) =>
+    account.currency === currency && (selected.size === 0 || selected.has(account.id))
+  );
+  if (eligible.length === 0) return null;
+  params.delete("accountIds");
+  for (const account of eligible) params.append("accountIds", account.id);
+  return params.toString();
+}
+
+const ledgerDimensions = ["accountIds", "categoryIds", "merchantIds", "tagIds", "recurrenceSourceIds"] as const;
+
+export function moneyLedgerFilters(query?: string) {
+  const params = new URLSearchParams(query);
+  const filters = moneyStatementMonth(params.get("month"));
+  for (const key of ["fromDate", "toDate"] as const) {
+    const value = params.get(key);
+    if (value === "" || (value && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+      Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value)) filters[key] = value;
+  }
+  for (const key of ledgerDimensions) filters[key] = params.getAll(key).filter(Boolean);
+  filters.kinds = params.getAll("kinds").filter(kind => kind === "income" || kind === "expense" || kind === "transfer");
+  const recurrence = params.get("recurrence");
+  if (recurrence === "recurring" || recurrence === "one-time") filters.recurrence = recurrence;
+  return filters;
+}
+
+export function moneyLedgerReturnHref(filters: ReturnType<typeof moneyLedgerFilters>, month: string | null, spending: boolean) {
+  const params = new URLSearchParams({ fromDate: filters.fromDate, toDate: filters.toDate });
+  if (month) params.set("month", month);
+  if (spending) params.set("scope", "spending");
+  for (const key of [...ledgerDimensions, "kinds"] as const) {
+    for (const value of filters[key]) params.append(key, value);
+  }
+  if (filters.recurrence !== "all") params.set("recurrence", filters.recurrence);
+  return `/money/transactions?${params}`;
+}

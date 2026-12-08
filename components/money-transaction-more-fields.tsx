@@ -8,6 +8,7 @@ export function MoneyTransactionMoreFields({
   merchantPicker,
   tags,
   notes,
+  hideNotes = false,
   onNotesChange,
   excluded,
   onExcludedChange,
@@ -16,6 +17,7 @@ export function MoneyTransactionMoreFields({
   merchantPicker: Omit<MoneyRowPickerProps, "kind" | "label" | "compact" | "appearance">;
   tags: ReactNode;
   notes: string;
+  hideNotes?: boolean;
   onNotesChange: (notes: string) => void;
   excluded: boolean;
   onExcludedChange: (excluded: boolean) => void;
@@ -27,9 +29,9 @@ export function MoneyTransactionMoreFields({
         <MoneyRowPicker {...merchantPicker} kind="merchant" label="Merchant" appearance="filter" alwaysSearch />
       </Field>
       {tags}
-      <Field label="Notes">
+      {!hideNotes ? <Field label="Notes">
         <Textarea rows={3} value={notes} onChange={(event) => onNotesChange(event.target.value)} />
-      </Field>
+      </Field> : null}
       <Checkbox
         checked={excluded}
         onChange={() => onExcludedChange(!excluded)}

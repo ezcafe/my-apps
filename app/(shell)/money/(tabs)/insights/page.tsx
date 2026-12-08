@@ -1,10 +1,7 @@
-import { redirect } from "next/navigation";
-import { moneyHomeUrl } from "@/lib/money-home-url";
+import MoneyPage from "../page";
 
-export default async function LegacyMoneyPage({
-  searchParams,
-}: {
+export default function Page({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  redirect(moneyHomeUrl("reports", await searchParams));
+  return <MoneyPage searchParams={searchParams.then((search) => ({ ...search, view: "reports" }))} />;
 }

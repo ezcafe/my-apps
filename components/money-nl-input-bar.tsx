@@ -8,6 +8,7 @@ import { MoneyPickerLabel } from "@/components/money-picker-panel";
 import { MoneyFilterChevron, moneyFilterPillCls, moneyFilterTrayCls, moneyFilterTrayHeaderCls } from "@/components/money-filter-chrome";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
+import { parseMoneyEntryAmount } from "@/lib/money-entry-amount";
 import { formatMinor, getCurrencySymbol, parseMajorToMinor } from "@/lib/format-money";
 import {
   addCalendarMonths,
@@ -78,6 +79,7 @@ export type MoneyNLInputBarProps = {
   value: string;
   onChange: (next: string) => void;
   hideInput?: boolean;
+  statementEntry?: boolean;
   pickerAppearance?: MoneyRowPickerProps["appearance"];
   emptyCategoryLabel?: string;
   alwaysSearchAccounts?: boolean;
@@ -97,6 +99,7 @@ export type MoneyNLInputBarProps = {
   onSelectCategory: (id: string) => void;
   accounts: ReadonlyArray<MoneyNLInputBarAccountOption>;
   selectedAccountId: string;
+  destinationAccount?: { selectedId: string; onSelect: (id: string) => void };
   onSelectAccount: (id: string) => void;
   dateValue: string;
   onChangeDate: (date: string) => void;
@@ -113,6 +116,7 @@ export function MoneyNLInputBar({
   value,
   onChange,
   hideInput = false,
+  statementEntry = false,
   pickerAppearance,
   emptyCategoryLabel = "Auto",
   alwaysSearchAccounts,
@@ -132,6 +136,7 @@ export function MoneyNLInputBar({
   onSelectCategory,
   accounts,
   selectedAccountId,
+  destinationAccount,
   onSelectAccount,
   dateValue,
   onChangeDate,
@@ -182,7 +187,7 @@ export function MoneyNLInputBar({
   }, [hideInput]);
 
   const symbol = getCurrencySymbol(currency);
-  const parsedMinor = parseMajorToMinor(amountMajor.trim(), currency);
+  const parsedMinor = statementEntry ? parseMoneyEntryAmount(amountMajor, currency) : parseMajorToMinor(amountMajor.trim(), currency);
   const hasAmount = parsedMinor != null && parsedMinor > 0;
   const formattedAmount = hasAmount ? formatMinor(parsedMinor, currency) : "Amount";
 
@@ -250,7 +255,7 @@ export function MoneyNLInputBar({
   const selectedCategory = categories.find((item) => item.id === selectedCategoryId);
 
   return (
-    <div className="space-y-4 rounded-[var(--radius-md)] border border-border bg-surface p-5 [grid-column:1/-1]">
+    <div className={cn("space-y-4 [grid-column:1/-1]", statementEntry ? "border-t border-border pt-4" : "rounded-[var(--radius-md)] border border-border bg-surface p-5")}>
       {!hideInput ? <div className="flex items-center gap-2 border-b border-border pb-3">
         <input
           ref={inputRef}
@@ -287,7 +292,7 @@ export function MoneyNLInputBar({
           <span className="capitalize">{kind}</span>
         </button>
 
-        <button
+        {!statementEntry ? <button
           type="button"
           onClick={() => togglePanel("keypad")}
           aria-expanded={activePanel === "keypad"}
@@ -295,9 +300,9 @@ export function MoneyNLInputBar({
           className={moneyCompactChipCls(activePanel === "keypad")}
         >
           <span>{hasAmount ? formattedAmount : `${symbol} Amount`}</span>
-        </button>
+        </button> : null}
 
-        <MoneyRowPicker kind="category" label="Category" compact appearance={pickerAppearance}
+        {(!statementEntry || kind !== "transfer") ? <MoneyRowPicker kind="category" label="Category" compact appearance={pickerAppearance}
           trigger={selectedCategory?.parentName
             ? <MoneyPickerLabel label={selectedCategory.name} description={selectedCategory.parentName} />
             : categoryLabel || emptyCategoryLabel}
@@ -312,7 +317,7 @@ export function MoneyNLInputBar({
               detail: item.budgetPct == null ? undefined : `${Math.round(item.budgetPct)}%`,
             })),
           ]}
-        />
+        /> : null}
 
         <MoneyRowPicker kind="account" label={kind === "transfer" ? "From account" : "Account"} compact appearance={pickerAppearance}
           trigger={kind === "transfer" ? `From: ${accountLabel || "Default"}` : accountLabel || "Default"}
@@ -325,6 +330,17 @@ export function MoneyNLInputBar({
             id: item.id, label: item.name, group: item.type, detail: item.balanceLabel,
           }))}
         />
+
+        {kind === "transfer" && destinationAccount ? (
+          <MoneyRowPicker kind="account" label="To account" compact appearance={pickerAppearance}
+            alwaysSearch={alwaysSearchAccounts}
+            selectedId={destinationAccount.selectedId} onSelect={destinationAccount.onSelect}
+            emptyMessage="Add another account to create transfers."
+            rows={accounts.filter((account) => account.id !== selectedAccountId).map((account) => ({
+              id: account.id, label: account.name, group: account.type, detail: account.balanceLabel,
+            }))}
+          />
+        ) : null}
 
         <button
           type="button"
@@ -536,12 +552,12 @@ export function MoneyNLInputBar({
         </div>
       ) : null}
 
-      <div className="flex items-center justify-between gap-3 border-t border-border pt-3 text-sm">
+      {!statementEntry ? <div className="flex items-center justify-between gap-3 border-t border-border pt-3 text-sm">
         <span className="font-medium text-muted">Daily Safe-to-Spend</span>
         <span className={cn("text-right tabular-nums", impactTone)} aria-live="polite">
           {impactText}
         </span>
-      </div>
+      </div> : null}
 
       <div className="flex flex-wrap items-center gap-2 pt-1">
         <Button
@@ -552,9 +568,9 @@ export function MoneyNLInputBar({
           className="flex-1"
         >
           {submitting ? busyLabel : submitLabel}
-          <kbd className="ml-2 hidden rounded bg-accent-foreground/15 px-1.5 py-0.5 font-mono text-sm sm:inline-block">
+          {!statementEntry ? <kbd className="ml-2 hidden rounded bg-accent-foreground/15 px-1.5 py-0.5 font-mono text-sm sm:inline-block">
             ⌘↵
-          </kbd>
+          </kbd> : null}
         </Button>
       </div>
     </div>

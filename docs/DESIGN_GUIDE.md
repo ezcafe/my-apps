@@ -69,9 +69,21 @@ Crumbs follow [Pencil & Paper breadcrumb UX](https://www.pencilandpaper.io/artic
 | **Truncation** | [`Breadcrumb`](../components/ui/breadcrumb.tsx) truncates long labels. Keep the distinctive **end** of names (loan nickname, merchant). Never ellipsis the origin. Wrap on small screens — no horizontal crumb scroll. |
 | **Depth** | Two or three levels max. If a fourth is tempting, the page is probably in the wrong section. |
 
+### Money statement and entry
+
+Use a continuous page surface with whitespace, hairline dividers, and one clear point of emphasis. Use the shared light and dark tokens, typography, and controls. Reserve teal for actions, focus, and selection. Keep the reading order across container widths. Let names and amounts wrap before they overflow.
+
+- **Spending.** Lead with one month disclosure, one large spending amount with its currency, and a quieter income line. Put the exact dates and included accounts inside the disclosure. Follow with recent activity. Use date, description, and signed amount in each row. Keep **View all** tied to the selected month and Spending scope. Show the account and category on transaction detail. See the [statement components](../components/money-statement.tsx).
+- **Heading actions.** Use the same teal ghost action with a plus icon and visible text across Spending, Transactions, Accounts, and Categories. Spending and Transactions show **Add** with the accessible name **Add transaction**. Accounts and Categories show **Add account** and **Add category** and link to their creation forms. Money Settings uses actions within each section. See the [route action definitions](../lib/money-section-primary-cta.ts).
+- **Lists and editing.** Use flat rows with hairline dividers and trailing, right-aligned amounts. Accounts show the name and balance. Categories retain useful grouping and hierarchy. Use the account currency for balances and avoid combining totals across currencies. Hide the ledger filter control and applied-filter caption while an inline editor is open. Restore both when editing ends, using the same applied filters.
+- **Amount-first entry.** Start with the amount and its currency, followed by Description and the compact picker row. Accept `k`, `m`, and `b` and format amounts in the selected account currency. For VND, both `100k` and `100000` display as `100.000`. For transfers, put **From account**, **To account**, and **Date** in the picker row. Keep optional fields under **More**. See the [amount input helper](../lib/money-entry-amount.ts) and [entry controls](../components/money-nl-input-bar.tsx).
+- **Description hints.** Match accounts, categories, merchants, transaction types, tags, and dates as the user types. Match names regardless of capitalization, keep the description editable, and let manual selections take priority. For example, `REFUND from CASH at Corner Shop #Home yesterday` can fill several fields using the current workspace. See the [description parser](../lib/money-description.ts).
+- **Reports.** Put the main spending and income views first. Group the money-flow and budget charts under **More insights**. Leave space above this chart group and between the charts when they stack. See the [Reports layout](../components/money-command-reports-widget.tsx).
+- **Loading.** Match live headings, controls, amount baselines, row columns, spacing, and radii in route and in-page skeletons. During inline edit loading, keep the filter controls and caption hidden. Check narrow and wide layouts in both themes.
+
 ### Dashboard layout pattern
 
-Money home surfaces are **product-home + functional** dashboards ([Pencil & Paper dashboard UX](https://www.pencilandpaper.io/articles/ux-pattern-analysis-data-dashboards)): scan totals, then act in the table. They are not live monitoring and not “show every chart we can compute.”
+Use the Money statement pattern above for Spending. Dashboard and analysis pages help people scan key totals and act on the records below. [Dashboard UX patterns](https://www.pencilandpaper.io/articles/ux-pattern-analysis-data-dashboards)
 
 Stack **metric cards → (optional chart) → table**, top to bottom (F/Z scan: most global numbers first):
 
@@ -188,8 +200,9 @@ Default audience is a **busy parent**: log a spend in seconds, then scan where m
 
 | Tab / route | Job |
 |-------------|-----|
-| **Spending** `/money` | Full ledger. `/money/spending` redirects here. |
-| **Add** `/money/new` | Default landing after sign-in (`/` redirects here). Capture a transaction (form lookups load here, not on Insights). |
+| **Spending** `/money` | Monthly statement and recent activity. Open the full ledger with **View all**. `/money/spending` redirects here. |
+| **Transactions** `/money/transactions` | Search, filter, review, and edit the full ledger. |
+| **Add** `/money/new` | Capture a transaction with the amount-first form and Description hints. |
 | **Insights** `/money/insights` | KPIs + spend-by-category + income vs expense. Remaining charts behind **More insights**. |
 | **Investments Insights** `/investments/insights` | Results, open notional, realized P&amp;L, open lots; results-over-time + allocation. Holdings tables behind **More insights**. |
 | **Loans Insights** `/loans/insights` | Remaining, monthly obligation, weighted APR, next due; remaining-by-loan + paid principal vs interest. Extra payoff charts behind **More insights**. |

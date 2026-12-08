@@ -107,7 +107,6 @@ const nextConfig: NextConfig = {
         destination: "/investments/:path*",
         permanent: true,
       },
-      { source: "/money/transactions", destination: "/money", permanent: true },
     ];
   },
   async headers() {

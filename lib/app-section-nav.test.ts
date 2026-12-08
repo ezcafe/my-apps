@@ -96,7 +96,7 @@ describe("visibleAppSectionItems", () => {
     const items = visibleAppSectionItems("money", (key) => key == null);
     assert.deepEqual(
       items.map((item) => item.label),
-      ["Spending"],
+      ["Spending", "Transactions", "Accounts", "Categories", "Reports", "Add transaction", "Settings"],
     );
   });
 
@@ -161,19 +161,19 @@ describe("appSectionItemsByGroup", () => {
     );
   });
 
-  it("groups money with optional tabs hidden and omits empty groups", () => {
+  it("groups the dedicated Money destinations with optional ledgers hidden", () => {
     const items = visibleAppSectionItems("money", (key) => key == null);
     const groups = appSectionItemsByGroup(items);
     assert.deepEqual(
       groups.map(({ group }) => group),
-      ["browse"],
+      ["browse", "review", "capture", "configure"],
     );
-    assert.deepEqual(groups[0]?.items.map((item) => item.label), ["Spending"]);
+    assert.deepEqual(groups[0]?.items.map((item) => item.label), ["Spending", "Transactions", "Accounts", "Categories"]);
   });
 
   it("keeps the optional Money ledgers without duplicate widget shortcuts", () => {
     const items = visibleAppSectionItems("money", () => true);
-    assert.deepEqual(items.map((item) => item.label), ["Spending", "Bills", "Savings", "Import"]);
+    assert.deepEqual(items.map((item) => item.label), ["Spending", "Transactions", "Accounts", "Categories", "Reports", "Add transaction", "Settings", "Bills", "Savings", "Import"]);
   });
 
   it("omits empty groups when a group has no items", () => {

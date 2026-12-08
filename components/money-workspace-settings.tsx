@@ -226,10 +226,112 @@ export function MoneyWorkspaceSettings({
           aria-label="Money settings"
           className="grid gap-6"
         >
+          {/* 3. Workspace & Navigation */}
+          <section aria-label="Workspace and navigation" className="border-t border-border">
+            <header className="flex items-center justify-between border-b border-border px-4 py-2 text-sm font-semibold">
+              <span className="text-muted">Workspace &amp; Navigation</span>
+              {activeWorkspace ? (
+                <span className="tabular-nums text-foreground">
+                  {activeWorkspace.name}
+                  {defaultCurrency ? ` · ${defaultCurrency}` : ""}
+                </span>
+              ) : null}
+            </header>
+            <ul className="divide-y divide-border">
+              {filteredMenuKeys.map((key) => {
+                const label = MONEY_OPTIONAL_SECTION_TAB_LABELS[key];
+                const checked = visibility[key];
+                return (
+                  <li key={key}>
+                    <div
+                      role="checkbox"
+                      aria-checked={checked}
+                      aria-label={`Show ${label} in Money menu`}
+                      tabIndex={0}
+                      onClick={() => setVisible(key, !checked)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setVisible(key, !checked);
+                        }
+                      }}
+                      className="flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-background"
+                    >
+                      <span className="pointer-events-none shrink-0">
+                        <Checkbox
+                          checked={checked}
+                          onChange={() => {}}
+                          ariaLabel={`Show ${label} in Money menu`}
+                        />
+                      </span>
+                      <span className="min-w-0 flex-1 text-sm font-medium text-foreground">
+                        Show {label} in menu
+                      </span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            {canClone && matchesQ("Clone Money structure") ? (
+              <form
+                className="grid w-full gap-3 border-t border-border px-4 py-3"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  try {
+                    if (!cloneTargetId) throw new Error("Pick a target workspace");
+                    await moneyGraphQLRequest(MONEY_WORKSPACE_CLONE_MUTATION, {
+                      targetWorkspaceId: cloneTargetId,
+                    });
+                    setCloneTargetId("");
+                    await refreshWorkspaceCurrency();
+                    await refreshMoneyWorkspaceContext();
+                    notify.success(
+                      "Settings updated",
+                      "Money structure cloned into the target workspace.",
+                    );
+                  } catch (err: unknown) {
+                    notify.error(
+                      "Couldn’t clone workspace",
+                      toUserFacingMessage(err, "Something went wrong"),
+                    );
+                  }
+                }}
+              >
+                <Field group label="Clone structure into workspace">
+                  <MoneyChipSelect
+                    value={cloneTargetId}
+                    onSelect={(choice) => setCloneTargetId(choice)}
+                    aria-label="Clone structure into workspace"
+                    items={[
+                      { id: "", label: "Select workspace…" },
+                      ...workspaceList
+                        .filter((w) => w.role === "owner" && w.id !== moneyWorkspaceId)
+                        .map((w) => ({ id: w.id, label: w.name })),
+                    ]}
+                  />
+                </Field>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="sm"
+                  className="w-fit min-h-9"
+                  disabled={
+                    !cloneTargetId ||
+                    workspaceList.filter(
+                      (w) => w.role === "owner" && w.id !== moneyWorkspaceId,
+                    ).length === 0
+                  }
+                >
+                  Clone now
+                </Button>
+              </form>
+            ) : null}
+          </section>
+
           {/* 1. Ledger & Structure */}
           {filteredLedgerLinks.length > 0 ? (
-            <section aria-label="Ledger and structure" className="overflow-clip rounded-[var(--radius-md)] border border-border bg-surface">
-              <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-muted-surface px-4 py-2 text-sm font-semibold backdrop-blur-sm">
+            <section aria-label="Ledger and structure" className="border-t border-border">
+              <header className="flex items-center justify-between border-b border-border px-4 py-2 text-sm font-semibold">
                 <span className="text-muted">Ledger &amp; Structure</span>
               </header>
               <ul className="divide-y divide-border">
@@ -249,8 +351,8 @@ export function MoneyWorkspaceSettings({
           ) : null}
 
           {/* 2. Automation & Rules */}
-          <section aria-label="Automation and rules" className="overflow-clip rounded-[var(--radius-md)] border border-border bg-surface">
-            <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-muted-surface px-4 py-2 text-sm font-semibold backdrop-blur-sm">
+          <section aria-label="Automation and rules" className="border-t border-border">
+            <header className="flex items-center justify-between border-b border-border px-4 py-2 text-sm font-semibold">
               <span className="text-muted">Automation &amp; Rules</span>
             </header>
             <div className="divide-y divide-border">
@@ -369,111 +471,9 @@ export function MoneyWorkspaceSettings({
             </div>
           </section>
 
-          {/* 3. Workspace & Navigation */}
-          <section aria-label="Workspace and navigation" className="overflow-clip rounded-[var(--radius-md)] border border-border bg-surface">
-            <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-muted-surface px-4 py-2 text-sm font-semibold backdrop-blur-sm">
-              <span className="text-muted">Workspace &amp; Navigation</span>
-              {activeWorkspace ? (
-                <span className="tabular-nums text-foreground">
-                  {activeWorkspace.name}
-                  {defaultCurrency ? ` · ${defaultCurrency}` : ""}
-                </span>
-              ) : null}
-            </header>
-            <ul className="divide-y divide-border">
-              {filteredMenuKeys.map((key) => {
-                const label = MONEY_OPTIONAL_SECTION_TAB_LABELS[key];
-                const checked = visibility[key];
-                return (
-                  <li key={key}>
-                    <div
-                      role="checkbox"
-                      aria-checked={checked}
-                      aria-label={`Show ${label} in Money menu`}
-                      tabIndex={0}
-                      onClick={() => setVisible(key, !checked)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          setVisible(key, !checked);
-                        }
-                      }}
-                      className="flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-background"
-                    >
-                      <span className="pointer-events-none shrink-0">
-                        <Checkbox
-                          checked={checked}
-                          onChange={() => {}}
-                          ariaLabel={`Show ${label} in Money menu`}
-                        />
-                      </span>
-                      <span className="min-w-0 flex-1 text-sm font-medium text-foreground">
-                        Show {label} in menu
-                      </span>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-            {canClone && matchesQ("Clone Money structure") ? (
-              <form
-                className="grid w-full gap-3 border-t border-border px-4 py-3"
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  try {
-                    if (!cloneTargetId) throw new Error("Pick a target workspace");
-                    await moneyGraphQLRequest(MONEY_WORKSPACE_CLONE_MUTATION, {
-                      targetWorkspaceId: cloneTargetId,
-                    });
-                    setCloneTargetId("");
-                    await refreshWorkspaceCurrency();
-                    await refreshMoneyWorkspaceContext();
-                    notify.success(
-                      "Settings updated",
-                      "Money structure cloned into the target workspace.",
-                    );
-                  } catch (err: unknown) {
-                    notify.error(
-                      "Couldn’t clone workspace",
-                      toUserFacingMessage(err, "Something went wrong"),
-                    );
-                  }
-                }}
-              >
-                <Field group label="Clone structure into workspace">
-                  <MoneyChipSelect
-                    value={cloneTargetId}
-                    onSelect={(choice) => setCloneTargetId(choice)}
-                    aria-label="Clone structure into workspace"
-                    items={[
-                      { id: "", label: "Select workspace…" },
-                      ...workspaceList
-                        .filter((w) => w.role === "owner" && w.id !== moneyWorkspaceId)
-                        .map((w) => ({ id: w.id, label: w.name })),
-                    ]}
-                  />
-                </Field>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="sm"
-                  className="w-fit min-h-9"
-                  disabled={
-                    !cloneTargetId ||
-                    workspaceList.filter(
-                      (w) => w.role === "owner" && w.id !== moneyWorkspaceId,
-                    ).length === 0
-                  }
-                >
-                  Clone now
-                </Button>
-              </form>
-            ) : null}
-          </section>
-
           {/* 4. Data Import & Export */}
-          <section aria-label="Data import and export" className="overflow-clip rounded-[var(--radius-md)] border border-border bg-surface">
-            <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-muted-surface px-4 py-2 text-sm font-semibold backdrop-blur-sm">
+          <section aria-label="Data import and export" className="border-t border-border">
+            <header className="flex items-center justify-between border-b border-border px-4 py-2 text-sm font-semibold">
               <span className="text-muted">Data Import &amp; Export</span>
               <span className="flex items-center gap-3">
                 <Link

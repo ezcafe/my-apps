@@ -5,6 +5,9 @@ import { MONEY_RECORD_SURFACE, MONEY_RECORD_HEADER, MONEY_RECORD_LIST, MONEY_REC
 import { MoneyWidgetFiltersButton } from "@/components/money-widget-filters-button";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
+import { MoneyStatementRowsSkeleton } from "@/components/money-statement";
+import { moneyDetailReturn } from "@/lib/money-statement";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -111,14 +114,17 @@ export function MoneyTransactionStream({
   currency,
   deferFetchUntilVisible = false,
   compact = false,
+  statement = false,
   emptyState,
   filters,
   onExportCsv,
   beforeRecords,
   scopeCaption,
+  scopeLabel,
   syncEditUrl = false,
   editId: linkedEditId,
   editReturnTo,
+  detailReturnTo,
 }: {
   filterQuery: string;
   activeWorkspaceId: string;
@@ -128,14 +134,17 @@ export function MoneyTransactionStream({
   currency: string;
   deferFetchUntilVisible?: boolean;
   compact?: boolean;
+  statement?: boolean;
   emptyState?: MoneyLedgerEmptyState;
   filters?: MoneyStreamFiltersProps;
   onExportCsv?: () => void;
   beforeRecords?: ReactNode;
   scopeCaption?: ReactNode;
+  scopeLabel?: string;
   syncEditUrl?: boolean;
   editId?: string;
   editReturnTo?: string;
+  detailReturnTo?: string;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -211,7 +220,10 @@ export function MoneyTransactionStream({
     if (linkedEditId) {
       // Stop reading the record while the linked route is being replaced.
       setDismissedLinkedEditId(linkedEditId);
-      router.replace(resolveMoneyEditReturn(editReturnTo));
+      const returnPath = editReturnTo?.startsWith("/money?month=") || editReturnTo?.startsWith("/money/transactions?")
+        ? moneyDetailReturn(editReturnTo)
+        : resolveMoneyEditReturn(editReturnTo);
+      router.replace(returnPath);
     } else if (localEditId && editHistory.current?.id === localEditId) {
       if (deleted) {
         editHistory.current = null;
@@ -362,7 +374,7 @@ export function MoneyTransactionStream({
     tags,
     merchants: filters?.merchants,
     recurrenceTemplates: filters?.recurrenceTemplates,
-    viewScopeLabel: compact && filters ? "Spending accounts" : undefined,
+    viewScopeLabel: scopeLabel ?? (compact && filters ? "Spending accounts" : undefined),
   });
   if (search.trim()) filterLabels.push(`Search · ${search.trim()}`);
   if (mode !== "all") filterLabels.push(STREAM_MODES.find((item) => item.id === mode)?.label ?? mode);
@@ -370,7 +382,7 @@ export function MoneyTransactionStream({
   const toDate = filterParams.get("to") ?? "";
   const canClear = disclosureBadgeCount > 0 || filters?.canReset;
 
-  const showFiltersDisclosure = !compact || Boolean(filters);
+  const showFiltersDisclosure = !editId && (!compact || Boolean(filters));
 
   return (
     <div ref={viewportRef} className={cn("grid", beforeRecords && !compact ? "gap-8" : "gap-6")}>
@@ -534,7 +546,7 @@ export function MoneyTransactionStream({
       {beforeRecords}
 
       {loadErr ? (
-        <Alert variant="error" title="Couldn’t load stream" description={loadErr} />
+        <Alert variant="error" title="Couldn’t load stream" description={<span className="grid justify-items-start gap-2">{loadErr}<Button variant="secondary" onClick={() => void transactionsQuery.refetch()}>Retry</Button></span>} />
       ) : null}
 
       {editId && !rowsContainEdit && !editQuery.data ? (
@@ -546,7 +558,26 @@ export function MoneyTransactionStream({
       ) : null}
 
       {transactionsQuery.isLoading && !editQuery.data ? (
-        <MoneyTransactionStreamSkeleton compact={compact} showFilters={false} />
+        statement ? <MoneyStatementRowsSkeleton /> : <MoneyTransactionStreamSkeleton compact={compact} showFilters={false} />
+      ) : statement && filteredRows.length > 0 ? (
+        <ul className="border-t border-border">
+          {groups.flatMap((group) => group.items.map((row) => {
+            const account = accounts.find(({ id }) => id === row.accountId);
+            const category = row.categoryId ? categoryById.get(row.categoryId) : undefined;
+            const title = row.notes?.trim() || (category ? moneyCategoryLabel(category, categoryById) : row.kind === "transfer" ? "Transfer" : "Uncategorized");
+            const sign = row.kind === "expense" ? "−" : row.kind === "income" ? "+" : "";
+            const date = new Date(group.dateKey + "T00:00:00Z").toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" });
+            const returnTo = `/money?${new URLSearchParams({ month: group.dateKey.slice(0, 7) })}`;
+            const href = `/money/transactions/${row.id}?${new URLSearchParams({ returnTo })}`;
+            return <li key={row.id} className="border-b border-border">
+              <Link href={href} className="fx-press grid min-h-12 grid-cols-[3.25rem_minmax(0,1fr)_minmax(4.5rem,auto)] items-baseline gap-3 py-3 text-foreground transition-colors hover:text-accent">
+                <time dateTime={group.dateKey} className="text-sm text-muted">{date}</time>
+                <span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
+                <span className="max-w-[min(35cqi,16ch)] text-end font-medium [overflow-wrap:anywhere]">{sign}{formatMinor(row.amountMinor, account?.currency ?? currency)}</span>
+              </Link>
+            </li>;
+          })).slice(0, 5)}
+        </ul>
       ) : groups.length === 0 && (loadErr || !transactionsQuery.isSuccess) ? null
       : groups.length === 0 && canClear ? (
         <div className="grid justify-items-start gap-2">
@@ -579,19 +610,6 @@ export function MoneyTransactionStream({
             <section key={group.dateKey} aria-label={group.label} className={MONEY_RECORD_SURFACE}>
               <header className={cn(MONEY_RECORD_HEADER, "sticky top-0 z-10 flex items-center justify-between backdrop-blur-sm")}>
                 <span className="text-muted">{group.label}</span>
-                <span
-                  className={cn(
-                    "tabular-nums",
-                    group.netMinor > 0
-                      ? "text-signal-surplus"
-                      : group.netMinor < 0
-                        ? "text-signal-debt"
-                        : "text-muted",
-                  )}
-                >
-                  {group.netMinor > 0 ? "+" : ""}
-                  {formatCompactMinor(group.netMinor, currency)}
-                </span>
               </header>
 
               <ul className={MONEY_RECORD_LIST}>
@@ -609,9 +627,47 @@ export function MoneyTransactionStream({
                     : 4;
                   const dotColor = colorByIndex(resolved, dotIdx, style);
                   const title = row.notes?.trim() || catLabel;
+                  const rowCurrency = accountById.get(row.accountId)?.currency ?? currency;
                   const isEditing = editId === row.id;
                   const isSelected = selectedIds.has(row.id);
 
+                  const rowClassName = "flex min-w-0 flex-1 items-center justify-between gap-3 text-left transition-[color,opacity] duration-150 hover:opacity-90 focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring";
+                  const rowContent = (
+                    <>
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: dotColor }}
+                          aria-hidden
+                        />
+                        <span className="min-w-0 [overflow-wrap:anywhere] text-sm font-medium text-foreground">
+                          {title}
+                        </span>
+                        {row.accountName ? (
+                          <span className="hidden max-w-[40%] shrink-0 truncate rounded-[var(--radius-sm)] bg-muted-surface px-2 py-0.5 text-sm text-muted sm:inline-block">
+                            {row.accountName}
+                          </span>
+                        ) : null}
+                      </div>
+                      <span
+                        title={formatMinor(row.amountMinor, rowCurrency)}
+                        className={cn(
+                          "shrink-0 text-sm font-medium tabular-nums",
+                          row.kind === "income"
+                            ? "text-signal-surplus"
+                            : row.kind === "transfer"
+                              ? "text-muted"
+                              : "text-foreground",
+                        )}
+                      >
+                        {row.kind === "income"
+                          ? `+${formatCompactMinor(row.amountMinor, rowCurrency)}`
+                          : row.kind === "expense"
+                            ? `-${formatCompactMinor(row.amountMinor, rowCurrency)}`
+                            : formatCompactMinor(row.amountMinor, rowCurrency)}
+                      </span>
+                    </>
+                  );
                   return (
                     <li key={row.id} className={MONEY_RECORD_ROW}>
                       <div className="flex items-center gap-3">
@@ -622,48 +678,16 @@ export function MoneyTransactionStream({
                             ariaLabel={`Select ${title}`}
                           />
                         ) : null}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (isEditing) closeEdit();
-                            else openEdit(row.id);
-                          }}
-                          aria-expanded={isEditing}
-                          className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left transition-[color,opacity] duration-150 hover:opacity-90 focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          <div className="flex min-w-0 flex-1 items-center gap-3">
-                            <span
-                              className="h-2.5 w-2.5 shrink-0 rounded-full"
-                              style={{ backgroundColor: dotColor }}
-                              aria-hidden
-                            />
-                            <span className="min-w-0 [overflow-wrap:anywhere] text-sm font-medium text-foreground">
-                              {title}
-                            </span>
-                            {row.accountName ? (
-                              <span className="hidden max-w-[40%] shrink-0 truncate rounded-[var(--radius-sm)] bg-muted-surface px-2 py-0.5 text-sm text-muted sm:inline-block">
-                                {row.accountName}
-                              </span>
-                            ) : null}
-                          </div>
-                          <span
-                            title={formatMinor(row.amountMinor, currency)}
-                            className={cn(
-                              "shrink-0 text-sm font-medium tabular-nums",
-                              row.kind === "income"
-                                ? "text-signal-surplus"
-                                : row.kind === "transfer"
-                                  ? "text-muted"
-                                  : "text-foreground",
-                            )}
-                          >
-                            {row.kind === "income"
-                              ? `+${formatCompactMinor(row.amountMinor, currency)}`
-                              : row.kind === "expense"
-                                ? `-${formatCompactMinor(row.amountMinor, currency)}`
-                                : formatCompactMinor(row.amountMinor, currency)}
-                          </span>
-                        </button>
+                        {detailReturnTo && !isEditing ? (
+                          <Link href={`/money/transactions/${row.id}?${new URLSearchParams({ returnTo: detailReturnTo })}`} className={rowClassName}>
+                            {rowContent}
+                          </Link>
+                        ) : (
+                          <button type="button" onClick={() => isEditing ? closeEdit() : openEdit(row.id)} aria-expanded={isEditing} className={rowClassName}>
+                            {rowContent}
+                          </button>
+                        )}
+
                       </div>
 
                       <div

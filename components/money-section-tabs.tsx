@@ -737,6 +737,9 @@ export function MoneySectionTabs() {
       ? override.cta ?? null
       : resolved.cta;
 
+  const statement = pathname === "/money" && !view;
+  const entityAdd = pathname === "/money/accounts" || pathname === "/money/categories";
+  const quietAdd = statement || pathname === "/money/transactions" || entityAdd;
   const actions =
     cta || headerActions ? (
       <>
@@ -746,14 +749,14 @@ export function MoneySectionTabs() {
             aria-label={cta.label}
             title={cta.label}
             className={buttonClassName({
-              variant: "primary",
-              responsiveIconOnly: true,
+              variant: quietAdd ? "ghost" : "primary",
+              responsiveIconOnly: !quietAdd,
               hasLeading: true,
-              className: "shrink-0",
+              className: quietAdd ? "shrink-0 text-accent" : "shrink-0",
             })}
           >
             <IconNew className="size-5 shrink-0" />
-            <span className="hidden sm:inline">{cta.label}</span>
+            <span className={quietAdd ? undefined : "hidden sm:inline"}>{quietAdd && !entityAdd ? "Add" : cta.label}</span>
           </Link>
         ) : null}
         {headerActions}
@@ -762,7 +765,7 @@ export function MoneySectionTabs() {
 
   return (
     <PageHeading
-      className={SHELL_FULL_SPAN}
+      className={cn(SHELL_FULL_SPAN, statement && "mx-auto w-full max-w-4xl border-0 pb-0")}
       leading={<MoneyAppMenu moneyHomeView={view} />}
       title={title}
       description={description}

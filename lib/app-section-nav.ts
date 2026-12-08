@@ -81,6 +81,12 @@ export const APP_SECTION_NAV: Record<AppSectionKey, AppSectionNavConfig> = {
         exact: true,
         group: "browse",
       },
+      { href: "/money/transactions", label: "Transactions", icon: "spending", exact: true, group: "browse" },
+      { href: "/money/accounts", label: "Accounts", icon: "spending", exact: true, group: "browse" },
+      { href: "/money/categories", label: "Categories", icon: "spending", exact: true, group: "browse" },
+      { href: "/money/insights", label: "Reports", icon: "analytics", exact: true, group: "review" },
+      { href: "/money/new", label: "Add transaction", icon: "new", exact: true, group: "capture" },
+      { href: "/money/settings", label: "Settings", icon: "settings", exact: true, group: "configure" },
       {
         href: "/money/bills",
         label: "Bills",

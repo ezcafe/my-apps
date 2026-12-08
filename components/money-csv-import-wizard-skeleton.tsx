@@ -1,4 +1,4 @@
-import { MONEY_RECORD_HEADER, MONEY_RECORD_ROW, MONEY_RECORD_SURFACE } from "@/lib/money-record-styles";
+import { MONEY_RECORD_HEADER, MONEY_RECORD_ROW } from "@/lib/money-record-styles";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/cn";
 import { MONEY_CONTENT_PAGE } from "@/lib/money-content-layout";
@@ -34,13 +34,13 @@ export function MoneyCsvImportWizardSkeleton({
         <div className={MONEY_RECORD_HEADER}><Skeleton className="h-5 w-40 rounded-[var(--radius-sm)]" /></div>
         <Skeleton className="mt-1 h-5 w-72 max-w-full rounded-[var(--radius-sm)]" />
         <ul
-          className={cn(MONEY_RECORD_SURFACE, "mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-px bg-border")}
+          className={cn("mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] border-t border-border")}
           aria-hidden
         >
           {Array.from({ length: IMPORT_KIND_COUNT }, (_, i) => (
             <li
               key={`import-kind-${i}`}
-              className={cn(MONEY_RECORD_ROW, "flex min-w-0 items-center gap-x-3 bg-surface")}
+              className={cn(MONEY_RECORD_ROW, "flex min-w-0 items-center gap-x-3 border-b border-border")}
             >
               <Skeleton className="h-5 w-28 flex-1 rounded-[var(--radius-sm)]" />
               <Skeleton className="size-5 shrink-0 rounded-[var(--radius-sm)]" />

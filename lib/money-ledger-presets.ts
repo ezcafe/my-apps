@@ -85,7 +85,7 @@ export const MONEY_LEDGER_SPENDING: MoneyLedgerPreset = {
     description: MONEY_COLD_LEDGER_SPENDING_EMPTY.description,
     icon: "wallet",
     accentChartIndex: 0,
-    primaryAction: { href: "/money?view=quick-add", label: "Add transaction" },
+    primaryAction: { href: "/money/new", label: "Add transaction" },
   },
   lockedQuery: {
     // Do not lock kinds here — locking all kinds blocked Direction filters
@@ -103,7 +103,7 @@ export const MONEY_LEDGER_BILLS: MoneyLedgerPreset = {
     description: MONEY_COLD_LEDGER_BILLS_EMPTY.description,
     icon: "bills",
     accentChartIndex: 5,
-    primaryAction: { href: "/money?view=quick-add", label: "Add bill expense" },
+    primaryAction: { href: "/money/new", label: "Add bill expense" },
     secondaryAction: { href: "/money/settings/categories", label: "Manage categories" },
   },
   // Expense is the default Direction only — locking it blocked user Direction picks
@@ -130,7 +130,7 @@ export const MONEY_LEDGER_SAVINGS: MoneyLedgerPreset = {
     description: MONEY_COLD_LEDGER_SAVINGS_EMPTY.description,
     icon: "savings",
     accentChartIndex: 3,
-    primaryAction: { href: "/money?view=quick-add&kind=transfer", label: "Record a transfer" },
+    primaryAction: { href: "/money/new?kind=transfer", label: "Record a transfer" },
   },
   lockedQuery: {
     accountTypes: ["savings"],

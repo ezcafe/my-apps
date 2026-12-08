@@ -13,7 +13,7 @@ test.describe("Money 2036 settings and imports", () => {
   test.skip(!hasAuthStorage(), "requires an authenticated Money workspace");
 
   for (const path of pages) {
-    test(`${path} uses the dashboard surface in light and dark`, async ({ page }) => {
+    test(`${path} uses the flat Money page in light and dark`, async ({ page }) => {
       test.setTimeout(180_000);
       await gotoAppPath(page, path);
       const content = page.locator(".money-foldable-safe.max-w-4xl").filter({
@@ -36,7 +36,7 @@ test.describe("Money 2036 settings and imports", () => {
             distinct: styles.backgroundColor !== "rgba(0, 0, 0, 0)" && styles.backgroundColor !== backdrop,
           };
         });
-        expect(surface).toEqual({ framed: true, padded: true, distinct: true });
+        expect(surface).toEqual({ framed: false, padded: false, distinct: false });
       }
     });
   }

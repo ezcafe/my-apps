@@ -18,6 +18,12 @@ const SECTION_TABS: Array<{
   exact: boolean;
 }> = [
   { href: "/money", label: "Spending", exact: true },
+  { href: "/money/settings", label: "Money settings", exact: true },
+  { href: "/money/new", label: "Add transaction", exact: true },
+  { href: "/money/transactions", label: "Transactions", exact: true },
+  { href: "/money/accounts", label: "Accounts", exact: true },
+  { href: "/money/categories", label: "Categories", exact: true },
+  { href: "/money/insights", label: "Reports", exact: true },
   { href: "/money/bills", label: "Bills", exact: false },
   { href: "/money/savings", label: "Savings", exact: false },
   { href: "/money/import", label: "Import data", exact: false },
@@ -74,6 +80,14 @@ export function resolveMoneyAppHeader(
       "quick-add": "Add transaction",
     };
     return { title: titles[view], breadcrumbs: [], cta: null };
+  }
+
+  if (pathname.startsWith("/money/transactions/")) {
+    return {
+      title: "Transaction",
+      breadcrumbs: [{ label: "Transactions", href: "/money/transactions" }, { label: "Transaction" }],
+      cta: null,
+    };
   }
 
   const activeTab =

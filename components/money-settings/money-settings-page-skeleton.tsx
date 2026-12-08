@@ -18,7 +18,7 @@ function SettingsLoadingPage({ children }: { children: ReactNode }) {
 function Section({ children }: { children: ReactNode }) {
   return (
     <div className="space-y-4">
-      <div className={`${MONEY_RECORD_HEADER} rounded-t-[var(--radius-sm)]`}>
+      <div className={MONEY_RECORD_HEADER}>
         <Skeleton className="h-5 w-36 rounded-[var(--radius-sm)]" />
         <Skeleton className="mt-1 h-[1lh] w-full max-w-lg text-sm leading-relaxed rounded-[var(--radius-sm)]" />
       </div>
@@ -137,7 +137,7 @@ export function MoneyRecurrenceSkeleton() {
   return (
     <SettingsLoadingPage>
       <Section>
-        <div className="rounded-[var(--radius-md)] border border-border bg-surface p-4">
+        <div className="border-t border-border py-4">
           <Skeleton className="h-6 w-52 max-w-full rounded-[var(--radius-sm)]" />
           <div className="mt-2 space-y-1 pl-5">
             <Skeleton className="h-6 w-60 max-w-full rounded-[var(--radius-sm)]" />

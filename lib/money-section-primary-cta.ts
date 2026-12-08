@@ -10,7 +10,7 @@ export type MoneySectionPrimaryCta = {
 };
 
 const DEFAULT_CTA: MoneySectionPrimaryCta = {
-  href: "/money?view=quick-add",
+  href: "/money/new",
   label: "Add transaction",
 };
 
@@ -37,8 +37,10 @@ function isMoneySettingsChildPath(pathname: string): boolean {
 export function moneySectionPrimaryCta(
   pathname: string,
 ): MoneySectionPrimaryCta | null {
+  if (pathname === "/money/accounts") return { href: "/money/settings/accounts#add-account", label: "Add account" };
+  if (pathname === "/money/categories") return { href: "/money/settings/categories#add-category", label: "Add category" };
   if (isMoneyCreateFormPath(pathname)) return null;
-  if (isMoneySettingsChildPath(pathname)) return null;
+  if (pathname === "/money/settings" || pathname === "/money/settings/" || isMoneySettingsChildPath(pathname)) return null;
   if (/^\/money\/transactions\/[^/]+/.test(pathname)) return null;
 
   if (pathname === "/money/bills" || pathname.startsWith("/money/bills/")) {
@@ -47,9 +49,7 @@ export function moneySectionPrimaryCta(
   if (pathname === "/money/savings" || pathname.startsWith("/money/savings/")) {
     return MONEY_LEDGER_SAVINGS.emptyState.primaryAction ?? DEFAULT_CTA;
   }
-  if (pathname === "/money" || pathname === "/money/") {
-    return null;
-  }
+  if (pathname === "/money" || pathname === "/money/") return DEFAULT_CTA;
   if (
     pathname === "/money/spending" ||
     pathname.startsWith("/money/spending/")

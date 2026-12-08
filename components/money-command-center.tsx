@@ -1,6 +1,6 @@
 "use client";
 
-import { MONEY_RECORD_SURFACE, MONEY_RECORD_HEADER, MONEY_RECORD_LIST, MONEY_RECORD_ROW, MONEY_RECORD_HOVER } from "@/lib/money-record-styles";
+import { MONEY_RECORD_SURFACE, MONEY_RECORD_HEADER, MONEY_RECORD_LIST, MONEY_RECORD_ROW } from "@/lib/money-record-styles";
 
 import { MoneyWidgetFiltersButton } from "@/components/money-widget-filters-button";
 
@@ -10,13 +10,11 @@ import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   useCallback,
-  useEffect,
   useId,
   useMemo,
   useRef,
   useState,
   useTransition,
-  type KeyboardEvent,
 } from "react";
 import {
   defaultAnalyticsFilters,
@@ -27,16 +25,15 @@ import {
   type AnalyticsWorkspaceRow,
 } from "@/components/analytics-filters";
 import {
-  MoneyHairlineSummaryStripSkeleton,
-  MoneyLedgerFilterSkeleton,
   MoneyTransactionStreamSkeleton,
   MoneyWidgetReportsSkeleton,
 } from "@/components/money-analytics-skeleton";
-import { MoneyLedgerSummaryStats } from "@/components/money-ledger-summary-stats";
+import { MoneyStatementPeriod, MoneyStatementTotals, MoneyStatementRowsSkeleton } from "@/components/money-statement";
+import { moneyCurrencyAccountScope, moneyLedgerFilters, moneyLedgerReturnHref, moneyStatementLedgerHref, moneyStatementMonth } from "@/lib/money-statement";
 import { MoneyDashboardSkeleton } from "@/components/money-dashboard-skeleton";
 import { MoneyNLInputBar } from "@/components/money-nl-input-bar";
 import { parseMoneyFormKind, type MoneyFormKind } from "@/lib/money-form-kind-defaults";
-import { moneyHomeUrl, type MoneyHomeView } from "@/lib/money-home-url";
+import { type MoneyHomeView } from "@/lib/money-home-url";
 import { MoneyTransactionStream } from "@/components/money-transaction-stream";
 import { MoneyWorkspaceSettings } from "@/components/money-workspace-settings";
 import { useTheme } from "@/components/theme-provider";
@@ -46,14 +43,14 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { MoneyRowPicker } from "@/components/money-row-picker";
 import { MoneyChipSelect } from "@/components/money-chip-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MoneyTransactionMoreFields } from "@/components/money-transaction-more-fields";
 import { buildQuery } from "@/lib/analytics-build-query";
 import { analyticsFiltersEqual } from "@/lib/analytics-graphql-filters";
 import { cn } from "@/lib/cn";
-import { formatCompactMinor, formatMinor, parseMajorToMinor } from "@/lib/format-money";
+import { formatMoneyEntryAmount, parseMoneyEntryAmount } from "@/lib/money-entry-amount";
+import { formatCompactMinor, formatMinor } from "@/lib/format-money";
 import { moneyGraphQLRequest } from "@/lib/gql-client";
 import {
   filterMoneyWidgetCategories,
@@ -62,6 +59,7 @@ import {
   sortMoneyCategoriesByParent,
   type MoneyCategoryRow,
 } from "@/lib/money-category-ui";
+import { parseMoneyDescription } from "@/lib/money-description";
 import { parseMoneyCommand } from "@/lib/money-command-parser";
 import {
   MONEY_SET_ACTIVE_WORKSPACE_MUTATION,
@@ -70,12 +68,11 @@ import {
 import {
   mergeLedgerPresetQuery,
   MONEY_LEDGER_SPENDING,
-  moneyLedgerStatCardOrder,
   moneyLedgerScopePreset,
   parseMoneyLedgerScopeId,
   resolveLedgerPresetCategoryIds,
 } from "@/lib/money-ledger-presets";
-import { foldDiacritics, parseTransactionNL } from "@/lib/money-nl-parser";
+import { foldDiacritics } from "@/lib/money-nl-parser";
 import {
   invalidateMoneyTransactionQueries,
   invalidateMoneyWorkspaceQueries,
@@ -88,11 +85,7 @@ import {
   type MoneyAccountLookup,
 } from "@/lib/money-query-options";
 import { SHELL_DASHBOARD_STACK, SHELL_FULL_SPAN } from "@/lib/shell-layout";
-import {
-  prefersReducedMotion,
-  withViewTransition,
-} from "@/lib/microinteractions";
-import { colorByIndex, colorByKey } from "@/lib/theme-chart-palette";
+import { colorByKey } from "@/lib/theme-chart-palette";
 import { cadenceLabel, getRecurrenceFormCadences, type RecurrenceFormCadence } from "@/lib/recurrence";
 import { queryErrorMessage } from "@/lib/user-facing-error";
 
@@ -108,20 +101,6 @@ const MoneyCommandReportsWidget = dynamic(
     })),
   { ssr: false, loading: MoneyWidgetReportsSkeleton },
 );
-
-type QuickJumpChip = {
-  id: Exclude<MoneyHomeView, "quick-add">;
-  label: string;
-  shortcut: string;
-};
-
-const QUICK_JUMP_CHIPS: ReadonlyArray<QuickJumpChip> = [
-  { id: "accounts", label: "Accounts", shortcut: "a" },
-  { id: "categories", label: "Categories", shortcut: "c" },
-  { id: "transactions", label: "Transactions", shortcut: "t" },
-  { id: "reports", label: "Reports", shortcut: "r" },
-  { id: "settings", label: "Settings", shortcut: "s" },
-];
 
 function todayLocalDateString(): string {
   const now = new Date();
@@ -163,7 +142,6 @@ export function MoneyCommandCenter({
   const canRunMoneyQueries = authenticated;
 
   const [commandInput, setCommandInput] = useState("");
-  const [quickAddPressed, setQuickAddPressed] = useState(false);
   const quickFormId = useId();
   const quickFormRef = useRef<HTMLFormElement>(null);
   const submitLock = useRef(false);
@@ -175,11 +153,13 @@ export function MoneyCommandCenter({
   const [error, setError] = useState<string | null>(null);
 
   // Filter state for transactions / entity detail views
+  const requestedMonth = new URLSearchParams(location.filterQuery).get("month");
+  const spendingScope = new URLSearchParams(location.filterQuery).get("scope") === "spending";
   const [draft, setDraft] = useState<AnalyticsFiltersValue>(() =>
-    defaultAnalyticsFilters(),
+    location.view === "transactions" ? moneyLedgerFilters(location.filterQuery) : moneyStatementMonth(requestedMonth),
   );
   const [applied, setApplied] = useState<AnalyticsFiltersValue>(() =>
-    defaultAnalyticsFilters(),
+    location.view === "transactions" ? moneyLedgerFilters(location.filterQuery) : moneyStatementMonth(requestedMonth),
   );
   const [isFilterPending, startFilterTransition] = useTransition();
 
@@ -192,12 +172,10 @@ export function MoneyCommandCenter({
   const [overrideAccountId, setOverrideAccountId] = useState<string | null>(
     null,
   );
-  const [dateValue, setDateValue] = useState<string>(() =>
-    todayLocalDateString(),
-  );
+  const [manualDate, setDateValue] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [merchantId, setMerchantId] = useState("");
-  const [tagInput, setTagInput] = useState("");
+  const [manualMerchantId, setMerchantId] = useState<string | null>(null);
+  const [manualTags, setTagInput] = useState<string | null>(null);
   const [notes, setNotes] = useState<string | null>(null);
   const [excluded, setExcluded] = useState(false);
   const [repeat, setRepeat] = useState<RecurrenceFormCadence | "">("");
@@ -313,36 +291,32 @@ export function MoneyCommandCenter({
   const [merchantPickerOpen, setMerchantPickerOpen] = useState(false);
   const merchantQuery = useQuery({
     ...moneyAnalyticsMerchantLookupsQueryOptions(activeWorkspaceId),
-    enabled: quickAdd && ((moreOpen && merchantPickerOpen) || Boolean(merchantId)) && canRunMoneyQueries && workspaceReady &&
+    enabled: quickAdd && canRunMoneyQueries && workspaceReady &&
       !workspaceSyncPending && Boolean(activeWorkspaceId),
   });
-  const selectedMerchantName = merchantQuery.data?.moneyMerchants.find(
-    (merchant) => merchant.id === merchantId,
-  )?.name;
 
   const homeFilterQuery = useMemo(
     () => mergeLedgerPresetQuery(buildQuery(applied), MONEY_LEDGER_SPENDING),
     [applied],
   );
 
-  const commandExample = defaultCurrency === "VND"
-    ? "Lunch 50k"
-    : defaultCurrency === "USD" ? "Lunch $18" : "Lunch 18";
   const monthFilterQuery = useMemo(
     () => buildQuery(defaultAnalyticsFilters()),
     [],
   );
 
+  const categoryCurrencyQuery = moneyCurrencyAccountScope(monthFilterQuery, accounts, defaultCurrency);
   const distributionQuery = useQuery({
     ...moneyAnalyticsDistributionQueryOptions(
       activeWorkspaceId,
-      monthFilterQuery,
+      categoryCurrencyQuery ?? "",
     ),
     enabled:
       canRunMoneyQueries &&
       workspaceReady &&
       !workspaceSyncPending &&
       Boolean(activeWorkspaceId) &&
+      categoryCurrencyQuery !== null &&
       (intent.mode === "categories" || intent.mode === "category-detail"),
   });
 
@@ -401,11 +375,11 @@ export function MoneyCommandCenter({
     setOverrideAmount(null);
     setOverrideCategoryId(null);
     setOverrideAccountId(null);
-    setDateValue(todayLocalDateString());
+    setDateValue(null);
     setMoreOpen(false);
     setMerchantPickerOpen(false);
-    setMerchantId("");
-    setTagInput("");
+    setMerchantId(null);
+    setTagInput(null);
     setNotes(null);
     setExcluded(false);
     setRepeat("");
@@ -420,100 +394,7 @@ export function MoneyCommandCenter({
     setCommandInput(next);
   }, [clearDraft, initialView, quickAdd, specializedCreate]);
 
-  function handleQuickAddToggle() {
-    if (quickAddPressed && quickAdd) {
-      setQuickAddPressed(false);
-      return;
-    }
-    if (!quickAdd) {
-      clearDraft();
-      setCommandInput("");
-    }
-    setQuickAddPressed(true);
-  }
-
-  const handleWidgetJump = useCallback((href: string, view: QuickJumpChip["id"]) => {
-    function navigate() {
-      if (location.view === view && href !== "/money") {
-        clearDraft();
-        setCommandInput("");
-        setShowDefaultView(true);
-        return;
-      }
-      router.push(href);
-    }
-
-    if (prefersReducedMotion()) navigate();
-    else withViewTransition(navigate);
-  }, [clearDraft, location.view, router]);
-
-  useEffect(() => {
-    const onWindowKeyDown = (e: globalThis.KeyboardEvent) => {
-      const target =
-        document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : e.target instanceof HTMLElement
-            ? e.target
-            : null;
-      if (target) {
-        const tag = target.tagName;
-        if (
-          tag === "INPUT" ||
-          tag === "TEXTAREA" ||
-          tag === "SELECT" ||
-          target.isContentEditable
-        ) {
-          return;
-        }
-      }
-      const isSlash =
-        e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey;
-      const isCmdK =
-        (e.metaKey || e.ctrlKey) &&
-        !e.altKey &&
-        e.key.toLowerCase() === "k";
-      if (!isSlash && !isCmdK) return;
-
-      const el = document.getElementById("money-command-input");
-      if (el instanceof HTMLInputElement) {
-        e.preventDefault();
-        el.focus();
-      }
-    };
-    window.addEventListener("keydown", onWindowKeyDown);
-    return () => window.removeEventListener("keydown", onWindowKeyDown);
-  }, []);
-
-  const handleClearCommand = useCallback(() => {
-    handleSetCommand("");
-    const el = document.getElementById("money-command-input");
-    if (el instanceof HTMLInputElement) el.focus();
-  }, [handleSetCommand]);
-
-  const handleCommandKeyDown = useCallback(
-    (e: KeyboardEvent<HTMLInputElement>) => {
-      if (e.nativeEvent.isComposing || e.keyCode === 229) {
-        if (e.key === "Enter") e.preventDefault();
-        return;
-      }
-      if (quickAdd && e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault();
-        quickFormRef.current?.requestSubmit();
-      }
-      if (e.key === "Enter" && commandInput.trim() && !("query" in intent && intent.query)) {
-        const chip = QUICK_JUMP_CHIPS.find(({ id }) => id === intent.mode);
-        if (chip) {
-          e.preventDefault();
-          handleWidgetJump(moneyHomeUrl(chip.id), chip.id);
-        }
-      }
-      if (e.key === "Escape" && commandInput.length > 0) {
-        e.preventDefault();
-        handleClearCommand();
-      }
-    },
-    [commandInput, handleClearCommand, handleWidgetJump, intent, quickAdd],
-  );
+  const handleClearCommand = useCallback(() => handleSetCommand(""), [handleSetCommand]);
 
   const [filtersTouched, setFiltersTouched] = useState(false);
 
@@ -526,6 +407,7 @@ export function MoneyCommandCenter({
       return buildQuery({ ...applied, categoryIds: [intent.category.id] });
     }
     const base = buildQuery(applied);
+    if (initialView === "transactions" && spendingScope) return mergeLedgerPresetQuery(base, MONEY_LEDGER_SPENDING);
     if (initialView !== "reports" || !location.filterQuery) return base;
     const legacy = new URLSearchParams(location.filterQuery);
     const params = new URLSearchParams(base);
@@ -539,7 +421,7 @@ export function MoneyCommandCenter({
     const query = params.toString();
     const scope = moneyLedgerScopePreset(parseMoneyLedgerScopeId(legacy.get("ledger")));
     return scope ? mergeLedgerPresetQuery(query, scope, resolveLedgerPresetCategoryIds(scope, categories)) : query;
-  }, [applied, categories, filtersTouched, intent, initialView, location.filterQuery]);
+  }, [applied, categories, filtersTouched, intent, initialView, location.filterQuery, spendingScope]);
 
   const dirty = !analyticsFiltersEqual(draft, applied);
   const activeFilterCount =
@@ -552,19 +434,25 @@ export function MoneyCommandCenter({
 
   const handleApplyFilters = useCallback(() => {
     setFiltersTouched(true);
+    if (initialView === "transactions" && !editId) {
+      window.history.replaceState(null, "", moneyLedgerReturnHref(draft, requestedMonth, spendingScope));
+    }
     startFilterTransition(() => {
       setApplied({ ...draft });
     });
-  }, [draft]);
+  }, [draft, editId, initialView, requestedMonth, spendingScope]);
 
   const handleResetFilters = useCallback(() => {
     setFiltersTouched(true);
-    const fresh = defaultAnalyticsFilters();
+    const fresh = spendingScope ? moneyStatementMonth(requestedMonth) : defaultAnalyticsFilters();
     setDraft(fresh);
+    if (initialView === "transactions" && !editId) {
+      window.history.replaceState(null, "", moneyLedgerReturnHref(fresh, requestedMonth, spendingScope));
+    }
     startFilterTransition(() => {
       setApplied(fresh);
     });
-  }, []);
+  }, [editId, initialView, requestedMonth, spendingScope]);
 
   const handleWorkspaceChange = useCallback(
     async (nextWorkspaceId: string) => {
@@ -590,25 +478,21 @@ export function MoneyCommandCenter({
   // Inline NL quick-add state
   const nlParsed = useMemo(
     () =>
-      parseTransactionNL(
-        intent.mode === "add-transaction" ? intent.raw : "",
-        {
-          categories: categories.map((c) => ({
-            id: c.id,
-            name: c.name,
-            kind: c.kind,
-          })),
-          accounts: accounts.map((a) => ({ id: a.id, name: a.name })),
-          currency: defaultCurrency,
-        },
+      parseMoneyDescription(
+        notes ?? (intent.mode === "add-transaction" ? intent.raw : ""),
+        { categories, accounts, tags, merchants: merchantQuery.data?.moneyMerchants, currency: defaultCurrency },
       ),
-    [intent, categories, accounts, defaultCurrency],
+    [notes, intent, categories, accounts, tags, merchantQuery.data?.moneyMerchants, defaultCurrency],
   );
+  const merchantId = manualMerchantId ?? nlParsed.merchantId ?? "";
+  const selectedMerchantName = merchantQuery.data?.moneyMerchants.find((merchant) => merchant.id === merchantId)?.name;
+  const tagInput = manualTags ?? nlParsed.tagNames.join(" ");
+  const dateValue = manualDate ?? nlParsed.date ?? todayLocalDateString();
 
   const effectiveKind = overrideKind ??
     (initialView === "quick-add" ? initialKind : null) ??
     nlParsed.kind;
-  const effectiveAmount = overrideAmount ?? nlParsed.amountInput;
+  const effectiveAmount = overrideAmount ?? (notes == null ? nlParsed.amountInput : "");
   const categoryForDraft = categories.find((c) =>
     c.id === (overrideCategoryId ?? nlParsed.categoryId) && c.kind === effectiveKind);
   const effectiveCategoryId = categoryForDraft?.id ?? "";
@@ -622,15 +506,14 @@ export function MoneyCommandCenter({
     return found ? moneyCategoryLabel(found, categoryById) : "Category";
   }, [categories, categoryById, effectiveCategoryId]);
 
-  const effectiveAccountLabel = useMemo(() => {
-    const found = accounts.find((a) => a.id === effectiveAccountId);
-    return found ? found.name : "Account";
-  }, [accounts, effectiveAccountId]);
+  const selectedAccount = accounts.find((account) => account.id === effectiveAccountId);
+  const effectiveAccountLabel = selectedAccount?.name ?? "Account";
+  const entryCurrency = selectedAccount?.currency ?? defaultCurrency;
 
   async function handleQuickAddSubmit() {
     if (submitLock.current || !accountReady) return;
     const fail = (message: string) => setQuickError(message);
-    if (!accounts.some((account) => account.id === effectiveAccountId)) {
+    if (!selectedAccount) {
       fail("Choose an account to save this transaction.");
       return;
     }
@@ -639,7 +522,7 @@ export function MoneyCommandCenter({
       fail("Choose a different destination account.");
       return;
     }
-    const minor = parseMajorToMinor(effectiveAmount, defaultCurrency);
+    const minor = parseMoneyEntryAmount(effectiveAmount, entryCurrency);
     if (minor == null || minor <= 0) {
       fail("Enter a positive amount to save.");
       return;
@@ -667,7 +550,7 @@ export function MoneyCommandCenter({
       const savedNotes = (notes ?? nlParsed.title).trim();
       if (savedNotes) body.notes = savedNotes;
       if (merchantId) body.merchantId = merchantId;
-      const tagNames = [...new Set(tagInput.trim().split(/\s+/).filter(Boolean))];
+      const tagNames = manualTags == null ? nlParsed.tagNames : [...new Set(manualTags.trim().split(/\s+/).filter(Boolean))];
       if (tagNames.length) body.tagNames = tagNames;
       if (excluded) body.excludeFromAnalyticsAndBudget = true;
       if (repeat && ledgerKind !== "transfer") {
@@ -679,14 +562,12 @@ export function MoneyCommandCenter({
         MONEY_TRANSACTION_CREATE_MUTATION,
         { input: body },
       );
-      notify.success("Transaction added", "Your entry was saved.");
+      notify.success("Transaction added", formatMinor(minor, entryCurrency));
       handleClearCommand();
       void invalidateMoneyTransactionQueries(queryClient);
+      router.push("/money/transactions");
     } catch (err) {
-      notify.error(
-        "Unable to save transaction",
-        queryErrorMessage(err) ?? "Please try again.",
-      );
+      fail(queryErrorMessage(err) ?? "Unable to save transaction. Please try again.");
     } finally {
       submitLock.current = false;
       setSubmittingTx(false);
@@ -760,48 +641,10 @@ export function MoneyCommandCenter({
     ],
   );
 
-  const statCardOrder = useMemo(
-    () => moneyLedgerStatCardOrder(MONEY_LEDGER_SPENDING),
-    [],
-  );
-
-  const isChipActive = useCallback(
-    (chipId: QuickJumpChip["id"]) => {
-      if (chipId === "accounts") {
-        return intent.mode === "accounts" || intent.mode === "account-detail";
-      }
-      if (chipId === "categories") {
-        return (
-          intent.mode === "categories" || intent.mode === "category-detail"
-        );
-      }
-      return intent.mode === chipId;
-    },
-    [intent.mode],
-  );
-
-  const modeBadgeLabel = useMemo(() => {
-    switch (intent.mode) {
-      case "home":
-        return "Overview";
-      case "accounts":
-        return "Accounts";
-      case "account-detail":
-        return intent.account.name;
-      case "categories":
-        return "Categories";
-      case "category-detail":
-        return moneyCategoryLabel(intent.category, categoryById);
-      case "transactions":
-        return "Transactions";
-      case "reports":
-        return "Reports";
-      case "settings":
-        return "Settings";
-      case "add-transaction":
-        return "Quick add";
-    }
-  }, [categoryById, intent]);
+  const statementAccountIds = accounts
+    .filter((account) => account.currency === defaultCurrency && !["savings", "investment", "loan"].includes(account.type))
+    .map((account) => account.id);
+  const statementTotalsQuery = mergeLedgerPresetQuery(buildQuery({ ...applied, accountIds: statementAccountIds }), MONEY_LEDGER_SPENDING);
 
   return (
     <div className={cn(SHELL_FULL_SPAN, SHELL_DASHBOARD_STACK)}>
@@ -810,82 +653,6 @@ export function MoneyCommandCenter({
           <Alert variant="error" title="Workspace error" description={error} />
         ) : null}
 
-        {/* Centered 2036 Command Bar */}
-        <section
-          aria-label="Money command bar"
-          className="rounded-[var(--radius-md)] border border-border bg-surface p-[clamp(0.75rem,2.5cqi,1.25rem)] fx-fade-in"
-        >
-          <div className="flex h-12 min-w-0 items-center gap-2 rounded-[var(--radius-md)] border border-border bg-background px-1.5 transition-[border-color,box-shadow] duration-200 has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring/25">
-            <Input
-              id="money-command-input"
-              form={quickAdd ? quickFormId : undefined}
-              type="text"
-              value={commandInput}
-              onChange={(e) => handleSetCommand(e.target.value)}
-              onKeyDown={handleCommandKeyDown}
-              placeholder={`Try ${commandExample}`}
-              aria-label="Money command bar"
-              className="h-full flex-1 border-0! bg-transparent! py-0! pl-2.5! pr-0! focus-visible:ring-0!"
-            />
-            <span title={modeBadgeLabel} className="max-w-[40%] shrink-0 truncate rounded-[var(--radius-sm)] border border-border bg-background px-2 py-0.5 text-sm font-medium text-muted">
-              {modeBadgeLabel}
-            </span>
-            {commandInput.length > 0 ? (
-              <button
-                type="button"
-                onClick={handleClearCommand}
-                aria-label="Clear command"
-                className="fx-hit-40 fx-press inline-flex size-11 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-sm font-medium text-muted transition-colors hover:bg-muted-surface hover:text-foreground"
-              >
-                ×
-              </button>
-            ) : null}
-          </div>
-
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {initialView === "quick-add" && !specializedCreate ? (
-              <button
-                type="button"
-                onClick={handleQuickAddToggle}
-                aria-pressed={quickAddPressed && quickAdd}
-                className="fx-press inline-flex min-h-9 items-center rounded-[var(--radius-sm)] border border-border bg-background px-3 py-1.5 text-sm font-medium text-foreground transition-[border-color,background-color,color] hover:border-foreground/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-accent-foreground [@media(pointer:coarse)]:min-h-11"
-              >
-                Add transaction
-              </button>
-            ) : (
-              <Link href={moneyHomeUrl("quick-add")} className="fx-press inline-flex min-h-9 items-center rounded-[var(--radius-sm)] bg-accent px-3 py-1.5 text-sm font-medium text-accent-foreground [@media(pointer:coarse)]:min-h-11">
-                Add transaction
-              </Link>
-            )}
-            {QUICK_JUMP_CHIPS.map((chip) => {
-              const active = isChipActive(chip.id);
-              return (
-                <button
-                  key={chip.id}
-                  type="button"
-                  onClick={() => {
-                    const alreadyOpen = active && initialView === chip.id;
-                    handleWidgetJump(alreadyOpen ? "/money" : moneyHomeUrl(chip.id), chip.id);
-                  }}
-                  aria-pressed={active}
-                  className={cn(
-                    "fx-press inline-flex min-h-9 [@media(pointer:coarse)]:min-h-11 items-center gap-2 rounded-[var(--radius-sm)] border px-3 py-1.5 text-sm font-medium transition-[border-color,background-color,color]",
-                    active
-                      ? "border-accent bg-accent text-accent-foreground"
-                      : "border-border bg-background text-foreground hover:border-foreground/30",
-                  )}
-                >
-                  <span>{chip.label}</span>
-                </button>
-              );
-            })}
-          </div>
-          <details className="mt-2 text-sm text-muted">
-            <summary className="w-fit cursor-pointer">Command shortcuts</summary>
-            <p className="mt-1">{QUICK_JUMP_CHIPS.map(({ shortcut, label }) => `${shortcut} · ${label}`).join(" / ")}</p>
-          </details>
-        </section>
-
         {/* Active Mode Content */}
         <div
           key={intent.mode}
@@ -893,43 +660,42 @@ export function MoneyCommandCenter({
           style={{ viewTransitionName: "money-command-content" }}
         >
         {intent.mode === "home" ? (
-          <div className="flex flex-col gap-6">
-            {workspaceSyncPending || !activeWorkspaceId ? (
-              <>
-                <MoneyLedgerFilterSkeleton />
-                <MoneyHairlineSummaryStripSkeleton slots={3} />
-                <Skeleton className="h-6 w-44 rounded-[var(--radius-sm)]" />
-                <MoneyTransactionStreamSkeleton compact />
-                <Skeleton className="h-5 w-40 rounded-[var(--radius-sm)]" />
-              </>
-            ) : (
-              <>
+          <section aria-label="Monthly statement" className="grid gap-12">
+            <div className="grid gap-2">
+              <MoneyStatementPeriod from={applied.fromDate} to={applied.toDate} onChange={(month) => {
+                router.replace(`/money?${new URLSearchParams({ month })}`, { scroll: false });
+              }} />
+              {chartLookupsQuery.isError ? (
+                <Alert variant="error" title="Could not load accounts" description={<Button variant="secondary" onClick={() => void chartLookupsQuery.refetch()}>Retry</Button>} />
+              ) : <MoneyStatementTotals
+                workspaceId={activeWorkspaceId}
+                query={statementTotalsQuery}
+                currency={defaultCurrency}
+                ready={accountReady && chartLookupsQuery.isSuccess}
+                hasAccounts={statementAccountIds.length > 0}
+              />}
+            </div>
+            <div className="grid">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-xl font-medium tracking-tight">Activity</h2>
+                <Link href={moneyStatementLedgerHref(applied.fromDate.slice(0, 7))} className="fx-press flex min-h-11 items-center text-sm text-muted hover:text-accent">
+                  View all <span aria-hidden className="ms-1 text-accent">↗</span>
+                </Link>
+              </div>
+              {accountReady ? (
                 <MoneyTransactionStream
                   filterQuery={homeFilterQuery}
                   activeWorkspaceId={activeWorkspaceId}
                   accounts={accounts}
                   categories={categories}
-                  tags={tags}
                   currency={defaultCurrency}
                   compact
-                  filters={streamFiltersProps}
-                  beforeRecords={
-                    <>
-                      <MoneyLedgerSummaryStats
-                        filterQuery={homeFilterQuery}
-                        workspaceId={activeWorkspaceId}
-                        currency={defaultCurrency}
-                        enabled={canRunMoneyQueries && workspaceReady}
-                        cardOrder={statCardOrder}
-                      />
-                      <h2 className="text-base font-semibold text-foreground">Recent transactions</h2>
-                    </>
-                  }
+                  statement
+                  emptyState={MONEY_LEDGER_SPENDING.emptyState}
                 />
-                <Link href={moneyHomeUrl("transactions")} className="w-fit text-sm font-medium text-accent underline-offset-4 hover:underline">View all transactions</Link>
-              </>
-            )}
-          </div>
+              ) : <MoneyStatementRowsSkeleton />}
+            </div>
+          </section>
         ) : null}
 
         {intent.mode === "accounts" ? (
@@ -969,52 +735,33 @@ export function MoneyCommandCenter({
               aria-label="Accounts"
               className={cn(MONEY_RECORD_SURFACE, MONEY_RECORD_LIST)}
             >
-            <header className={cn(MONEY_RECORD_HEADER, "sticky top-0 z-10 flex items-center justify-between backdrop-blur-sm")}>
-              <span className="text-muted">Accounts</span>
-              <span className="tabular-nums text-foreground">
-                {formatCompactMinor(
-                  filteredAccounts.reduce((s, a) => s + a.balanceMinor, 0),
-                  defaultCurrency,
-                )}
-              </span>
-            </header>
-            {filteredAccounts.length === 0 ? (
+            {chartLookupsQuery.isLoading ? <MoneyStatementRowsSkeleton accountRows /> : filteredAccounts.length === 0 ? (
               <div className="p-6 text-center text-sm text-muted">
                 No matching accounts found.
               </div>
             ) : (
               <ul className={MONEY_RECORD_LIST}>
-                {filteredAccounts.map((acc, idx) => (
+                {filteredAccounts.map((acc) => (
                   <li key={acc.id}>
                     <button
                       type="button"
                       onClick={() => handleSetCommand(`a ${acc.name}`)}
-                      className={cn("fx-press flex w-full items-center gap-3 text-left", MONEY_RECORD_ROW, MONEY_RECORD_HOVER)}
+                      className="fx-press grid min-h-12 w-full grid-cols-[minmax(0,1fr)_minmax(4.5rem,auto)] items-baseline gap-3 py-3 text-left transition-colors hover:text-accent"
                     >
-                      <span
-                        aria-hidden
-                        className="size-2.5 shrink-0 rounded-full"
-                        style={{
-                          backgroundColor: colorByIndex(resolved, idx, style),
-                        }}
-                      />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-foreground">
+                        <p className="min-w-0 [overflow-wrap:anywhere]">
                           {acc.name}
                         </p>
                       </div>
                       <span
                         className={cn(
-                          "shrink-0 text-sm font-semibold tabular-nums",
+                          "max-w-[min(35cqi,16ch)] text-end font-medium [overflow-wrap:anywhere]",
                           acc.balanceMinor >= 0
                             ? "text-foreground"
                             : "text-signal-debt",
                         )}
                       >
-                        {formatCompactMinor(acc.balanceMinor, acc.currency)}
-                      </span>
-                      <span aria-hidden className="text-sm text-muted">
-                        ›
+                        {formatMinor(acc.balanceMinor, acc.currency)}
                       </span>
                     </button>
                   </li>
@@ -1171,7 +918,7 @@ export function MoneyCommandCenter({
                     aria-label={kind === "income" ? "Income" : "Expense"}
                     className={MONEY_RECORD_SURFACE}
                   >
-                    <header className={cn(MONEY_RECORD_HEADER, "sticky top-0 z-10 flex items-center justify-between backdrop-blur-sm")}>
+                    <header className={cn(MONEY_RECORD_HEADER, "flex items-center justify-between")}>
                       <span className="text-muted">
                         {kind === "income" ? "Income" : "Expense"}
                       </span>
@@ -1193,7 +940,6 @@ export function MoneyCommandCenter({
                           <Skeleton className="h-5 w-28 max-w-full rounded-[var(--radius-sm)]" />
                         </div>
                         <Skeleton className="h-4 w-12 shrink-0 rounded-[var(--radius-sm)]" />
-                        <Skeleton className="h-4 w-1.5 shrink-0 rounded-[var(--radius-sm)]" />
                       </div>
                     ) : items.length === 0 ? (
                       <p className="px-4 py-3 text-sm text-muted">
@@ -1212,7 +958,7 @@ export function MoneyCommandCenter({
                                 type="button"
                                 onClick={() => handleSetCommand(`c ${cat.name}`)}
                                 className={cn(
-                                  "fx-press flex w-full flex-col gap-2 text-left", MONEY_RECORD_ROW, MONEY_RECORD_HOVER,
+                                  "fx-press flex min-h-12 w-full flex-col gap-2 py-3 text-left transition-colors hover:text-accent",
                                   cat.parentId && categoryById.has(cat.parentId) && "ps-8",
                                 )}
                               >
@@ -1225,15 +971,12 @@ export function MoneyCommandCenter({
                                     }}
                                   />
                                   <div className="min-w-0 flex-1">
-                                    <p className="truncate text-sm font-medium text-foreground">
+                                    <p className="min-w-0 [overflow-wrap:anywhere]">
                                       {moneyCategoryLabel(cat, categoryById)}
                                     </p>
                                   </div>
-                                  <span title={formatMinor(totalMinor, defaultCurrency)} className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
-                                    {formatCompactMinor(totalMinor, defaultCurrency)}
-                                  </span>
-                                  <span aria-hidden className="text-sm text-muted">
-                                    ›
+                                  <span title={formatMinor(totalMinor, defaultCurrency)} className="max-w-[min(35cqi,16ch)] text-end font-medium [overflow-wrap:anywhere]">
+                                    {formatMinor(totalMinor, defaultCurrency)}
                                   </span>
                                 </div>
                                 {budget ? (
@@ -1326,12 +1069,14 @@ export function MoneyCommandCenter({
                 tags={tags}
                 currency={defaultCurrency}
                 filters={streamFiltersProps}
+                scopeLabel={spendingScope ? "Spending accounts" : undefined}
                 syncEditUrl={initialView === "transactions"}
                 editId={editId}
                 editReturnTo={location.returnTo}
+                detailReturnTo={moneyLedgerReturnHref(applied, requestedMonth, spendingScope)}
               />
             ) : (
-              <MoneyTransactionStreamSkeleton showScopeCaption />
+              <MoneyTransactionStreamSkeleton showFilters={!editId} showScopeCaption={!editId} />
             )}
           </div>
         ) : null}
@@ -1347,6 +1092,7 @@ export function MoneyCommandCenter({
             filters={streamFiltersProps}
             enabled={
               canRunMoneyQueries &&
+              chartLookupsQuery.isSuccess &&
               workspaceReady &&
               !workspaceSyncPending &&
               Boolean(activeWorkspaceId)
@@ -1362,7 +1108,6 @@ export function MoneyCommandCenter({
 
         {specializedCreate ? (
           <section aria-label="Quick add transaction" className="grid gap-6">
-            <h2 className="text-base font-semibold text-foreground">Quick add transaction</h2>
             <MoneyTransactionForm
               mode="transaction"
               initialKind={location.kind}
@@ -1373,7 +1118,6 @@ export function MoneyCommandCenter({
 
         {quickAdd ? (
           <section aria-label="Quick add transaction" className="grid gap-6 fx-fade-in">
-            <h2 className="text-base font-semibold text-foreground">Quick add transaction</h2>
             <form
               id={quickFormId}
               ref={quickFormRef}
@@ -1383,7 +1127,26 @@ export function MoneyCommandCenter({
                 void handleQuickAddSubmit();
               }}
             >
+              <label className="grid gap-2 text-sm text-muted">
+                Amount
+                <span className="flex flex-wrap items-baseline gap-3">
+                  <input
+                    className="w-[min(10ch,100%)] bg-transparent text-[clamp(2.625rem,10cqi,6rem)] font-light leading-none tracking-tight text-foreground"
+                    inputMode="decimal"
+                    value={effectiveAmount}
+                    onChange={(event) => setOverrideAmount(formatMoneyEntryAmount(event.target.value, entryCurrency))}
+                    placeholder="0"
+                  />
+                  <span>{entryCurrency}</span>
+                </span>
+              </label>
+              <Field label="Description">
+                <Input value={notes ?? ""} onChange={(event) => setNotes(event.target.value)} placeholder="Lunch" />
+              </Field>
               <MoneyNLInputBar
+                statementEntry
+                submitLabel="Save transaction"
+                busyLabel="Saving…"
                 hideInput
                 pickerAppearance="filter"
                 alwaysSearchAccounts
@@ -1394,7 +1157,7 @@ export function MoneyCommandCenter({
                 onSelectKind={setOverrideKind}
                 amountMajor={effectiveAmount}
                 onChangeAmount={setOverrideAmount}
-                currency={defaultCurrency}
+                currency={entryCurrency}
                 categoryLabel={effectiveCategoryId ? effectiveCategoryLabel : ""}
                 accountLabel={effectiveAccountLabel}
                 dateLabel={dateValue}
@@ -1419,6 +1182,7 @@ export function MoneyCommandCenter({
                   usageCount: a.usageCount,
                 }))}
                 selectedAccountId={effectiveAccountId}
+                destinationAccount={{ selectedId: effectiveToAccountId, onSelect: setToAccountId }}
                 onSelectAccount={setOverrideAccountId}
                 dateValue={dateValue}
                 onChangeDate={setDateValue}
@@ -1450,6 +1214,7 @@ export function MoneyCommandCenter({
                         <Input value={tagInput} onChange={(event) => setTagInput(event.target.value)} />
                       </Field>
                     }
+                    hideNotes
                     notes={notes ?? nlParsed.title}
                     onNotesChange={setNotes}
                     excluded={excluded}
@@ -1471,17 +1236,6 @@ export function MoneyCommandCenter({
                 submitting={submittingTx}
                 submitDisabled={submittingTx || !accountReady}
               />
-              {effectiveKind === "transfer" ? (
-                <Field group label="To account" required>
-                  <MoneyRowPicker kind="account" label="To account" appearance="filter" selectedId={effectiveToAccountId} alwaysSearch
-                    onSelect={setToAccountId} emptyMessage="Add another account to create transfers."
-                    rows={accounts.filter((account) => account.id !== effectiveAccountId).map((account) => ({
-                      id: account.id, label: account.name, group: account.type,
-                      detail: formatMinor(account.balanceMinor, account.currency),
-                    }))}
-                  />
-                </Field>
-              ) : null}
               {quickError ? <Alert variant="error" title={quickError} /> : null}
             </form>
           </section>

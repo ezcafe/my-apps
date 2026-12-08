@@ -1,5 +1,6 @@
 "use client";
 
+import { moneyCurrencyAccountScope } from "@/lib/money-statement";
 import { MoneyWidgetFiltersButton } from "@/components/money-widget-filters-button";
 
 import dynamic from "next/dynamic";
@@ -17,8 +18,8 @@ import {
 import type { MoneyStreamFiltersProps } from "@/components/money-transaction-stream";
 import { useTheme } from "@/components/theme-provider";
 import {
-  MONEY_COMPACT_SUMMARY_CELL,
-  MONEY_COMPACT_SUMMARY_GRID,
+  MONEY_REPORT_TOTAL_CELL,
+  MONEY_REPORT_TOTAL_GRID,
   MoneyReportActualsSkeleton,
   MoneyWidgetReportChartSkeleton,
 } from "@/components/money-analytics-skeleton";
@@ -109,9 +110,11 @@ export function MoneyCommandReportsWidget({
   );
   const filterQuery = externalFilterQuery ?? defaultFilterQuery;
 
+  const currencyQuery = moneyCurrencyAccountScope(filterQuery, accounts, currency);
   const reportsQuery = useQuery({
-    ...moneyCommandReportsQueryOptions(workspaceId, filterQuery),
-    enabled: enabled && Boolean(workspaceId),
+    ...moneyCommandReportsQueryOptions(workspaceId, currencyQuery ?? filterQuery),
+    enabled: enabled && Boolean(workspaceId) && currencyQuery !== null,
+    placeholderData: undefined,
   });
 
   const reports = reportsQuery.data?.reports;
@@ -233,17 +236,18 @@ export function MoneyCommandReportsWidget({
         </div>
       ) : null}
 
+      {enabled && currencyQuery === null ? <p className="text-sm text-muted">No {currency} accounts match these filters.</p> : <>
       <section aria-label="Actual cash flow" className="grid gap-3">
         {summary ? (
           <>
             <AnalyticsPeriodChip fromDate={summary.range.from} toDate={summary.range.to} activeFilters={scopeLabels} dirty={filters?.dirty} />
-            <dl className={MONEY_COMPACT_SUMMARY_GRID}>
+            <dl className={MONEY_REPORT_TOTAL_GRID}>
               {([
                 ["Income", summary.stats.incomeMinor, amountColors.income],
                 ["Expenses", summary.stats.expenseMinor, amountColors.expense],
                 ["Net cash flow", summary.stats.netMinor, amountColors.net],
               ] as const).map(([label, amount, amountColor]) => (
-                <div key={label} className={MONEY_COMPACT_SUMMARY_CELL}>
+                <div key={label} className={MONEY_REPORT_TOTAL_CELL}>
                   <dt className="text-sm font-medium text-muted">{label}</dt>
                   <dd className={cn("mt-1 break-words text-xl font-semibold tracking-tight", amountColor)}>
                     {formatMinor(amount, currency)}
@@ -262,6 +266,55 @@ export function MoneyCommandReportsWidget({
         )}
       </section>
 
+      {/* Full-width single-column breakdown charts with bottom legends */}
+      {hasSectionError("distribution") && !distribution ? (
+        <ReportChartError
+          title="Spending by category"
+          retrying={reportsQuery.isFetching}
+          onRetry={retryReports}
+        />
+      ) : (
+        <SpendByCategoryCard
+          cardRef={undefined}
+          inView={distribution != null}
+          distribution={distribution}
+          pieSpendHasData={pieSpendHasData}
+          pieSpendTotal={pieSpendTotal}
+          formatChartValue={formatChartValue}
+          theme={theme}
+          defaultCurrency={currency}
+          variant="stream"
+          legendPosition="bottom"
+          heightClass="h-[28rem]"
+        />
+      )}
+
+        {hasSectionError("overview") && !overview ? (
+          <ReportChartError
+            title="Monthly income and expenses"
+            retrying={reportsQuery.isFetching}
+            onRetry={retryReports}
+          />
+        ) : (
+          <MonthlyColumnsCard
+            cardRef={monthlyColumnsRef}
+            inView={overview != null}
+            overviewReady={overview != null}
+            overviewColumn={overviewColumn}
+            columnHasFlow={columnHasFlow}
+            columnExpenseTotal={columnExpenseTotal}
+            columnIncomeTotal={columnIncomeTotal}
+            formatChartValue={formatChartValue}
+            theme={theme}
+            defaultCurrency={currency}
+            variant="stream"
+            legendPosition="bottom"
+            heightClass="h-[28rem]"
+          />
+        )}
+
+      <details className="border-t border-border">
+        <summary className="fx-press flex min-h-11 cursor-pointer list-none items-center justify-between font-medium [&::-webkit-details-marker]:hidden">More insights<span className="text-accent" aria-hidden>⌄</span></summary>
       <section
         aria-labelledby="money-cash-flow-estimate"
         className="flex flex-col overflow-hidden rounded-[var(--radius-md)] border border-border bg-surface"
@@ -313,29 +366,7 @@ export function MoneyCommandReportsWidget({
         )}
       </section>
 
-      {/* Full-width single-column breakdown charts with bottom legends */}
-      {hasSectionError("distribution") && !distribution ? (
-        <ReportChartError
-          title="Spending by category"
-          retrying={reportsQuery.isFetching}
-          onRetry={retryReports}
-        />
-      ) : (
-        <SpendByCategoryCard
-          cardRef={undefined}
-          inView={distribution != null}
-          distribution={distribution}
-          pieSpendHasData={pieSpendHasData}
-          pieSpendTotal={pieSpendTotal}
-          formatChartValue={formatChartValue}
-          theme={theme}
-          defaultCurrency={currency}
-          variant="stream"
-          legendPosition="bottom"
-          heightClass="h-[28rem]"
-        />
-      )}
-
+      <div className="mt-8 grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,24rem),1fr))] gap-8">
       {hasSectionError("sankey") && !sankeyPayload ? (
         <ReportChartError
           title="Money flow"
@@ -353,31 +384,6 @@ export function MoneyCommandReportsWidget({
           heightClass="h-[28rem]"
         />
       )}
-
-      <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,24rem),1fr))] gap-6">
-        {hasSectionError("overview") && !overview ? (
-          <ReportChartError
-            title="Monthly income and expenses"
-            retrying={reportsQuery.isFetching}
-            onRetry={retryReports}
-          />
-        ) : (
-          <MonthlyColumnsCard
-            cardRef={monthlyColumnsRef}
-            inView={overview != null}
-            overviewReady={overview != null}
-            overviewColumn={overviewColumn}
-            columnHasFlow={columnHasFlow}
-            columnExpenseTotal={columnExpenseTotal}
-            columnIncomeTotal={columnIncomeTotal}
-            formatChartValue={formatChartValue}
-            theme={theme}
-            defaultCurrency={currency}
-            variant="stream"
-            legendPosition="bottom"
-            heightClass="h-[28rem]"
-          />
-        )}
 
         {hasSectionError("budgets") && !budgets ? (
           <ReportChartError
@@ -399,6 +405,8 @@ export function MoneyCommandReportsWidget({
           />
         )}
       </div>
+      </details>
+      </>}
     </section>
   );
 }

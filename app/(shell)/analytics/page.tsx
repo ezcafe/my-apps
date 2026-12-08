@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
 export default function AnalyticsRedirectPage() {
-  redirect("/money?view=reports");
+  redirect("/money/insights");
 }

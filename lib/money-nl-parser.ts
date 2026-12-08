@@ -76,7 +76,7 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function hasWordBoundaryMatch(foldedText: string, phrase: string): boolean {
+export function hasWordBoundaryMatch(foldedText: string, phrase: string): boolean {
   if (!phrase) return false;
   const pattern = new RegExp(
     `(?:^|[^a-z0-9])${escapeRegExp(phrase)}(?:$|[^a-z0-9])`,

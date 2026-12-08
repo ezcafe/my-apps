@@ -4,7 +4,7 @@ import { jsonWithIdempotencyHeaders } from "@/lib/idempotency-client";
 import { toUserFacingMessage } from "@/lib/user-facing-error";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { MoneyRecordTable } from "@/components/money-record-table";
-import { MONEY_FILE_INPUT, MONEY_RECORD_HEADER, MONEY_RECORD_HOVER, MONEY_RECORD_ROW, MONEY_RECORD_SURFACE } from "@/lib/money-record-styles";
+import { MONEY_FILE_INPUT, MONEY_RECORD_HEADER, MONEY_RECORD_HOVER, MONEY_RECORD_ROW } from "@/lib/money-record-styles";
 import { MoneyUsageQuickPick } from "@/components/money-usage-quick-pick";
 import { useNotify } from "@/components/notification-provider";
 import { Alert } from "@/components/ui/alert";
@@ -935,7 +935,7 @@ export function MoneyCsvImportWizard({
           </p>
           <ul
             role="list"
-            className={cn(MONEY_RECORD_SURFACE, "mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-px bg-border")}
+            className={cn("mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] border-t border-border")}
             aria-label="Import types"
           >
             {KINDS_ORDER.map((k) => (
@@ -943,7 +943,7 @@ export function MoneyCsvImportWizard({
                 <button
                   type="button"
                   onClick={() => handlePickKind(k)}
-                  className={cn(MONEY_RECORD_ROW, MONEY_RECORD_HOVER, "fx-press relative flex w-full items-center gap-x-3 bg-surface text-left text-sm font-medium text-foreground focus:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-foreground")}
+                  className={cn(MONEY_RECORD_ROW, MONEY_RECORD_HOVER, "fx-press relative flex w-full items-center gap-x-3 border-b border-border text-left text-sm font-medium text-foreground focus:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-foreground")}
                 >
                   <span className="min-w-0 flex-1">{moneyImportSectionTitle[k]}</span>
                   <ImportTypeChevron />

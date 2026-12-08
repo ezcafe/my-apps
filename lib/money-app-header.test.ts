@@ -7,7 +7,7 @@ describe("resolveMoneyAppHeader", () => {
     assert.deepEqual(resolveMoneyAppHeader("/money"), {
       title: "Spending",
       breadcrumbs: [],
-      cta: null,
+      cta: { href: "/money/new", label: "Add transaction" },
     });
     assert.equal(resolveMoneyAppHeader("/money", "reports").title, "Reports");
     assert.equal(resolveMoneyAppHeader("/money", "quick-add").title, "Add transaction");
@@ -23,7 +23,7 @@ describe("resolveMoneyAppHeader", () => {
     assert.deepEqual(resolveMoneyAppHeader("/money/settings/accounts"), {
       title: "Accounts",
       breadcrumbs: [
-        { label: "Settings", href: "/money?view=settings" },
+        { label: "Settings", href: "/money/settings" },
         { label: "Accounts" },
       ],
       cta: null,

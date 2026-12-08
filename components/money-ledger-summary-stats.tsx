@@ -95,7 +95,7 @@ export function MoneyLedgerSummaryStats({
             <p
               title={cell.title}
               className={cn(
-                "mt-1 break-words text-xl font-semibold tracking-tight",
+                "mt-1 break-words text-3xl leading-9 font-light tracking-tight",
                 cell.toneClass,
               )}
             >

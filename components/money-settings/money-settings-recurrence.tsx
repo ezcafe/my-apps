@@ -255,7 +255,7 @@ export function MoneySettingsRecurrenceSection() {
         description="Edit, pause, or remove schedules. Use Generate now to create the next entry."
       >
         {recurrent.length === 0 ? (
-          <div className="rounded-[var(--radius-md)] border border-border bg-surface px-4 py-4 text-sm leading-6 text-muted">
+          <div className="border-t border-border py-4 text-sm leading-6 text-muted">
             <p className="font-medium text-foreground">No recurring transactions yet</p>
             <ol className="mt-2 list-decimal space-y-1 pl-5">
               <li>Enter amount, account, and category.</li>
@@ -263,7 +263,7 @@ export function MoneySettingsRecurrenceSection() {
               <li>Pick how often it repeats, then save.</li>
             </ol>
             <Link
-              href="/money?view=quick-add"
+              href="/money/new"
               className={buttonClassName({ variant: "primary", size: "md", className: "mt-4" })}
             >
               Add transaction

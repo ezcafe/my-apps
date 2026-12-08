@@ -107,7 +107,7 @@ describe("Money settings and imports follow the dashboard content layout", () =>
     "components/money-settings/money-settings-page-skeleton.tsx",
   ]) {
     it(`${file} uses the shared Money content width and spacing`, () => {
-      assert.match(readFileSync(resolve(file), "utf8"), /MONEY_CONTENT_PAGE/);
+      assert.match(readFileSync(resolve(file), "utf8"), /MONEY_(?:FLAT_)?CONTENT_PAGE/);
     });
   }
 });

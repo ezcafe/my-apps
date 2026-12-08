@@ -523,7 +523,7 @@ export function MoneyHairlineSummaryStripSkeleton({
       {Array.from({ length: slots }, (_, index) => (
         <div key={`summary-strip-${index}`} className={MONEY_COMPACT_SUMMARY_CELL} aria-hidden>
           <Skeleton className="h-5 w-20 rounded-[var(--radius-sm)]" />
-          <Skeleton className="mt-1 h-7 w-28 max-w-full rounded-[var(--radius-sm)]" />
+          <Skeleton className="mt-1 h-9 w-28 max-w-full rounded-[var(--radius-sm)]" />
         </div>
       ))}
     </div>
@@ -657,44 +657,6 @@ export function MoneyAnalyticsChartsSkeleton({
 }
 
 /** Centered 2036 command-center skeleton matching `MoneyCommandCenter`. */
-export function MoneyCommandCenterSkeleton() {
-  return (
-    <div
-      className={cn(SHELL_FULL_SPAN, SHELL_DASHBOARD_STACK)}
-      role="status"
-      aria-busy="true"
-      aria-live="polite"
-      aria-label="Loading Money command center"
-    >
-      <div className="money-foldable-safe mx-auto flex w-full max-w-4xl @container flex-col gap-6">
-        <div
-          className="rounded-[var(--radius-md)] border border-border bg-surface p-[clamp(0.75rem,2.5cqi,1.25rem)]"
-          aria-hidden
-        >
-          <div className="flex h-12 min-w-0 items-center gap-2 rounded-[var(--radius-md)] border border-border bg-background px-1.5">
-            <Skeleton className="ml-2.5 h-5 flex-1 rounded-[var(--radius-sm)]" />
-            <Skeleton className="h-6 w-20 shrink-0 rounded-[var(--radius-sm)]" />
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Skeleton className="h-9 w-32 rounded-[var(--radius-sm)] [@media(pointer:coarse)]:h-11" />
-            <Skeleton className="h-9 w-24 rounded-[var(--radius-sm)]" />
-            <Skeleton className="h-9 w-24 rounded-[var(--radius-sm)]" />
-            <Skeleton className="h-9 w-28 rounded-[var(--radius-sm)]" />
-            <Skeleton className="h-9 w-24 rounded-[var(--radius-sm)]" />
-            <Skeleton className="h-9 w-24 rounded-[var(--radius-sm)]" />
-          </div>
-          <Skeleton className="mt-2 h-5 w-32 rounded-[var(--radius-sm)]" />
-        </div>
-        <MoneyLedgerFilterSkeleton />
-        <MoneyHairlineSummaryStripSkeleton slots={3} />
-        <Skeleton className="h-6 w-44 rounded-[var(--radius-sm)]" />
-        <MoneyTransactionStreamSkeleton compact />
-        <Skeleton className="h-5 w-40 rounded-[var(--radius-sm)]" />
-      </div>
-    </div>
-  );
-}
-
 export function MoneyQuickAddSkeleton({
   showInput = false,
   editing = false,
@@ -748,17 +710,20 @@ export function MoneyWidgetFiltersButtonSkeleton() {
   );
 }
 
-export const MONEY_COMPACT_SUMMARY_GRID = "grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-px overflow-hidden rounded-[var(--radius-md)] border border-border bg-border";
+export const MONEY_COMPACT_SUMMARY_GRID = "grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-x-6 border-y border-border";
 
-export const MONEY_COMPACT_SUMMARY_CELL = "min-w-0 bg-surface px-4 py-3";
+export const MONEY_COMPACT_SUMMARY_CELL = "min-w-0 py-3";
+
+export const MONEY_REPORT_TOTAL_GRID = "grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] border-t border-border";
+export const MONEY_REPORT_TOTAL_CELL = "min-w-0 border-b border-border py-3 pe-4";
 
 export function MoneyReportActualsSkeleton() {
   return (
     <>
       <AnalyticsPeriodChipSkeleton />
-      <div className={MONEY_COMPACT_SUMMARY_GRID} role="status" aria-label="Loading actual cash flow">
+      <div className={MONEY_REPORT_TOTAL_GRID} role="status" aria-label="Loading actual cash flow">
         {[0, 1, 2].map((i) => (
-          <div key={i} className={MONEY_COMPACT_SUMMARY_CELL} aria-hidden>
+          <div key={i} className={MONEY_REPORT_TOTAL_CELL} aria-hidden>
             <Skeleton className="h-5 w-20 rounded-[var(--radius-sm)]" />
             <Skeleton className="mt-1 h-7 w-28 max-w-full rounded-[var(--radius-sm)]" />
           </div>
@@ -775,31 +740,9 @@ export function MoneyWidgetReportsSkeleton() {
       <div className="grid gap-3">
         <MoneyReportActualsSkeleton />
       </div>
-      <div className="overflow-hidden rounded-[var(--radius-md)] border border-border bg-surface">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted-surface px-4 py-3">
-          <div className="space-y-1">
-            <Skeleton className="h-5 w-36 rounded-[var(--radius-sm)]" />
-            <Skeleton className="h-10 w-[26rem] max-w-full rounded-[var(--radius-sm)]" />
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            <Skeleton className="h-9 w-20 rounded-[var(--radius-sm)]" />
-            <Skeleton className="h-9 w-16 rounded-[var(--radius-sm)]" />
-          </div>
-        </div>
-        <div className="h-[22rem] p-4">
-          <Skeleton className="h-full w-full rounded-[var(--radius-sm)]" />
-        </div>
-        <div className="flex flex-wrap gap-x-6 gap-y-2 border-t border-border px-4 py-3">
-          <Skeleton className="h-5 w-28 rounded-[var(--radius-sm)]" />
-          <Skeleton className="h-5 w-36 rounded-[var(--radius-sm)]" />
-        </div>
-      </div>
       <MoneyWidgetReportChartSkeleton />
       <MoneyWidgetReportChartSkeleton />
-      <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,24rem),1fr))] gap-6">
-        <MoneyWidgetReportChartSkeleton />
-        <MoneyWidgetReportChartSkeleton />
-      </div>
+      <div className="flex min-h-11 items-center border-t border-border"><Skeleton className="h-5 w-28 rounded-[var(--radius-sm)]" /></div>
     </div>
   );
 }

@@ -1,13 +1,10 @@
-import { redirect } from "next/navigation";
-import { moneyHomeUrl } from "@/lib/money-home-url";
+import { MoneyStatementDetail } from "@/components/money-statement-detail";
+import { moneyDetailReturn } from "@/lib/money-statement";
 
-export default async function LegacyMoneyTransactionPage({
-  params,
-  searchParams,
-}: {
+export default async function MoneyTransactionPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [{ id }, search] = await Promise.all([params, searchParams]);
-  redirect(moneyHomeUrl("transactions", { edit: id, returnTo: search.returnTo }));
+  const [{ id }, { returnTo }] = await Promise.all([params, searchParams]);
+  return <MoneyStatementDetail id={id} returnTo={moneyDetailReturn(typeof returnTo === "string" ? returnTo : undefined)} />;
 }

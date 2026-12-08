@@ -282,7 +282,7 @@ export function MoneySettingsAccountsSection() {
             </ul>
             <div className="mt-8 border-t border-border pt-8">
               <h3 className="text-sm font-medium text-foreground">Add account</h3>
-              <form className="mt-3 flex max-w-xl flex-col gap-3" onSubmit={onSubmit}>
+              <form id="add-account" className="mt-3 flex max-w-xl flex-col gap-3" onSubmit={onSubmit}>
                 <Field label="Name" required>
                   <Input
                     placeholder="Checking"
