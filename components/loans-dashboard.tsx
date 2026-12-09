@@ -1,5 +1,6 @@
 "use client";
 
+import { LOAN_STATEMENT_MOBILE_LIST, LOAN_STATEMENT_MOBILE_ROW } from "@/lib/loan-statement-layout";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -214,7 +215,7 @@ function LoansTable({
         </Table>
       </div>
 
-      <ul className="space-y-3 @md:hidden">
+      <ul className={LOAN_STATEMENT_MOBILE_LIST}>
         {loans.map((loan) => {
           const urgent =
             isOverdue(loan, todayIso) || isDueSoon(loan, todayIso);
@@ -226,12 +227,12 @@ function LoansTable({
           return (
             <li
               key={loan.id}
-              className="rounded-[var(--radius-md)] border border-border bg-surface p-4"
+              className={LOAN_STATEMENT_MOBILE_ROW}
             >
               <div className="flex items-start justify-between gap-2">
                 <Link
                   href={`/loans/${loan.id}`}
-                  className="font-display text-base font-semibold leading-tight hover:text-accent"
+                  className="min-w-0 break-words font-medium leading-tight hover:text-accent"
                 >
                   {loan.name}
                 </Link>
@@ -242,13 +243,13 @@ function LoansTable({
               <dl className="mt-3 space-y-1.5 text-sm">
                 <div className="flex justify-between gap-2">
                   <dt className="text-muted">Remaining</dt>
-                  <dd className="tabular-nums font-medium">
+                  <dd className="min-w-0 break-words text-end font-medium">
                     {formatMinor(loan.remainingMinor, loan.currency)}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
                   <dt className="text-muted">Monthly</dt>
-                  <dd className="tabular-nums">
+                  <dd className="min-w-0 break-words text-end">
                     {formatMinor(loan.paymentMinor, loan.currency)}
                   </dd>
                 </div>
@@ -269,7 +270,7 @@ function LoansTable({
                 ) : null}
                 <div className="flex justify-between gap-2">
                   <dt className="text-muted">Progress</dt>
-                  <dd className="tabular-nums">
+                  <dd className="min-w-0 break-words text-end">
                     {loan.percentComplete.toFixed(1)}%
                   </dd>
                 </div>

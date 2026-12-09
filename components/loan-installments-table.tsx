@@ -1,10 +1,11 @@
 "use client";
 
+import { LOAN_STATEMENT_MOBILE_LIST, LOAN_STATEMENT_MOBILE_ROW } from "@/lib/loan-statement-layout";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AnalyticsEmptyState } from "@/components/analytics-empty-state";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { LoanInstallmentsRowsSkeleton } from "@/components/loan-detail-skeleton";
 import {
   Table,
   TableBody,
@@ -80,20 +81,6 @@ function emptyCopy(filter: Filter): { title: string; description: string } {
     title: "No installments on this loan",
     description: "The payment schedule is empty.",
   };
-}
-
-function LoanInstallmentsTableSkeleton() {
-  return (
-    <div className="space-y-2" aria-busy="true" aria-label="Loading installments">
-      {Array.from({ length: 5 }, (_, i) => (
-        <Skeleton
-          key={`inst-skel-${i}`}
-          className="h-12 w-full rounded-[var(--radius-sm)]"
-        />
-      ))}
-      <Skeleton className="mt-2 h-10 w-28 rounded-[var(--radius-sm)]" />
-    </div>
-  );
 }
 
 export function LoanInstallmentsTable({
@@ -192,23 +179,19 @@ export function LoanInstallmentsTable({
     );
   }
 
-  function renderMobileCard(row: LoansInstallmentListItem) {
+  function renderMobileRow(row: LoansInstallmentListItem) {
     const isNext = row.scheduleInstallmentId === nextPendingId;
     const dateLabel = formatDueDate(row.dueDate);
     const paymentLabel = formatMinor(row.paymentMinor, loan.currency);
     return (
       <div
         key={row.scheduleInstallmentId}
-        className={cn(
-          "flex min-h-12 items-start gap-3 rounded-[var(--radius-sm)] border border-border bg-surface px-4 py-3 transition-colors duration-150",
-          isNext &&
-            "border-accent/40 bg-[color-mix(in_oklab,var(--accent)_8%,transparent)]",
-        )}
+        className={LOAN_STATEMENT_MOBILE_ROW}
       >
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className="font-medium tabular-nums">{paymentLabel}</p>
+              <p className={cn("break-words font-medium", isNext && "text-accent")}>{paymentLabel}</p>
               <p className="mt-0.5 truncate text-base text-muted">
                 #{row.installmentNumber}
               </p>
@@ -223,11 +206,11 @@ export function LoanInstallmentsTable({
               <span className="text-sm text-muted">No ledger entry</span>
             ) : null}
           </div>
-          <p className="mt-1 truncate text-base text-muted">
+          <p className="mt-1 break-words text-base text-muted">
             Interest {formatMinor(row.interestMinor, loan.currency)} · Principal{" "}
             {formatMinor(row.principalMinor, loan.currency)}
           </p>
-          <p className="mt-1 truncate text-base text-muted">
+          <p className="mt-1 break-words text-base text-muted">
             Balance after {formatMinor(row.balanceAfterMinor, loan.currency)}
           </p>
         </div>
@@ -280,7 +263,7 @@ export function LoanInstallmentsTable({
       </div>
 
       {showLoading ? (
-        <LoanInstallmentsTableSkeleton />
+        <LoanInstallmentsRowsSkeleton />
       ) : rows.length === 0 ? (
         <AnalyticsEmptyState
           icon="loan"
@@ -309,7 +292,7 @@ export function LoanInstallmentsTable({
               <TableBody>{rows.map(renderRow)}</TableBody>
             </Table>
           </div>
-          <div className="space-y-2 @md:hidden">{rows.map(renderMobileCard)}</div>
+          <div className={LOAN_STATEMENT_MOBILE_LIST}>{rows.map(renderMobileRow)}</div>
           {nextCursor ? (
             <div className="mt-3">
               <Button

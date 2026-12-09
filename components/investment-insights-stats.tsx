@@ -2,13 +2,13 @@
 
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { AboutDisclosure } from "@/components/ui/about-disclosure";
-import { useTheme } from "@/components/theme-provider";
-import {
-  chartExpenseColor,
-  chartIncomeColor,
-} from "@/components/charts/chart-income-expense-colors";
 import { formatMinor, formatCompactMinor } from "@/lib/format-money";
 import { useFormatDate } from "@/lib/format-date";
+import {
+  STATEMENT_SUMMARY_FRAME,
+  STATEMENT_SUMMARY_AMOUNT,
+  STATEMENT_SUMMARY_SECONDARY,
+} from "@/components/feature-statement-summary";
 import { cn } from "@/lib/cn";
 import type { InvestmentInsightsAtf } from "@/lib/investment-query-options";
 
@@ -23,17 +23,8 @@ export function InvestmentInsightsStats({
   showPeriodCaption?: boolean;
   variant?: "grid" | "page";
 }) {
-  const { resolved, style } = useTheme();
   const { formatPeriod } = useFormatDate();
   const period = formatPeriod(atf.range.from, atf.range.to);
-  const resultsColor =
-    atf.summary.resultsMinor >= 0
-      ? chartIncomeColor(resolved, style)
-      : chartExpenseColor(resolved, style);
-  const realizedColor =
-    atf.summary.realizedPnlMinor >= 0
-      ? chartIncomeColor(resolved, style)
-      : chartExpenseColor(resolved, style);
   const animationKey = `${atf.range.from}-${atf.range.to}`;
 
   return (
@@ -51,10 +42,10 @@ export function InvestmentInsightsStats({
         </p>
       ) : null}
       <div
-        className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] divide-y divide-border/70 overflow-hidden rounded-[var(--radius-md)] border border-border bg-surface sm:divide-x sm:divide-y-0"
+        className={STATEMENT_SUMMARY_FRAME}
         aria-label="Summary metrics"
       >
-        <div className="px-4 py-3.5">
+        <div className="min-w-0">
           <p className="flex items-center gap-1 text-sm font-medium text-muted">
             Results
             <AboutDisclosure compact label="About results">
@@ -64,63 +55,61 @@ export function InvestmentInsightsStats({
           </p>
           <p
             title={formatMinor(atf.summary.resultsMinor, currency)}
-            className="mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
+            className={cn(STATEMENT_SUMMARY_AMOUNT, atf.summary.resultsMinor < 0 && "text-destructive")}
           >
             <AnimatedNumber
               value={atf.summary.resultsMinor}
               format={(n) => formatCompactMinor(Math.round(n), currency)}
-              style={{ color: resultsColor }}
               animationKey={animationKey}
             />
           </p>
         </div>
-        <div className="px-4 py-3.5">
-          <p className="flex items-center gap-1 text-sm font-medium text-muted">
-            Open notional
-            <AboutDisclosure compact label="About open notional">
-              Absolute exposure of open lots: volume × contract size × price.
-            </AboutDisclosure>
-          </p>
-          <p
-            title={formatMinor(atf.summary.openNotionalMinor, currency)}
-            className="mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
-          >
-            <AnimatedNumber
-              value={atf.summary.openNotionalMinor}
-              format={(n) => formatCompactMinor(Math.round(n), currency)}
-              animationKey={animationKey}
-            />
-          </p>
-        </div>
-        <div className="px-4 py-3.5">
-          <p className="text-sm font-medium text-muted">Realized P&amp;L</p>
-          <p
-            title={formatMinor(atf.summary.realizedPnlMinor, currency)}
-            className="mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
-          >
-            <AnimatedNumber
-              value={atf.summary.realizedPnlMinor}
-              format={(n) => formatCompactMinor(Math.round(n), currency)}
-              style={{ color: realizedColor }}
-              animationKey={animationKey}
-            />
-          </p>
-        </div>
-        <div className="px-4 py-3.5">
-          <p className="text-sm font-medium text-muted">
-            Open lots
-          </p>
-          <p
-            className={cn(
-              "mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl",
-            )}
-          >
-            <AnimatedNumber
-              value={atf.summary.openLotsCount}
-              format={(n) => String(Math.round(n))}
-              animationKey={animationKey}
-            />
-          </p>
+        <div className={STATEMENT_SUMMARY_SECONDARY}>
+          <div className="min-w-0">
+            <p className="flex items-center gap-1 text-sm font-medium text-muted">
+              Open notional
+              <AboutDisclosure compact label="About open notional">
+                Absolute exposure of open lots: volume × contract size × price.
+              </AboutDisclosure>
+            </p>
+            <p
+              title={formatMinor(atf.summary.openNotionalMinor, currency)}
+              className="mt-1 text-base break-words font-medium"
+            >
+              <AnimatedNumber
+                value={atf.summary.openNotionalMinor}
+                format={(n) => formatCompactMinor(Math.round(n), currency)}
+                animationKey={animationKey}
+              />
+            </p>
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-muted">Realized P&amp;L</p>
+            <p
+              title={formatMinor(atf.summary.realizedPnlMinor, currency)}
+              className={cn("mt-1 text-base break-words font-medium", atf.summary.realizedPnlMinor < 0 && "text-destructive")}
+            >
+              <AnimatedNumber
+                value={atf.summary.realizedPnlMinor}
+                format={(n) => formatCompactMinor(Math.round(n), currency)}
+                animationKey={animationKey}
+              />
+            </p>
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-muted">
+              Open lots
+            </p>
+            <p
+              className="mt-1 text-base break-words font-medium"
+            >
+              <AnimatedNumber
+                value={atf.summary.openLotsCount}
+                format={(n) => String(Math.round(n))}
+                animationKey={animationKey}
+              />
+            </p>
+          </div>
         </div>
       </div>
     </div>

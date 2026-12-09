@@ -1,3 +1,4 @@
+import { LOAN_STATEMENT_MOBILE_LIST, LOAN_STATEMENT_MOBILE_ROW } from "@/lib/loan-statement-layout";
 import {
   CHART_CARD_HEIGHT_TALL,
   CHART_CARD_LAYOUT,
@@ -85,6 +86,14 @@ function LoanDetailTableSkeleton() {
         </div>
         <MoneyQuickPickGroupSkeleton widths={["w-12", "w-20", "w-12"]} />
       </div>
+      <LoanInstallmentsRowsSkeleton />
+    </section>
+  );
+}
+
+export function LoanInstallmentsRowsSkeleton() {
+  return (
+    <div role="status" aria-busy="true" aria-label="Loading installments">
       <div className="hidden @md:block">
         <Table maxHeight="min(28rem, 60dvh)">
           <TableHeader>
@@ -111,11 +120,11 @@ function LoanDetailTableSkeleton() {
           </TableBody>
         </Table>
       </div>
-      <div className="space-y-2 @md:hidden">
+      <div className={LOAN_STATEMENT_MOBILE_LIST}>
         {Array.from({ length: 4 }, (_, index) => (
           <div
-            key={`loan-mobile-card-${index}`}
-            className="flex min-h-12 items-start gap-3 rounded-[var(--radius-sm)] border border-border bg-surface px-4 py-3"
+            key={`loan-mobile-row-${index}`}
+            className={LOAN_STATEMENT_MOBILE_ROW}
           >
             <div className="min-w-0 flex-1">
               <div className="flex items-start justify-between gap-2">
@@ -133,7 +142,7 @@ function LoanDetailTableSkeleton() {
         ))}
       </div>
       <Skeleton className="mt-3 h-10 w-28 rounded-[var(--radius-sm)]" />
-    </section>
+    </div>
   );
 }
 

@@ -8,9 +8,9 @@ export type InvestmentAppHeaderResolved = {
   meta?: string;
 };
 
-const RECORD_CTA = MONEY_LEDGER_INVESTMENT.emptyState.primaryAction ?? {
+const ADD_ACTIVITY_CTA = {
   href: "/investments/new",
-  label: "Record activity",
+  label: "Add activity",
 };
 
 /**
@@ -128,7 +128,7 @@ export function resolveInvestmentAppHeader(
   return {
     title: "Investments",
     breadcrumbs: [],
-    cta: RECORD_CTA,
+    cta: ADD_ACTIVITY_CTA,
     meta: MONEY_LEDGER_INVESTMENT.description,
   };
 }

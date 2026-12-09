@@ -13,9 +13,9 @@ import {
   TableRowActions,
 } from "@/components/ui/table";
 import {
-  MoneyListSkeleton,
   MoneyQueryErrorAlert,
 } from "@/components/money-feedback";
+import { InvestmentSnapshotRowsSkeleton } from "@/components/investment-page-skeleton";
 import { formatMinor } from "@/lib/format-money";
 import { formatQuantityDisplay } from "@/lib/investment-services/positions";
 import { useFormatDate } from "@/lib/format-date";
@@ -122,7 +122,7 @@ export function InvestmentOpenActivitiesTable({
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-display text-lg font-medium">Open positions</h2>
       </div>
-      {query.isLoading ? <MoneyListSkeleton variant="tableRows" /> : null}
+      {query.isLoading ? <InvestmentSnapshotRowsSkeleton columns={8} /> : null}
       {query.isError ? (
         <MoneyQueryErrorAlert
           title="Couldn’t load open positions"

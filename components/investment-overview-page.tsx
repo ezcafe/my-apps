@@ -1,14 +1,14 @@
 "use client";
 
+import { FeatureStatementSummarySkeleton } from "@/components/feature-statement-summary";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   InvestmentHoldingsTable,
   InvestmentOpenActivitiesTable,
 } from "@/components/investment-insights-tables";
-import { InvestmentTableSectionSkeleton } from "@/components/investment-page-skeleton";
+import { INVESTMENT_SNAPSHOT_GRID, InvestmentTableSectionSkeleton } from "@/components/investment-page-skeleton";
 import { InvestmentInsightsStats } from "@/components/investment-insights-stats";
-import { AnalyticsStatsSkeleton } from "@/components/money-analytics-skeleton";
 import { MoneyTransactionsPage } from "@/components/money-transactions-page";
 import { useInvestmentWorkspace } from "@/components/investment-workspace-provider";
 import { MONEY_LEDGER_INVESTMENT } from "@/lib/money-ledger-presets";
@@ -55,12 +55,12 @@ export function InvestmentOverviewPage({
           />
         </section>
       ) : workspaceReady ? (
-        <AnalyticsStatsSkeleton />
+        <FeatureStatementSummarySkeleton />
       ) : null}
 
-      <section aria-label="Portfolio snapshot" className="grid gap-3 md:grid-cols-2">
+      <section aria-label="Portfolio snapshot" className={INVESTMENT_SNAPSHOT_GRID}>
         {holdingsQuery.isLoading ? (
-          <InvestmentTableSectionSkeleton titleWidthClass="w-24" />
+          <InvestmentTableSectionSkeleton titleWidthClass="w-24" columns={5} />
         ) : holdingsQuery.isSuccess ? (
           <InvestmentHoldingsTable holdings={holdingsQuery.data} />
         ) : null}

@@ -1,5 +1,6 @@
 "use client";
 
+import { FeatureStatementSummarySkeleton } from "@/components/feature-statement-summary";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useMemo, useState, useTransition } from "react";
@@ -22,7 +23,6 @@ import {
 } from "@/components/analytics-chart-layout";
 import {
   ANALYTICS_GRID_CLASS,
-  AnalyticsStatsSkeleton,
   FeatureInsightsPageSkeleton,
   MoneyAnalyticsChartsSkeleton,
   MoneyAnalyticsFiltersBarSkeleton,
@@ -171,7 +171,7 @@ export function LoansInsightsDashboard() {
       ) : null}
 
       {atfQuery.isLoading && !atf ? (
-        <AnalyticsStatsSkeleton showPeriodLine={false} />
+        <FeatureStatementSummarySkeleton showCaption />
       ) : null}
       {atf && !empty ? (
         <section aria-label="Summary metrics">

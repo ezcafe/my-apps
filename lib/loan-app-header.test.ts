@@ -7,7 +7,7 @@ describe("resolveLoanAppHeader", () => {
     assert.deepEqual(resolveLoanAppHeader("/loans"), {
       title: "Loans",
       breadcrumbs: [],
-      cta: { href: "/loans/new", label: "Create loan" },
+      cta: { href: "/loans/new", label: "Add loan" },
       meta: "Active loans, upcoming payments, and payoff progress.",
     });
     assert.equal(resolveLoanAppHeader("/loans/insights").title, "Insights");

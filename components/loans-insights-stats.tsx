@@ -2,10 +2,13 @@
 
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { AboutDisclosure } from "@/components/ui/about-disclosure";
-import { useTheme } from "@/components/theme-provider";
-import { chartExpenseColor } from "@/components/charts/chart-income-expense-colors";
 import { formatMinor, formatCompactMinor } from "@/lib/format-money";
 import { useFormatDate } from "@/lib/format-date";
+import {
+  STATEMENT_SUMMARY_FRAME,
+  STATEMENT_SUMMARY_AMOUNT,
+  STATEMENT_SUMMARY_SECONDARY,
+} from "@/components/feature-statement-summary";
 import { cn } from "@/lib/cn";
 import type { LoansInsightsAtf } from "@/lib/loans-query-options";
 
@@ -38,9 +41,7 @@ export function LoansInsightsStats({
     showApr: boolean;
   };
 }) {
-  const { resolved, style } = useTheme();
   const { formatDate, formatPeriod } = useFormatDate();
-  const remainingColor = chartExpenseColor(resolved, style);
   const aprLabel =
     atf.summary.weightedAprBps == null
       ? "—"
@@ -74,75 +75,75 @@ export function LoansInsightsStats({
         </p>
       ) : null}
       <div
-        className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] divide-y divide-border/70 overflow-hidden rounded-[var(--radius-md)] border border-border bg-surface sm:divide-x sm:divide-y-0"
+        className={STATEMENT_SUMMARY_FRAME}
         aria-label="Summary metrics"
       >
         {showRemaining ? (
-          <div className="min-w-0 px-4 py-3.5">
+          <div className="min-w-0">
             <p className="text-sm font-medium text-muted">Remaining</p>
             <p
               title={formatMinor(atf.summary.remainingMinor, currency)}
-              className="mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
+              className={STATEMENT_SUMMARY_AMOUNT}
             >
               <AnimatedNumber
                 value={atf.summary.remainingMinor}
                 format={(n) => formatCompactMinor(Math.round(n), currency)}
-                style={{ color: remainingColor }}
                 animationKey={animationKey}
               />
             </p>
           </div>
         ) : null}
-        {overviewMode ? (
-          <div className="min-w-0 px-4 py-3.5">
-            <p className="text-sm font-medium text-muted">Overdue</p>
-            <p className="mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
-              <AnimatedNumber
-                value={overdueCount}
-                format={(n) => String(Math.round(n))}
-                animationKey={animationKey}
-              />
-            </p>
-          </div>
-        ) : showObligation ? (
-          <div className="min-w-0 px-4 py-3.5">
-            <p className="text-sm font-medium text-muted">Monthly obligation</p>
-            <p
-              title={formatMinor(atf.summary.monthlyObligationMinor, currency)}
-              className="mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
-            >
-              <AnimatedNumber
-                value={atf.summary.monthlyObligationMinor}
-                format={(n) => formatCompactMinor(Math.round(n), currency)}
-                style={{ color: remainingColor }}
-                animationKey={animationKey}
-              />
-            </p>
-          </div>
-        ) : null}
-        {showApr ? (
-          <div className="min-w-0 px-4 py-3.5">
-            <p className="flex items-center gap-1 text-sm font-medium text-muted">
-              Weighted APR
-              <AboutDisclosure compact label="About weighted APR">
-                Remaining-balance-weighted average of each active loan&apos;s APR.
-              </AboutDisclosure>
-            </p>
-            <p className="mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
-              {aprLabel}
-            </p>
-          </div>
-        ) : null}
-        {showNextPayment ? (
-          <div className="min-w-0 px-4 py-3.5">
-            <p className="text-sm font-medium text-muted">Next due</p>
-            <p className="mt-1.5 font-display text-2xl font-semibold tracking-tight sm:text-3xl">
-              {atf.summary.nextDueDate
-                ? formatDate(atf.summary.nextDueDate, { omitYearIfCurrent: true })
-                : "—"}
-            </p>
-          </div>
-        ) : null}
+        <div className={STATEMENT_SUMMARY_SECONDARY}>
+          {overviewMode ? (
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-muted">Overdue</p>
+              <p className="mt-1 text-base break-words font-medium">
+                <AnimatedNumber
+                  value={overdueCount}
+                  format={(n) => String(Math.round(n))}
+                  animationKey={animationKey}
+                />
+              </p>
+            </div>
+          ) : showObligation ? (
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-muted">Monthly obligation</p>
+              <p
+                title={formatMinor(atf.summary.monthlyObligationMinor, currency)}
+                className="mt-1 text-base break-words font-medium"
+              >
+                <AnimatedNumber
+                  value={atf.summary.monthlyObligationMinor}
+                  format={(n) => formatCompactMinor(Math.round(n), currency)}
+                  animationKey={animationKey}
+                />
+              </p>
+            </div>
+          ) : null}
+          {showApr ? (
+            <div className="min-w-0">
+              <p className="flex items-center gap-1 text-sm font-medium text-muted">
+                Weighted APR
+                <AboutDisclosure compact label="About weighted APR">
+                  Remaining-balance-weighted average of each active loan&apos;s APR.
+                </AboutDisclosure>
+              </p>
+              <p className="mt-1 text-base break-words font-medium">
+                {aprLabel}
+              </p>
+            </div>
+          ) : null}
+          {showNextPayment ? (
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-muted">Next due</p>
+              <p className="mt-1 text-base break-words font-medium">
+                {atf.summary.nextDueDate
+                  ? formatDate(atf.summary.nextDueDate, { omitYearIfCurrent: true })
+                  : "—"}
+              </p>
+            </div>
+          ) : null}
+        </div>
       </div>
     </div>
   );

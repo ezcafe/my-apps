@@ -8,7 +8,7 @@ export type LoanAppHeaderResolved = {
   needsOverride?: boolean;
 };
 
-const CREATE_CTA = { href: "/loans/new", label: "Create loan" };
+const CREATE_CTA = { href: "/loans/new", label: "Add loan" };
 
 function loanDetailId(pathname: string): string | null {
   const loanSeg = /^\/loans\/([^/]+)/.exec(pathname)?.[1];

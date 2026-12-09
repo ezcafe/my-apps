@@ -34,9 +34,11 @@ function IconPlus(props: SVGProps<SVGSVGElement>) {
 function DefaultCtaLink({
   href,
   label,
+  quiet,
 }: {
   href: string;
   label: string;
+  quiet: boolean;
 }) {
   return (
     <Link
@@ -44,14 +46,15 @@ function DefaultCtaLink({
       aria-label={label}
       title={label}
       className={buttonClassName({
-        variant: "primary",
-        responsiveIconOnly: true,
+        variant: quiet ? "ghost" : "primary",
+        size: quiet ? "sm" : "md",
+        responsiveIconOnly: !quiet,
         hasLeading: true,
-        className: "shrink-0",
+        className: quiet ? "min-h-11 shrink-0 gap-1 px-1! text-accent!" : "shrink-0",
       })}
     >
-      <IconPlus className="size-5 shrink-0" />
-      <span className="hidden sm:inline">{label}</span>
+      <IconPlus className={quiet ? "size-4 shrink-0" : "size-5 shrink-0"} />
+      <span className={quiet ? undefined : "hidden sm:inline"}>{label}</span>
     </Link>
   );
 }
@@ -80,6 +83,7 @@ function MoneyFamilySectionHeading({
             <DefaultCtaLink
               href={vm.ctaLink.href}
               label={vm.ctaLink.label}
+              quiet={/^\/(investments|loans)\/?$/.test(pathname)}
             />
           )
         : null;

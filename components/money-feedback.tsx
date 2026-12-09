@@ -1,5 +1,6 @@
 "use client";
 
+import { LOAN_STATEMENT_MOBILE_LIST, LOAN_STATEMENT_MOBILE_ROW } from "@/lib/loan-statement-layout";
 import type { ComponentProps, ReactNode } from "react";
 import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
@@ -170,11 +171,11 @@ export function MoneyListSkeleton({
             </TableBody>
           </Table>
         </div>
-        <ul className="space-y-3 @md:hidden">
+        <ul className={LOAN_STATEMENT_MOBILE_LIST}>
           {Array.from({ length: 3 }, (_, i) => (
             <li
-              key={`loan-mobile-card-${i}`}
-              className="rounded-[var(--radius-md)] border border-border p-4"
+              key={`loan-mobile-row-${i}`}
+              className={LOAN_STATEMENT_MOBILE_ROW}
             >
               <div className="flex items-start justify-between gap-2">
                 <Skeleton className="h-5 w-32 rounded-[var(--radius-sm)]" />
@@ -192,6 +193,10 @@ export function MoneyListSkeleton({
                 <div className="flex justify-between gap-2">
                   <Skeleton className="h-4 w-16 rounded-[var(--radius-sm)]" />
                   <Skeleton className="h-4 w-20 rounded-[var(--radius-sm)]" />
+                </div>
+                <div className="flex justify-between gap-2">
+                  <Skeleton className="h-4 w-16 rounded-[var(--radius-sm)]" />
+                  <Skeleton className="h-4 w-12 rounded-[var(--radius-sm)]" />
                 </div>
               </div>
               <Skeleton className="mt-3 h-4 w-24 rounded-[var(--radius-sm)]" />

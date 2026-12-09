@@ -1,5 +1,6 @@
 "use client";
 
+import { FeatureStatementSummarySkeleton } from "@/components/feature-statement-summary";
 import dynamic from "next/dynamic";
 import {
   useCallback,
@@ -30,7 +31,6 @@ import {
 } from "@/components/analytics-chart-layout";
 import {
   ANALYTICS_GRID_CLASS,
-  AnalyticsStatsSkeleton,
   FeatureInsightsPageSkeleton,
   MoneyAnalyticsChartsSkeleton,
   MoneyAnalyticsFiltersBarSkeleton,
@@ -188,7 +188,7 @@ export function InvestmentInsightsDashboard() {
       ) : null}
 
       {atfQuery.isLoading && !atf ? (
-        <AnalyticsStatsSkeleton showPeriodLine={false} />
+        <FeatureStatementSummarySkeleton />
       ) : null}
       {atf && !empty ? (
         <section aria-label="Summary metrics">
