@@ -60,7 +60,9 @@ export function LoansHomeFilters({
   );
 }
 
-const columns: { label: string; width?: string; align?: TableAlign }[] = [
+type LoanStatementColumn = { label: string; width?: string; align?: TableAlign };
+
+const columns: LoanStatementColumn[] = [
   { label: "Loan name" },
   { label: "Next due", width: "w-20" },
   { label: "Progress", width: "w-20", align: "end" },
@@ -81,17 +83,35 @@ export function LoansHomeTableHeader({ children }: { children: ReactNode }) {
 }
 
 export function LoansHomeTable({ children }: { children: ReactNode }) {
+  return <LoanStatementTable columns={columns} label="Your loans">{children}</LoanStatementTable>;
+}
+
+export function LoanStatementTable({
+  children,
+  columns,
+  label,
+  loading = false,
+  tableMinWidthClass = "[&>table]:min-w-[45rem]",
+}: {
+  children: ReactNode;
+  columns: readonly LoanStatementColumn[];
+  label: string;
+  loading?: boolean;
+  tableMinWidthClass?: string;
+}) {
   return (
     <Table
-      role="region"
-      aria-label="Your loans table"
-      tabIndex={0}
+      role={loading ? undefined : "region"}
+      aria-label={loading ? undefined : `${label} table`}
+      tabIndex={loading ? undefined : 0}
+      aria-hidden={loading || undefined}
       className={cn(
         MONEY_STATEMENT_LIST,
-        "w-full min-w-0 border-x-0! border-b-0! focus-visible:outline focus-visible:outline-ring [&>table]:w-full [&>table]:min-w-[45rem] [&>table]:table-fixed [&>table]:divide-y-0",
+        "w-full min-w-0 border-x-0! border-b-0! focus-visible:outline focus-visible:outline-ring [&>table]:w-full [&>table]:table-fixed [&>table]:divide-y-0",
+        tableMinWidthClass,
       )}
     >
-      <TableCaption>Your loans</TableCaption>
+      <TableCaption>{label}</TableCaption>
       <colgroup>
         {columns.map(({ label, width }) => <col key={label} className={width} />)}
       </colgroup>
@@ -110,8 +130,20 @@ export function LoansHomeTable({ children }: { children: ReactNode }) {
 }
 
 export function LoansHomeTableRow({ cells }: { cells: [ReactNode, ReactNode, ReactNode, ReactNode, ReactNode, ReactNode] }) {
+  return <LoanStatementTableRow columns={columns} cells={cells} />;
+}
+
+export function LoanStatementTableRow({
+  columns,
+  cells,
+  current = false,
+}: {
+  columns: readonly LoanStatementColumn[];
+  cells: readonly ReactNode[];
+  current?: boolean;
+}) {
   return (
-    <TableRow className={cn(
+    <TableRow aria-current={current ? "step" : undefined} className={cn(
       MONEY_STATEMENT_DIVIDER,
       "h-12 text-foreground hover:bg-transparent! hover:text-accent focus-within:text-accent",
     )}>

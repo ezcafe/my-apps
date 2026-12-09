@@ -1,23 +1,23 @@
 "use client";
 
-import { LOAN_STATEMENT_MOBILE_LIST, LOAN_STATEMENT_MOBILE_ROW } from "@/lib/loan-statement-layout";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AnalyticsEmptyState } from "@/components/analytics-empty-state";
 import { Button } from "@/components/ui/button";
-import { LoanInstallmentsRowsSkeleton } from "@/components/loan-detail-skeleton";
 import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Tag } from "@/components/ui/tag";
+  LOAN_DETAIL_SCHEDULE_COLUMNS,
+  LOAN_DETAIL_SCHEDULE_FILTER_GROUP,
+  LOAN_DETAIL_SCHEDULE_FILTERS,
+  LOAN_DETAIL_SCHEDULE_SECTION,
+  LOAN_DETAIL_SCHEDULE_TABLE,
+  LOAN_DETAIL_SECTION_HEADER,
+  LOAN_DETAIL_SECTION_HEADING,
+} from "@/components/loan-detail-layout";
+import { LoanInstallmentsRowsSkeleton } from "@/components/loan-detail-skeleton";
+import { LoanStatementTable, LoanStatementTableRow } from "@/components/loans-home-table";
 import { cn } from "@/lib/cn";
-import { moneyQuickPickChipCls, moneyQuickPickGroupCls } from "@/lib/money-quick-pick-chip-cls";
+import { MoneyPickerCheck } from "@/components/money-filter-chrome";
+import { moneyCompactChipCls } from "@/lib/money-quick-pick-chip-cls";
 import { formatMinor } from "@/lib/format-money";
 import { useFormatDate } from "@/lib/format-date";
 import { loanInstallmentsFilterToStatus } from "@/lib/loans-installment-filter-map";
@@ -27,7 +27,7 @@ import {
   type LoansInstallmentListItem,
 } from "@/lib/loans-query-options";
 
-type Filter = "all" | "upcoming" | "paid";
+type Filter = (typeof LOAN_DETAIL_SCHEDULE_FILTERS)[number]["value"];
 
 const PAGE_SIZE = 50;
 
@@ -46,23 +46,6 @@ function statusLabel(row: Pick<LoansInstallmentListItem, "status" | "dueDate">):
   if (isOverdue(row)) return "Overdue";
   return "Pending";
 }
-
-function statusTagClass(row: Pick<LoansInstallmentListItem, "status" | "dueDate">): string {
-  if (row.status === "paid") {
-    return "border-accent/30 bg-[color-mix(in_oklab,var(--accent)_10%,transparent)] text-accent";
-  }
-  if (row.status === "skipped") return "text-muted";
-  if (isOverdue(row)) {
-    return "border-[var(--alert-warning-border)] bg-[var(--alert-warning-bg)] text-[var(--alert-warning-title)]";
-  }
-  return "";
-}
-
-const FILTER_OPTIONS: { value: Filter; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "upcoming", label: "Upcoming" },
-  { value: "paid", label: "Paid" },
-];
 
 function emptyCopy(filter: Filter): { title: string; description: string } {
   if (filter === "paid") {
@@ -87,7 +70,7 @@ export function LoanInstallmentsTable({
   loan,
   nextPendingId,
 }: {
-  loan: LoanDetail;
+  loan: Pick<LoanDetail, "id" | "currency">;
   nextPendingId: string | null;
 }) {
   const { formatDate } = useFormatDate();
@@ -111,12 +94,12 @@ export function LoanInstallmentsTable({
     }),
   });
 
-  const rows = listQuery.data?.items ?? [];
-  const nextCursor = listQuery.data?.nextCursor ?? null;
+  const rows = listQuery.data?.items;
+  const nextCursor = rows?.length === PAGE_SIZE ? listQuery.data?.nextCursor : null;
 
   /** Multi-year views must keep the year — omitYearIfCurrent hides e.g. 2026 next to 2025/2027. */
   const multiYearView = useMemo(() => {
-    const years = new Set(rows.map((row) => row.dueDate.slice(0, 4)));
+    const years = new Set(rows?.map((row) => row.dueDate.slice(0, 4)));
     return years.size > 1;
   }, [rows]);
 
@@ -140,111 +123,46 @@ export function LoanInstallmentsTable({
   const showLoading = listQuery.isPending;
 
   function renderRow(row: LoansInstallmentListItem) {
-    const isNext = row.scheduleInstallmentId === nextPendingId;
     return (
-      <TableRow key={row.scheduleInstallmentId} accent={isNext}>
-        <TableCell freeze="leading" numeric className="whitespace-nowrap">
-          {row.installmentNumber}
-        </TableCell>
-        <TableCell className="whitespace-nowrap text-muted">
-          {formatDueDate(row.dueDate)}
-        </TableCell>
-        <TableCell align="end" numeric className="whitespace-nowrap">
-          {formatMinor(row.paymentMinor, loan.currency)}
-        </TableCell>
-        <TableCell
-          align="end"
-          numeric
-          className="whitespace-nowrap text-muted"
-        >
-          {formatMinor(row.interestMinor, loan.currency)}
-        </TableCell>
-        <TableCell align="end" numeric className="whitespace-nowrap">
-          {formatMinor(row.principalMinor, loan.currency)}
-        </TableCell>
-        <TableCell
-          align="end"
-          numeric
-          className="whitespace-nowrap text-muted"
-        >
-          {formatMinor(row.balanceAfterMinor, loan.currency)}
-        </TableCell>
-        <TableCell className="whitespace-nowrap">
-          <Tag className={statusTagClass(row)}>{statusLabel(row)}</Tag>
-          {row.paidWithoutTransaction && row.status === "paid" ? (
-            <span className="ml-2 text-sm text-muted">No ledger entry</span>
-          ) : null}
-        </TableCell>
-      </TableRow>
-    );
-  }
-
-  function renderMobileRow(row: LoansInstallmentListItem) {
-    const isNext = row.scheduleInstallmentId === nextPendingId;
-    const dateLabel = formatDueDate(row.dueDate);
-    const paymentLabel = formatMinor(row.paymentMinor, loan.currency);
-    return (
-      <div
+      <LoanStatementTableRow
         key={row.scheduleInstallmentId}
-        className={LOAN_STATEMENT_MOBILE_ROW}
-      >
-        <div className="min-w-0">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className={cn("break-words font-medium", isNext && "text-accent")}>{paymentLabel}</p>
-              <p className="mt-0.5 truncate text-base text-muted">
-                #{row.installmentNumber}
-              </p>
-            </div>
-            <span className="shrink-0 text-sm text-muted tabular-nums">
-              {dateLabel}
-            </span>
-          </div>
-          <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5">
-            <Tag className={statusTagClass(row)}>{statusLabel(row)}</Tag>
+        columns={LOAN_DETAIL_SCHEDULE_COLUMNS}
+        current={row.scheduleInstallmentId === nextPendingId}
+        cells={[
+          row.installmentNumber,
+          <time key="due" dateTime={row.dueDate} className="text-sm text-muted">
+            {formatDueDate(row.dueDate)}
+          </time>,
+          formatMinor(row.paymentMinor, loan.currency),
+          formatMinor(row.interestMinor, loan.currency),
+          formatMinor(row.principalMinor, loan.currency),
+          formatMinor(row.balanceAfterMinor, loan.currency),
+          <span key="status" className="text-sm text-muted">
+            {statusLabel(row)}
             {row.paidWithoutTransaction && row.status === "paid" ? (
-              <span className="text-sm text-muted">No ledger entry</span>
+              <> · <span>No ledger entry</span></>
             ) : null}
-          </div>
-          <p className="mt-1 break-words text-base text-muted">
-            Interest {formatMinor(row.interestMinor, loan.currency)} · Principal{" "}
-            {formatMinor(row.principalMinor, loan.currency)}
-          </p>
-          <p className="mt-1 break-words text-base text-muted">
-            Balance after {formatMinor(row.balanceAfterMinor, loan.currency)}
-          </p>
-        </div>
-      </div>
+          </span>,
+        ]}
+      />
     );
   }
 
   return (
     <section
       aria-labelledby="loan-installments-heading"
-      className="@container col-span-2 w-full min-w-0 md:col-span-6 lg:col-span-12"
+      className={LOAN_DETAIL_SCHEDULE_SECTION}
     >
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2
-            id="loan-installments-heading"
-            className="font-display text-lg font-medium"
-          >
-            Payment schedule
-          </h2>
-          <p className="mt-1 text-sm text-muted">
-            {loan.paidInstallmentCount} of {loan.installmentCount} installments
-            paid
-            {loan.overdueInstallmentCount > 0
-              ? ` · ${loan.overdueInstallmentCount} overdue`
-              : ""}
-          </p>
-        </div>
+      <div className={LOAN_DETAIL_SECTION_HEADER}>
+        <h2 id="loan-installments-heading" className={LOAN_DETAIL_SECTION_HEADING}>
+          Payment schedule
+        </h2>
         <div
-          className={moneyQuickPickGroupCls}
+          className={LOAN_DETAIL_SCHEDULE_FILTER_GROUP}
           role="radiogroup"
           aria-label="Filter installments"
         >
-          {FILTER_OPTIONS.map(({ value, label }) => {
+          {LOAN_DETAIL_SCHEDULE_FILTERS.map(({ value, label }) => {
             const active = filter === value;
             return (
               <button
@@ -252,9 +170,10 @@ export function LoanInstallmentsTable({
                 type="button"
                 role="radio"
                 onClick={() => onFilterChange(value)}
-                className={moneyQuickPickChipCls(active)}
+                className={cn(moneyCompactChipCls(active), "gap-2")}
                 aria-checked={active}
               >
+                <MoneyPickerCheck selected={active} compact />
                 {label}
               </button>
             );
@@ -264,7 +183,7 @@ export function LoanInstallmentsTable({
 
       {showLoading ? (
         <LoanInstallmentsRowsSkeleton />
-      ) : rows.length === 0 ? (
+      ) : !rows?.length ? (
         <AnalyticsEmptyState
           icon="loan"
           title={empty.title}
@@ -273,26 +192,9 @@ export function LoanInstallmentsTable({
         />
       ) : (
         <>
-          <div className="hidden @md:block">
-            <Table maxHeight="min(28rem, 60dvh)">
-              <TableCaption>
-                Loan installment schedule with payment status
-              </TableCaption>
-              <TableHeader>
-                <TableRow>
-                  <TableHead freeze="leading">#</TableHead>
-                  <TableHead>Due date</TableHead>
-                  <TableHead align="end">Payment</TableHead>
-                  <TableHead align="end">Interest</TableHead>
-                  <TableHead align="end">Principal</TableHead>
-                  <TableHead align="end">Balance after</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>{rows.map(renderRow)}</TableBody>
-            </Table>
-          </div>
-          <div className={LOAN_STATEMENT_MOBILE_LIST}>{rows.map(renderMobileRow)}</div>
+          <LoanStatementTable {...LOAN_DETAIL_SCHEDULE_TABLE}>
+            {rows.map(renderRow)}
+          </LoanStatementTable>
           {nextCursor ? (
             <div className="mt-3">
               <Button

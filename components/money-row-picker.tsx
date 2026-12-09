@@ -12,8 +12,9 @@ import {
 import { Button, buttonClassName } from "@/components/ui/button";
 import { MoneyPickerLabel } from "@/components/money-picker-panel";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/cn";
-import { moneyCompactChipCls, moneyQuickPickGroupCls } from "@/lib/money-quick-pick-chip-cls";
+import { moneyCompactChipCls, moneyCompactChipHeightCls, moneyQuickPickGroupCls } from "@/lib/money-quick-pick-chip-cls";
 import { moneyPickerGroups, type MoneyPickerKind, type MoneyPickerRow } from "@/lib/money-row-picker";
 
 const pickerLabel = { category: "Categories", account: "Accounts", merchant: "Merchants", option: "Options" };
@@ -47,6 +48,8 @@ export type MoneyRowPickerProps = {
   compact?: boolean;
   appearance?: "filter";
   alwaysSearch?: boolean;
+  alwaysOpen?: boolean;
+  loading?: boolean;
   searchPlaceholder?: string;
   disabled?: boolean;
   emptyMessage?: string;
@@ -65,6 +68,8 @@ export function MoneyRowPicker({
   compact,
   appearance,
   alwaysSearch = false,
+  alwaysOpen = false,
+  loading = false,
   searchPlaceholder,
   disabled,
   emptyMessage = "No options yet.",
@@ -74,7 +79,7 @@ export function MoneyRowPicker({
   const button = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   const [localOpen, setLocalOpen] = useState(false);
-  const open = controlledOpen ?? localOpen;
+  const open = alwaysOpen || (controlledOpen ?? localOpen);
   const filterStyle = appearance === "filter";
   const setOpen = onOpenChange ?? setLocalOpen;
 
@@ -89,7 +94,7 @@ export function MoneyRowPicker({
     : selectedRow?.label ?? `Select ${label.toLowerCase()}`);
   return (
     <>
-      <button
+      {!alwaysOpen && <button
         ref={button}
         type="button"
         aria-label={triggerLabel ?? label}
@@ -109,7 +114,7 @@ export function MoneyRowPicker({
       >
         <span className="min-w-0 truncate">{value}</span>
         {filterStyle && <MoneyFilterChevron open={open} className="text-muted" />}
-      </button>
+      </button>}
       {open && (
         <PickerRows
           kind={kind}
@@ -118,6 +123,8 @@ export function MoneyRowPicker({
           compact={compact}
           filterStyle={filterStyle}
           alwaysSearch={alwaysSearch}
+          alwaysOpen={alwaysOpen}
+          loading={loading}
           searchPlaceholder={searchPlaceholder}
           rows={rows}
           selectedId={selectedId}
@@ -126,7 +133,7 @@ export function MoneyRowPicker({
           pick={(id) => {
             rememberChoice(kind, id);
             onSelect(id);
-            close();
+            if (!alwaysOpen) close();
           }}
         />
       )}
@@ -135,7 +142,7 @@ export function MoneyRowPicker({
 }
 
 function PickerRows({
-  kind, label, panelId, compact, filterStyle, alwaysSearch, searchPlaceholder, rows, selectedId, close, pick, emptyMessage,
+  kind, label, panelId, compact, filterStyle, alwaysSearch, alwaysOpen, loading, searchPlaceholder, rows, selectedId, close, pick, emptyMessage,
 }: {
   kind: MoneyPickerKind;
   label: string;
@@ -143,6 +150,8 @@ function PickerRows({
   compact?: boolean;
   filterStyle: boolean;
   alwaysSearch: boolean;
+  alwaysOpen: boolean;
+  loading: boolean;
   searchPlaceholder?: string;
   rows: readonly MoneyPickerRow[];
   selectedId: string;
@@ -167,12 +176,14 @@ function PickerRows({
   const optionId = (id: string) => `${listId}-${encodeURIComponent(id)}`;
 
   useEffect(() => {
+    if (alwaysOpen) return;
     const frame = requestAnimationFrame(() => (panel.current?.querySelector("input") ?? list.current)?.focus());
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [alwaysOpen]);
 
   function handleKey(event: KeyboardEvent) {
     if (event.key === "Escape") {
+      if (alwaysOpen) return;
       event.preventDefault();
       event.stopPropagation();
       close();
@@ -194,7 +205,10 @@ function PickerRows({
     const selected = row.id === selectedId;
     return (
       <div key={row.id} id={optionId(row.id)} role="option" aria-selected={selected}
-        onMouseDown={(event) => event.preventDefault()} onClick={() => pick(row.id)}
+        onMouseDown={(event) => event.preventDefault()} onClick={() => {
+          setActiveId(row.id);
+          pick(row.id);
+        }}
         className={cn(
           filterStyle
             ? cn(moneyCompactChipCls(selected), "cursor-pointer gap-2")
@@ -223,6 +237,7 @@ function PickerRows({
       id={panelId}
       role="group"
       aria-label={`${label} picker`}
+      aria-busy={loading || undefined}
       className={cn(
         "flex min-w-0 flex-col",
         filterStyle ? moneyFilterTrayCls : "rounded-[var(--radius-md)] border border-border bg-muted-surface/50 p-3",
@@ -234,9 +249,9 @@ function PickerRows({
     >
       <div className={filterStyle ? moneyFilterTrayHeaderCls : "mb-2 flex shrink-0 items-center justify-between gap-2"}>
         <h2 className={filterStyle ? "text-sm font-medium text-muted" : "text-sm font-semibold"}>{label}</h2>
-        {filterStyle
+        {!alwaysOpen && (filterStyle
           ? <button type="button" className={moneyFilterTrayDoneCls} onClick={close}>Done</button>
-          : <Button type="button" variant="ghost" size="sm" onClick={close}>Close</Button>}
+          : <Button type="button" variant="ghost" size="sm" onClick={close}>Close</Button>)}
       </div>
       <div className={filterStyle ? "grid gap-2 p-3" : "contents"}>
         {showSearch && (
@@ -244,6 +259,7 @@ function PickerRows({
             aria-controls={listId} aria-activedescendant={active === -1 ? undefined : optionId(options[active].id)}
             aria-label={searchLabel}
             placeholder={`${searchLabel}…`}
+            disabled={loading}
             value={query} onChange={(event) => {
               const value = event.target.value;
               setQuery(value);
@@ -259,7 +275,13 @@ function PickerRows({
             "max-h-64 overflow-y-auto overscroll-contain rounded-[var(--radius-sm)] focus-visible:outline focus-visible:outline-ring",
             fixed && !filterStyle && "scroll-pt-12",
           )}>
-          {filterStyle ? (
+          {loading ? (
+            <div className={moneyQuickPickGroupCls} aria-hidden>
+              {["w-24", "w-20"].map((width) => (
+                <Skeleton key={width} className={cn(moneyCompactChipHeightCls, width, "rounded-[var(--radius-sm)]")} />
+              ))}
+            </div>
+          ) : filterStyle ? (
             options.length > 0 && <div className={moneyQuickPickGroupCls}>{options.map(renderRow)}</div>
           ) : (
             <>
@@ -273,7 +295,7 @@ function PickerRows({
             </>
           )}
         </div>
-        {results.length === 0 && (
+        {!loading && results.length === 0 && (
           <p role="status" className="px-2 py-2 text-sm text-muted">
             {query.trim() ? "No matching choices." : emptyMessage}
           </p>

@@ -3,7 +3,7 @@
 import { toUserFacingMessage } from "@/lib/user-facing-error";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { MoneyUsageQuickPick } from "@/components/money-usage-quick-pick";
+import { MoneyRowPicker } from "@/components/money-row-picker";
 import { useNotify } from "@/components/notification-provider";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -26,7 +26,7 @@ import { loansKeys } from "@/lib/loans-query-options";
 import { invalidateMoneyTransactionQueries } from "@/lib/money-query-options";
 import { findSystemAccountId } from "@/lib/money-seed-defaults";
 import { moneyBootstrapQueryOptions } from "@/lib/money-query-options";
-import { moneyCategoryLabel, moneyCategoryById } from "@/lib/money-category-ui";
+import { moneyCategoryById } from "@/lib/money-category-ui";
 
 export function LoanPayModal({
   open,
@@ -65,17 +65,25 @@ export function LoanPayModal({
     () => moneyCategoryById(categories),
     [categories],
   );
-  const accountQuickItems = useMemo(
-    () => accounts.map((a) => ({ id: a.id, label: a.name, usageCount: 0 })),
+  const accountRows = useMemo(
+    () => accounts.map((account) => ({
+      id: account.id,
+      label: account.name,
+      group: account.type,
+      detail: formatMinor(account.balanceMinor, account.currency),
+    })),
     [accounts],
   );
-  const categoryQuickItems = useMemo(
-    () =>
-      categories.map((c) => ({
-        id: c.id,
-        label: moneyCategoryLabel(c, categoryById),
-        usageCount: 0,
+  const categoryRows = useMemo(
+    () => [
+      { id: "", label: "No category" },
+      ...categories.map((category) => ({
+        id: category.id,
+        label: category.name,
+        group: category.parentId ? categoryById.get(category.parentId)?.name : undefined,
+        usageCount: category.usageCount,
       })),
+    ],
     [categories, categoryById],
   );
 
@@ -192,28 +200,28 @@ export function LoanPayModal({
             </InputGroupAddon>
           </InputGroup>
         </Field>
-        <MoneyUsageQuickPick
-          rowPicker="account"
-          rowPickerAppearance="filter"
-          legend="Account"
-          ariaLabel="Account"
-          items={accountQuickItems}
+        <MoneyRowPicker
+          kind="account"
+          label="Account"
+          appearance="filter"
+          alwaysOpen
+          alwaysSearch
+          loading={moneyBootstrap.isPending}
+          rows={accountRows}
           selectedId={accountId}
           onSelect={setAccountId}
-          otherLabel="Other account"
           emptyMessage="No accounts yet."
         />
-        <MoneyUsageQuickPick
-          rowPicker="category"
-          rowPickerAppearance="filter"
-          legend="Category"
-          ariaLabel="Category"
-          items={categoryQuickItems}
+        <MoneyRowPicker
+          kind="category"
+          label="Category"
+          appearance="filter"
+          alwaysOpen
+          alwaysSearch
+          loading={moneyBootstrap.isPending}
+          rows={categoryRows}
           selectedId={categoryId}
           onSelect={setCategoryId}
-          otherLabel="Select other category"
-          allowEmpty
-          emptyLabel="—"
           emptyMessage="No categories yet."
         />
         <Field label="Notes">

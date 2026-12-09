@@ -104,15 +104,15 @@ async function mockFinanceData(page: Page, firstInvestmentSummary: Promise<void>
         };
         break;
       case "LoansInstallments": {
-        const { status, cursor } = request.variables?.query ?? {};
+        const { status, cursor, limit } = request.variables?.query ?? {};
         const paid = status === "paid";
         data = {
           loansInstallments: {
-            items: [{
-              scheduleInstallmentId: paid ? "paid-1" : "pending-1",
+            items: Array.from({ length: paid || cursor ? 1 : limit }, (_, index) => ({
+              scheduleInstallmentId: paid ? "paid-1" : `pending-${index + 1}`,
               loanId: loan.id,
               loanName: loan.name,
-              installmentNumber: paid ? 10 : cursor ? 12 : 11,
+              installmentNumber: paid ? 10 : cursor ? 61 : 11 + index,
               dueDate: "2099-01-01",
               paymentMinor: loan.paymentMinor,
               principalMinor: 17_000_000,
@@ -122,7 +122,7 @@ async function mockFinanceData(page: Page, firstInvestmentSummary: Promise<void>
               paidAt: null,
               currency: loan.currency,
               paidWithoutTransaction: paid,
-            }],
+            })),
             nextCursor: paid || cursor ? null : "next-page",
           },
         };
@@ -337,14 +337,16 @@ for (const width of [320, 1280]) {
       await expectNoOverflow(page, width);
 
       await gotoAppPath(page, `/loans/${loan.id}`);
-      await expectLeadAmount(
-        page.getByRole("region", { name: "Loan summary" }),
-        "Remaining balance",
-        "Monthly payment",
-      );
+      const loanSummary = page.getByRole("region", { name: "Loan summary" });
+      const balance = loanSummary.getByText("Remaining balance", { exact: true }).locator("xpath=following-sibling::p[1]");
+      const monthly = loanSummary.getByText("Monthly payment", { exact: true });
+      const fontSize = (value: Locator) => value.evaluate((node) => Number.parseFloat(getComputedStyle(node).fontSize));
+      await expect(balance).toBeVisible();
+      await expect(monthly).toBeVisible();
+      expect(await fontSize(balance)).toBeGreaterThan(await fontSize(monthly) * 2);
       const schedule = page.getByRole("region", { name: "Payment schedule" });
       const paid = schedule.getByRole("radio", { name: "Paid", exact: true });
-      await expect(schedule.getByText("Pending", { exact: true }).filter({ visible: true })).toBeVisible();
+      await expect(schedule.getByText("Pending", { exact: true }).first()).toBeVisible();
       await schedule.getByRole("button", { name: "Next", exact: true }).click();
       await expect(schedule.getByRole("status", { name: "Loading installments" })).toBeVisible();
       await expect(schedule.getByRole("button", { name: "Next", exact: true })).toBeHidden();

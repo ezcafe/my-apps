@@ -5,11 +5,15 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import {
-  CHART_CARD_HEIGHT_TALL,
-  CHART_CARD_LAYOUT,
-} from "@/components/analytics-chart-layout";
 import { useSetAppHeader } from "@/components/app-header-override";
+import {
+  LOAN_DETAIL_PAYMENT_COPY,
+  LOAN_DETAIL_PAYMENT_ROW,
+  LOAN_DETAIL_PAYOFF_CHART,
+  LOAN_DETAIL_PAYOFF_SECTION,
+  LOAN_DETAIL_SECTION_HEADING,
+  LoanDetailLayout,
+} from "@/components/loan-detail-layout";
 import { LoanDetailOptionsMenu } from "@/components/loan-detail-options-menu";
 import { LoanPayActions } from "@/components/loan-pay-actions";
 import { ChartLegendList } from "@/components/charts/chart-legend-list";
@@ -20,7 +24,7 @@ import {
 import { useTheme } from "@/components/theme-provider";
 import { LoanDetailStats } from "@/components/loan-detail-stats";
 import { LoanInstallmentsTable } from "@/components/loan-installments-table";
-import { LoanDetailPageSkeleton } from "@/components/loan-detail-skeleton";
+import { LoanDetailChartAreaSkeleton, LoanDetailPageSkeleton } from "@/components/loan-detail-skeleton";
 import {
   LoansWorkspaceProvider,
   useLoansWorkspace,
@@ -31,6 +35,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatMinor, formatCompactMinor } from "@/lib/format-money";
 import { useFormatDate } from "@/lib/format-date";
 import { toggleSetKey } from "@/lib/chart-legend-toggle";
+import { MoneyStatusEmphasis, MoneyStatusStrip } from "@/lib/money-status-strip";
 import { SHELL_FULL_SPAN } from "@/lib/shell-layout";
 import { loanDetailQueryOptions, type LoanDetail } from "@/lib/loans-query-options";
 import { cn } from "@/lib/cn";
@@ -45,7 +50,7 @@ const AnalyticsChartContainer = dynamic(
     import("@/components/analytics-chart-card-shared").then((m) => ({
       default: m.AnalyticsChartContainer,
     })),
-  { ssr: false },
+  { ssr: false, loading: () => <LoanDetailChartAreaSkeleton /> },
 );
 
 const LoanProgressChart = dynamic(
@@ -61,11 +66,6 @@ const LoanProgressChart = dynamic(
   },
 );
 
-const LOAN_DETAIL_GRID_CLASS = cn(
-  SHELL_FULL_SPAN,
-  "grid w-full grid-cols-2 gap-y-6 md:grid-cols-6 lg:grid-cols-12",
-);
-
 function todayIso(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -77,17 +77,10 @@ function daysUntilDue(dueDate: string, today: string): number {
   return Math.round((due.getTime() - cur.getTime()) / (24 * 60 * 60 * 1000));
 }
 
-const LOAN_DETAIL_META =
-  "Track payoff, record payments, and review your schedule.";
-
-function LoanDetailHeaderSync({
-  loanName,
-}: {
-  loanName: string;
-}) {
+function LoanDetailHeaderSync({ loanName }: { loanName: string }) {
   useSetAppHeader({
     title: loanName,
-    meta: LOAN_DETAIL_META,
+    meta: null,
     breadcrumbs: [
       { label: "Loans", href: "/loans" },
       { label: loanName },
@@ -105,7 +98,7 @@ export function LoanDetailPage({ loanId }: { loanId: string }) {
   );
 }
 
-function LoanPayoffProgressCard({ loan }: { loan: LoanDetail }) {
+function LoanPayoffProgress({ loan }: { loan: LoanDetail }) {
   const { resolved, style } = useTheme();
   const [hiddenSeries, setHiddenSeries] = useState(
     () => new Set<LoanProgressSeriesKey>(),
@@ -144,43 +137,48 @@ function LoanPayoffProgressCard({ loan }: { loan: LoanDetail }) {
   return (
     <>
       <section
-        className={`col-span-2 w-full min-w-0 rounded-[var(--radius-md)] border border-border bg-surface p-4 md:col-span-6 lg:col-span-12 ${CHART_CARD_LAYOUT} ${CHART_CARD_HEIGHT_TALL}`}
+        className={LOAN_DETAIL_PAYOFF_SECTION}
+        aria-labelledby="loan-payoff-heading"
       >
-        <h2 className="mb-2 font-display text-lg font-medium">Payoff progress</h2>
-        <p className="mb-2 text-sm text-muted">
+        <h2 id="loan-payoff-heading" className={LOAN_DETAIL_SECTION_HEADING}>
+          Payoff progress
+        </h2>
+        <p className="mb-3 text-sm text-muted">
           Solid: principal paid to date. Dashed: scheduled. Dotted: projected.
         </p>
-        <AnalyticsChartContainer
-          legendLayout="compact"
-          legend={
-            loan.chart.length > 0 ? (
-              <ChartLegendList
-                items={legendItems}
-                hiddenKeys={hiddenSeries}
-                onToggle={(key) =>
-                  setHiddenSeries((s) =>
-                    toggleSetKey(s, key as LoanProgressSeriesKey),
-                  )
-                }
-                showValues={false}
-              />
-            ) : undefined
-          }
-        >
-          <LoanProgressChart
-            data={loan.chart}
-            formatY={(minor) => formatCompactMinor(minor, loan.currency)}
-            hiddenSeries={hiddenSeries}
-            onItemClick={(item) => {
-              setChartDrilldown(
-                loansDrilldownForProgressPoint({
-                  loanId: loan.id,
-                  label: item.label,
-                }),
-              );
-            }}
-          />
-        </AnalyticsChartContainer>
+        <div className={LOAN_DETAIL_PAYOFF_CHART}>
+          <AnalyticsChartContainer
+            legendLayout="compact"
+            legend={
+              loan.chart.length > 0 ? (
+                <ChartLegendList
+                  items={legendItems}
+                  hiddenKeys={hiddenSeries}
+                  onToggle={(key) =>
+                    setHiddenSeries((s) =>
+                      toggleSetKey(s, key as LoanProgressSeriesKey),
+                    )
+                  }
+                  showValues={false}
+                />
+              ) : undefined
+            }
+          >
+            <LoanProgressChart
+              data={loan.chart}
+              formatY={(minor) => formatCompactMinor(minor, loan.currency)}
+              hiddenSeries={hiddenSeries}
+              onItemClick={(item) => {
+                setChartDrilldown(
+                  loansDrilldownForProgressPoint({
+                    loanId: loan.id,
+                    label: item.label,
+                  }),
+                );
+              }}
+            />
+          </AnalyticsChartContainer>
+        </div>
       </section>
       <LoansChartDrilldownModal
         open={Boolean(chartDrilldown)}
@@ -245,53 +243,41 @@ function LoanDetailInner({ loanId }: { loanId: string }) {
   const nextOverdue = dueDays != null && dueDays < 0;
   const nextDueSoon = dueDays != null && dueDays >= 0 && dueDays <= 7;
   const paymentSection = nextPending ? (
-    <section className="col-span-full min-w-0 border-b border-border pb-4" aria-label="Next installment">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="font-display text-lg font-medium">
-            {nextOverdue
-              ? "Overdue payment"
-              : nextDueSoon
-                ? "Payment due soon"
-                : "Next payment"}
-          </h2>
-          <p className="mt-1 text-sm text-muted">
-            Installment #{nextPending.installmentNumber} · due{" "}
-            {formatDate(nextPending.dueDate, { omitYearIfCurrent: true })}
-          </p>
-        </div>
-        <p className="min-w-0 break-words text-xl font-medium">
+    <section className={LOAN_DETAIL_PAYMENT_ROW} aria-label="Next installment">
+      <MoneyStatusStrip className={LOAN_DETAIL_PAYMENT_COPY}>
+        <MoneyStatusEmphasis
+          className={cn(
+            nextOverdue && "text-destructive",
+            nextDueSoon && "text-[var(--alert-warning-title)]",
+          )}
+        >
+          {nextOverdue ? "Overdue payment" : nextDueSoon ? "Payment due soon" : "Next payment"}
+        </MoneyStatusEmphasis>
+        {" · Installment #"}{nextPending.installmentNumber}{" · Due "}
+        <time dateTime={nextPending.dueDate}>
+          {formatDate(nextPending.dueDate, { omitYearIfCurrent: true })}
+        </time>
+        {" · "}
+        <MoneyStatusEmphasis>
           {formatMinor(nextPending.paymentMinor, loan.currency)}
-        </p>
-      </div>
-      {nextOverdue ? (
-        <Alert
-          variant="warning"
-          title="This installment is past due"
-          description="Record the payment to keep your schedule on track."
-          className="mt-4"
-        />
-      ) : null}
-      <div className="mt-4">
-        <LoanPayActions
-          scheduleInstallmentId={nextPending.scheduleInstallmentId}
-          loanName={loan.name}
-          installmentNumber={nextPending.installmentNumber}
-          paymentMinor={nextPending.paymentMinor}
-          currency={loan.currency}
-          moneyAccountId={loan.moneyAccountId}
-          moneyCategoryId={loan.moneyCategoryId}
-        />
-      </div>
+        </MoneyStatusEmphasis>
+      </MoneyStatusStrip>
+      <LoanPayActions
+        scheduleInstallmentId={nextPending.scheduleInstallmentId}
+        loanName={loan.name}
+        installmentNumber={nextPending.installmentNumber}
+        paymentMinor={nextPending.paymentMinor}
+        currency={loan.currency}
+        moneyAccountId={loan.moneyAccountId}
+        moneyCategoryId={loan.moneyCategoryId}
+      />
     </section>
   ) : loan.status === "paid_off" ? (
-    <section className="col-span-full min-w-0 border-b border-border pb-4">
-      <h2 className="font-display text-lg font-medium text-accent">
-        Loan paid off
-      </h2>
-      <p className="mt-1 text-sm text-muted">
-        All installments are complete. No further payments are due.
-      </p>
+    <section className={LOAN_DETAIL_PAYMENT_ROW} aria-label="Loan completion">
+      <MoneyStatusStrip>
+        <MoneyStatusEmphasis className="text-accent">Loan paid off</MoneyStatusEmphasis>
+        {" · No further payments are due."}
+      </MoneyStatusStrip>
     </section>
   ) : null;
 
@@ -304,15 +290,17 @@ function LoanDetailInner({ loanId }: { loanId: string }) {
         status={loan.status}
       />
 
-      <div className={LOAN_DETAIL_GRID_CLASS}>
-        <LoanDetailStats loan={loan} />
-        {paymentSection}
-        <LoanInstallmentsTable
-          loan={loan}
-          nextPendingId={nextPending?.scheduleInstallmentId ?? null}
-        />
-        <LoanPayoffProgressCard loan={loan} />
-      </div>
+      <LoanDetailLayout
+        summary={<LoanDetailStats loan={loan} />}
+        payment={paymentSection}
+        payoff={<LoanPayoffProgress loan={loan} />}
+        schedule={
+          <LoanInstallmentsTable
+            loan={loan}
+            nextPendingId={nextPending?.scheduleInstallmentId ?? null}
+          />
+        }
+      />
     </>
   );
 }
