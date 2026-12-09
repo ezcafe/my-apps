@@ -3,20 +3,26 @@ import { cn } from "@/lib/cn";
 export const moneyCompactChipHeightCls = "min-h-8";
 
 const moneySmallButtonCls =
-  "rounded-[var(--radius-sm)] border border-border bg-surface font-medium text-foreground transition-[background-color,border-color,transform] duration-150 hover:bg-muted-surface focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring fx-press";
+  "rounded-[var(--radius-sm)] border font-medium transition-[background-color,border-color,transform] duration-150 focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring fx-press";
+
+const moneySmallButtonIdleCls =
+  "border-border bg-surface text-foreground hover:bg-muted-surface";
 
 export function moneyCompactChipCls(selected: boolean) {
   return cn(
     moneySmallButtonCls,
     moneyCompactChipHeightCls,
     "inline-flex max-w-full items-center gap-1.5 px-2.5 py-1 text-xs",
-    selected && "border-accent bg-accent/10 text-accent",
+    selected
+      ? "border-accent bg-accent/10 text-accent hover:bg-accent/15"
+      : moneySmallButtonIdleCls,
   );
 }
 
 export function moneyKeypadButtonCls(selected = false) {
   return cn(
     moneySmallButtonCls,
+    moneySmallButtonIdleCls,
     "inline-flex min-h-10 min-w-0 items-center justify-center text-sm",
     selected && "border-accent bg-accent/10 text-accent",
   );

@@ -1,12 +1,16 @@
 "use client";
 
-import { LOAN_STATEMENT_MOBILE_LIST, LOAN_STATEMENT_MOBILE_ROW } from "@/lib/loan-statement-layout";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
-import { LoanPayActions } from "@/components/loan-pay-actions";
 import { LoansDueBanner } from "@/components/loans-due-banner";
+import {
+  LoansHomeFilters,
+  LoansHomeTable,
+  LoansHomeTableHeader,
+  LoansHomeTableRow,
+  type LoanFilter,
+} from "@/components/loans-home-table";
 import { LoansInsightsStats } from "@/components/loans-insights-stats";
 import { LoansOverviewPageSkeleton } from "@/components/loans-page-skeleton";
 import { useLoansWorkspace } from "@/components/loans-workspace-provider";
@@ -14,21 +18,8 @@ import {
   MoneyEmptyState,
   MoneyQueryErrorAlert,
 } from "@/components/money-feedback";
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  TableRowActions,
-} from "@/components/ui/table";
-import { Tag } from "@/components/ui/tag";
-import { cn } from "@/lib/cn";
-import { moneyQuickPickChipCls, moneyQuickPickGroupCls } from "@/lib/money-quick-pick-chip-cls";
+import { formatStatementDate } from "@/lib/money-statement";
 import { formatMinor } from "@/lib/format-money";
-import { useFormatDate } from "@/lib/format-date";
 import { loansInsightsDefaultRange } from "@/lib/money-first-load-filters";
 import { MoneyStatusEmphasis, MoneyStatusStrip } from "@/lib/money-status-strip";
 import { daysUntilDue, isDueSoon, isOverdue } from "@/lib/loans-due";
@@ -38,16 +29,6 @@ import {
   loansListQueryOptions,
   type LoanListItem,
 } from "@/lib/loans-query-options";
-
-type LoanFilter = "all" | "overdue" | "due_soon" | "active" | "paid_off";
-
-const FILTER_OPTIONS: { value: LoanFilter; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "overdue", label: "Overdue" },
-  { value: "due_soon", label: "Due soon" },
-  { value: "active", label: "Active" },
-  { value: "paid_off", label: "Paid off" },
-];
 
 function matchesFilter(
   loan: LoanListItem,
@@ -85,223 +66,6 @@ function statusLabel(loan: LoanListItem, todayIso: string): string {
   if (isOverdue(loan, todayIso)) return "Overdue";
   if (isDueSoon(loan, todayIso)) return "Due soon";
   return "Active";
-}
-
-function statusTagClass(loan: LoanListItem, todayIso: string): string {
-  if (loan.status === "paid_off") {
-    return "border-accent/30 bg-[color-mix(in_oklab,var(--accent)_10%,transparent)] text-accent";
-  }
-  if (isOverdue(loan, todayIso) || isDueSoon(loan, todayIso)) {
-    return "border-[var(--alert-warning-border)] bg-[var(--alert-warning-bg)] text-[var(--alert-warning-title)]";
-  }
-  return "text-muted";
-}
-
-function LoansTable({
-  loans,
-  todayIso,
-}: {
-  loans: LoanListItem[];
-  todayIso: string;
-}) {
-  const router = useRouter();
-  const { formatDate } = useFormatDate();
-
-  return (
-    <div className="w-full min-w-0">
-      <div className="hidden min-w-0 @md:block">
-        <Table>
-          <TableCaption>
-            Loans with remaining balance, next due date, and payment actions
-          </TableCaption>
-          <TableHeader>
-            <TableRow>
-              <TableHead freeze="leading">Loan</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead align="end">Remaining</TableHead>
-              <TableHead align="end">Monthly</TableHead>
-              <TableHead>Next due</TableHead>
-              <TableHead align="end">Progress</TableHead>
-              <TableHead>
-                <span className="sr-only">Actions</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {loans.map((loan) => {
-              const urgent =
-                isOverdue(loan, todayIso) || isDueSoon(loan, todayIso);
-              const canPay =
-                loan.status !== "paid_off" &&
-                loan.nextScheduleInstallmentId != null &&
-                loan.nextInstallmentNumber != null;
-
-              return (
-                <TableRow
-                  key={loan.id}
-                  clickable
-                  onClick={() => router.push(`/loans/${loan.id}`)}
-                >
-                  <TableCell freeze="leading" className="max-w-0 truncate font-medium">
-                    <Link
-                      href={`/loans/${loan.id}`}
-                      className="block truncate hover:text-accent"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {loan.name}
-                    </Link>
-                  </TableCell>
-                  <TableCell>
-                    <Tag className={statusTagClass(loan, todayIso)}>
-                      {statusLabel(loan, todayIso)}
-                    </Tag>
-                  </TableCell>
-                  <TableCell align="end" numeric className="truncate">
-                    {formatMinor(loan.remainingMinor, loan.currency)}
-                  </TableCell>
-                  <TableCell align="end" numeric className="truncate">
-                    {formatMinor(loan.paymentMinor, loan.currency)}
-                  </TableCell>
-                  <TableCell
-                    className={cn(
-                      "truncate tabular-nums",
-                      urgent && "font-medium text-destructive",
-                    )}
-                  >
-                    {loan.nextDueDate && loan.status !== "paid_off"
-                      ? formatDate(loan.nextDueDate, {
-                          omitYearIfCurrent: true,
-                        })
-                      : "—"}
-                  </TableCell>
-                  <TableCell align="end" numeric>
-                    {loan.percentComplete.toFixed(1)}%
-                  </TableCell>
-                  <TableCell>
-                    <TableRowActions>
-                      {canPay ? (
-                        <div
-                          onClick={(e) => e.stopPropagation()}
-                          onKeyDown={(e) => e.stopPropagation()}
-                        >
-                          <LoanPayActions
-                            variant="compact"
-                            scheduleInstallmentId={
-                              loan.nextScheduleInstallmentId!
-                            }
-                            loanName={loan.name}
-                            installmentNumber={loan.nextInstallmentNumber!}
-                            paymentMinor={loan.paymentMinor}
-                            currency={loan.currency}
-                            moneyAccountId={loan.moneyAccountId}
-                            moneyCategoryId={loan.moneyCategoryId}
-                          />
-                        </div>
-                      ) : (
-                        <Link
-                          href={`/loans/${loan.id}`}
-                          className="text-sm font-medium text-accent transition-colors duration-150 hover:underline"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          View
-                        </Link>
-                      )}
-                    </TableRowActions>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </div>
-
-      <ul className={LOAN_STATEMENT_MOBILE_LIST}>
-        {loans.map((loan) => {
-          const urgent =
-            isOverdue(loan, todayIso) || isDueSoon(loan, todayIso);
-          const canPay =
-            loan.status !== "paid_off" &&
-            loan.nextScheduleInstallmentId != null &&
-            loan.nextInstallmentNumber != null;
-
-          return (
-            <li
-              key={loan.id}
-              className={LOAN_STATEMENT_MOBILE_ROW}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <Link
-                  href={`/loans/${loan.id}`}
-                  className="min-w-0 break-words font-medium leading-tight hover:text-accent"
-                >
-                  {loan.name}
-                </Link>
-                <Tag className={statusTagClass(loan, todayIso)}>
-                  {statusLabel(loan, todayIso)}
-                </Tag>
-              </div>
-              <dl className="mt-3 space-y-1.5 text-sm">
-                <div className="flex justify-between gap-2">
-                  <dt className="text-muted">Remaining</dt>
-                  <dd className="min-w-0 break-words text-end font-medium">
-                    {formatMinor(loan.remainingMinor, loan.currency)}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <dt className="text-muted">Monthly</dt>
-                  <dd className="min-w-0 break-words text-end">
-                    {formatMinor(loan.paymentMinor, loan.currency)}
-                  </dd>
-                </div>
-                {loan.nextDueDate && loan.status !== "paid_off" ? (
-                  <div className="flex justify-between gap-2">
-                    <dt className="text-muted">Next due</dt>
-                    <dd
-                      className={cn(
-                        "tabular-nums",
-                        urgent && "font-medium text-destructive",
-                      )}
-                    >
-                      {formatDate(loan.nextDueDate, {
-                        omitYearIfCurrent: true,
-                      })}
-                    </dd>
-                  </div>
-                ) : null}
-                <div className="flex justify-between gap-2">
-                  <dt className="text-muted">Progress</dt>
-                  <dd className="min-w-0 break-words text-end">
-                    {loan.percentComplete.toFixed(1)}%
-                  </dd>
-                </div>
-              </dl>
-              <div className="mt-3">
-                {canPay ? (
-                  <LoanPayActions
-                    variant="compact"
-                    scheduleInstallmentId={loan.nextScheduleInstallmentId!}
-                    loanName={loan.name}
-                    installmentNumber={loan.nextInstallmentNumber!}
-                    paymentMinor={loan.paymentMinor}
-                    currency={loan.currency}
-                    moneyAccountId={loan.moneyAccountId}
-                    moneyCategoryId={loan.moneyCategoryId}
-                  />
-                ) : (
-                  <Link
-                    href={`/loans/${loan.id}`}
-                    className="text-sm font-medium text-accent"
-                  >
-                    View details →
-                  </Link>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
 }
 
 export function LoansDashboard() {
@@ -427,41 +191,40 @@ export function LoansDashboard() {
       ) : null}
 
       {listQuery.isSuccess && listQuery.data.length > 0 ? (
-        <>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-medium">Your loans</h2>
-            <div
-              className={moneyQuickPickGroupCls}
-              role="group"
-              aria-label="Filter loans"
-            >
-              {FILTER_OPTIONS.map(({ value, label }) => {
-                const active = filter === value;
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => setFilter(value)}
-                    className={moneyQuickPickChipCls(active)}
-                    aria-pressed={active}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+        <section aria-label="Loan list" className="grid min-w-0">
+          <LoansHomeTableHeader>
+            <LoansHomeFilters selected={filter} onSelect={setFilter} />
+          </LoansHomeTableHeader>
 
           {filteredLoans.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted">
               No loans match this filter.
             </p>
           ) : (
-            <div className="@container">
-              <LoansTable loans={filteredLoans} todayIso={todayIso} />
-            </div>
+            <LoansHomeTable>
+              {filteredLoans.map((loan) => {
+                const due = loan.status === "paid_off" ? null : loan.nextDueDate;
+                return (
+                  <LoansHomeTableRow
+                    key={loan.id}
+                    cells={[
+                      <Link key="name" href={`/loans/${loan.id}`}>
+                        {loan.name}
+                      </Link>,
+                      <span key="due" className="text-sm text-muted">
+                        {due ? <time dateTime={due}>{formatStatementDate(due)}</time> : "—"}
+                      </span>,
+                      `${loan.percentComplete.toFixed(1)}%`,
+                      formatMinor(loan.paymentMinor, loan.currency),
+                      formatMinor(loan.remainingMinor, loan.currency),
+                      <span key="status" className="text-sm text-muted">{statusLabel(loan, todayIso)}</span>,
+                    ]}
+                  />
+                );
+              })}
+            </LoansHomeTable>
           )}
-        </>
+        </section>
       ) : null}
     </div>
   );

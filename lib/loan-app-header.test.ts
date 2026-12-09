@@ -8,7 +8,6 @@ describe("resolveLoanAppHeader", () => {
       title: "Loans",
       breadcrumbs: [],
       cta: { href: "/loans/new", label: "Add loan" },
-      meta: "Active loans, upcoming payments, and payoff progress.",
     });
     assert.equal(resolveLoanAppHeader("/loans/insights").title, "Insights");
     assert.equal(resolveLoanAppHeader("/loans/insights").cta, null);

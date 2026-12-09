@@ -179,6 +179,116 @@ test("Investments streams a loading layout without extra ledger totals", async (
 
 for (const width of [320, 1280]) {
   for (const theme of ["light", "dark"] as const) {
+    test(`Finance home controls at ${width}px in ${theme}`, async ({ page }) => {
+      test.skip(!hasAuthStorage(), "requires a signed-in workspace");
+      await page.setViewportSize({ width, height: 850 });
+      await page.addInitScript((preference) => {
+        localStorage.setItem("workspace_theme", preference);
+        localStorage.setItem("workspace_style", "quiet");
+      }, theme);
+      await page.clock.setFixedTime(Date.now() + 15 * 60_000);
+      await mockFinanceData(page, Promise.resolve());
+
+      await gotoAppPath(page, "/money");
+      const moneyAdd = page.getByRole("link", { name: "Add transaction", exact: true });
+      await expect(moneyAdd.getByText("Add", { exact: true })).toBeVisible();
+      const moneyAddClasses = await moneyAdd.getAttribute("class");
+
+      await gotoAppPath(page, "/investments");
+      const addActivity = page.getByRole("link", { name: "Add activity", exact: true });
+      await expect(addActivity).toHaveAttribute("href", "/investments/new");
+      await expect(addActivity.getByText("Add activity")).toBeVisible();
+      await expect(addActivity).toHaveAttribute("class", moneyAddClasses!);
+
+      await gotoAppPath(page, "/loans");
+      const addLoan = page.getByRole("link", { name: "Add loan", exact: true });
+      await expect(addLoan).toHaveAttribute("href", "/loans/new");
+      await expect(addLoan.getByText("Add loan")).toBeVisible();
+      await expect(addLoan).toHaveAttribute("class", moneyAddClasses!);
+      await expect(page.getByText("Active loans, upcoming payments, and payoff progress.", { exact: true })).toHaveCount(0);
+      const table = page.getByRole("table", { name: "Your loans" });
+      await expect(table.getByRole("columnheader")).toHaveText(
+        ["Loan name", "Next due", "Progress", "Monthly", "Remaining", "Status"],
+        { timeout: 5_000 },
+      );
+      const monthly = table.getByRole("columnheader", { name: "Monthly", exact: true });
+      const remainingHeader = table.getByRole("columnheader", { name: "Remaining", exact: true });
+      expect((await monthly.boundingBox())!.width).toBeGreaterThanOrEqual(143);
+      expect((await remainingHeader.boundingBox())!.width).toBeGreaterThanOrEqual(191);
+      const row = table.getByRole("row").filter({ hasText: loan.name });
+      await expect(row.getByRole("cell")).toHaveText([
+        loan.name, "—", "20.0%", "19.000.000₫", "720.000.000₫", "Active",
+      ]);
+      await expect(row.getByRole("link", { name: loan.name })).toHaveAttribute("href", `/loans/${loan.id}`);
+      await expect(row).toHaveCSS("border-bottom-width", "1px");
+      const scrollRegion = page.getByRole("region", { name: "Your loans table" });
+      const loanSection = page.getByRole("region", { name: "Loan list" });
+      expect((await scrollRegion.boundingBox())!.width).toBeCloseTo((await loanSection.boundingBox())!.width, 0);
+      if (width > 320) {
+        expect((await table.boundingBox())!.width).toBeCloseTo((await scrollRegion.boundingBox())!.width, 0);
+      }
+      if (width === 320) {
+        expect(await scrollRegion.evaluate((node) => node.scrollWidth)).toBeGreaterThan(
+          await scrollRegion.evaluate((node) => node.clientWidth),
+        );
+      }
+
+      const filters = page.getByRole("group", { name: "Filter loans" });
+      await expect(filters.getByRole("button")).toHaveText(
+        ["All", "Overdue", "Due soon", "Active", "Paid off"],
+        { timeout: 5_000 },
+      );
+      for (const button of await filters.getByRole("button").all()) await expect(button).toBeVisible();
+      await expect(filters.getByRole("searchbox")).toHaveCount(0);
+      await expect(filters.getByRole("combobox")).toHaveCount(0);
+      const all = filters.getByRole("button", { name: "All", exact: true });
+      const selectedStyle = await filters.evaluate((group) => {
+        const sample = document.createElement("span");
+        sample.className = "bg-accent/10 text-accent border-accent";
+        group.append(sample);
+        const { backgroundColor, color, borderTopColor } = getComputedStyle(sample);
+        sample.remove();
+        return { backgroundColor, color, borderTopColor };
+      });
+      await expect(all).toHaveAttribute("aria-pressed", "true");
+      await expect(all.locator('[data-active="true"] svg')).toBeVisible({ timeout: 5_000 });
+      await expect(all).toHaveCSS("background-color", selectedStyle.backgroundColor, { timeout: 5_000 });
+      await filters.getByRole("button", { name: "Paid off", exact: true }).click();
+      await expect(page.getByText("No loans match this filter.")).toBeVisible();
+      const active = filters.getByRole("button", { name: "Active", exact: true });
+      await active.click();
+      await page.mouse.move(0, 0);
+      await expect(active).toHaveAttribute("aria-pressed", "true");
+      await expect(active.locator('[data-active="true"] svg')).toBeVisible();
+      await expect(all.locator('[data-active="true"] svg')).toHaveCount(0);
+      await expect(active).toHaveCSS("background-color", selectedStyle.backgroundColor);
+      await expect(active).toHaveCSS("color", selectedStyle.color);
+      await expect(active).toHaveCSS("border-top-color", selectedStyle.borderTopColor);
+      await expect(all).toHaveAttribute("aria-pressed", "false");
+      await expect(all).not.toHaveCSS("background-color", selectedStyle.backgroundColor);
+      await expect(row).toBeVisible();
+
+      const summary = page.getByRole("region", { name: "Loans summary" });
+      const loanMetrics = summary.locator("p").filter({ hasText: /^(Overdue|Weighted APR|Next due) / });
+      await expect(loanMetrics).toHaveText(["Overdue 0", "Weighted APR 4.50%", "Next due —"]);
+      for (const metric of await loanMetrics.all()) {
+        await expect(metric).toHaveCSS("font-size", "14px");
+        await expect(metric).toHaveCSS("font-weight", "400");
+        await expect(metric.locator(":scope > span:first-child")).toHaveCSS("color", await metric.evaluate((element) => {
+          const sample = document.createElement("span");
+          sample.style.color = "var(--muted)";
+          element.append(sample);
+          const color = getComputedStyle(sample).color;
+          sample.remove();
+          return color;
+        }));
+      }
+      const remaining = summary.getByText("Remaining", { exact: true }).locator("xpath=following-sibling::p[1]");
+      expect(await remaining.evaluate((node) => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThan(28);
+      await expectNoOverflow(page, width);
+
+    });
+
     test(`Finance statement pages at ${width}px in ${theme}`, async ({ page }) => {
       test.skip(!hasAuthStorage(), "requires a signed-in workspace");
       await page.setViewportSize({ width, height: 850 });
@@ -199,7 +309,6 @@ for (const width of [320, 1280]) {
       const addActivity = page.getByRole("link", { name: "Add activity", exact: true });
       await expect(addActivity).toHaveAttribute("href", "/investments/new");
       await expect(addActivity.getByText("Add activity")).toBeVisible();
-      await expectAccentAction(addActivity);
       const portfolioSummary = page.getByRole("region", { name: "Portfolio summary" });
       const loadingSummary = portfolioSummary.getByRole("status", { name: "Loading summary", exact: true });
       await expect(loadingSummary).toBeVisible();
@@ -218,18 +327,6 @@ for (const width of [320, 1280]) {
       await expect(page.getByRole("heading", { name: "Realized vs unrealized" })).toBeVisible();
       await page.getByRole("button", { name: "Show fewer insights" }).click();
       await expect(investmentMore).toHaveAttribute("aria-expanded", "false");
-      await expectNoOverflow(page, width);
-
-      await gotoAppPath(page, "/loans");
-      const addLoan = page.getByRole("link", { name: "Add loan", exact: true });
-      await expect(addLoan).toHaveAttribute("href", "/loans/new");
-      await expect(addLoan.getByText("Add loan")).toBeVisible();
-      await expectAccentAction(addLoan);
-      const loans = page.getByRole("group", { name: "Filter loans" });
-      await loans.getByRole("button", { name: "Paid off", exact: true }).click();
-      await expect(page.getByText("No loans match this filter.")).toBeVisible();
-      await loans.getByRole("button", { name: "Active", exact: true }).click();
-      await expectLeadAmount(page.getByRole("region", { name: "Loans summary" }), "Remaining", "Overdue");
       await expectNoOverflow(page, width);
 
       await gotoAppPath(page, "/loans/insights");

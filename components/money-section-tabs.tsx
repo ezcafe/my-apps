@@ -715,6 +715,32 @@ export function MoneyAppMenu({ moneyHomeView }: { moneyHomeView?: MoneyHomeView 
   );
 }
 
+export function MoneyAddLink({
+  href,
+  label,
+  text = label,
+}: {
+  href: string;
+  label: string;
+  text?: string;
+}) {
+  return (
+    <Link
+      href={href}
+      aria-label={label}
+      title={label}
+      className={buttonClassName({
+        variant: "ghost",
+        hasLeading: true,
+        className: "shrink-0 text-accent",
+      })}
+    >
+      <IconNew className="size-5 shrink-0" />
+      <span>{text}</span>
+    </Link>
+  );
+}
+
 /**
  * Unified Money page heading (Tailwind Plus + {@link MoneyAppMenu}).
  * Detail pages refine title/crumbs via {@link useSetAppHeader}.
@@ -743,20 +769,21 @@ export function MoneySectionTabs() {
   const actions =
     cta || headerActions ? (
       <>
-        {cta ? (
+        {cta && quietAdd ? (
+          <MoneyAddLink href={cta.href} label={cta.label} text={entityAdd ? cta.label : "Add"} />
+        ) : cta ? (
           <Link
             href={cta.href}
             aria-label={cta.label}
             title={cta.label}
             className={buttonClassName({
-              variant: quietAdd ? "ghost" : "primary",
-              responsiveIconOnly: !quietAdd,
+              responsiveIconOnly: true,
               hasLeading: true,
-              className: quietAdd ? "shrink-0 text-accent" : "shrink-0",
+              className: "shrink-0",
             })}
           >
             <IconNew className="size-5 shrink-0" />
-            <span className={quietAdd ? undefined : "hidden sm:inline"}>{quietAdd && !entityAdd ? "Add" : cta.label}</span>
+            <span className="hidden sm:inline">{cta.label}</span>
           </Link>
         ) : null}
         {headerActions}

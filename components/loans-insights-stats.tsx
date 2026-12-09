@@ -2,12 +2,14 @@
 
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { AboutDisclosure } from "@/components/ui/about-disclosure";
+import { MoneyStatementMetric } from "@/components/money-statement";
 import { formatMinor, formatCompactMinor } from "@/lib/format-money";
 import { useFormatDate } from "@/lib/format-date";
 import {
   STATEMENT_SUMMARY_FRAME,
   STATEMENT_SUMMARY_AMOUNT,
   STATEMENT_SUMMARY_SECONDARY,
+  STATEMENT_SUMMARY_STACK,
 } from "@/components/feature-statement-summary";
 import { cn } from "@/lib/cn";
 import type { LoansInsightsAtf } from "@/lib/loans-query-options";
@@ -48,11 +50,18 @@ export function LoansInsightsStats({
       : formatAprBps(atf.summary.weightedAprBps);
   const period = formatPeriod(atf.range.from, atf.range.to);
   const animationKey = `${atf.range.from}-${atf.range.to}`;
-  const overviewMode = overdueCount != null;
   const showRemaining = compose?.showRemaining ?? true;
   const showObligation = compose?.showObligation ?? true;
   const showNextPayment = compose?.showNextPayment ?? true;
   const showApr = compose?.showApr ?? true;
+  const nextDueLabel = atf.summary.nextDueDate
+    ? formatDate(atf.summary.nextDueDate, { omitYearIfCurrent: true })
+    : "—";
+  const aprHelp = (
+    <AboutDisclosure compact label="About weighted APR">
+      Remaining-balance-weighted average of each active loan&apos;s APR.
+    </AboutDisclosure>
+  );
 
   return (
     <div
@@ -93,57 +102,60 @@ export function LoansInsightsStats({
             </p>
           </div>
         ) : null}
-        <div className={STATEMENT_SUMMARY_SECONDARY}>
-          {overviewMode ? (
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-muted">Overdue</p>
-              <p className="mt-1 text-base break-words font-medium">
+        {overdueCount != null ? (
+          <div className={STATEMENT_SUMMARY_STACK}>
+            <MoneyStatementMetric
+              label="Overdue"
+              value={
                 <AnimatedNumber
                   value={overdueCount}
                   format={(n) => String(Math.round(n))}
                   animationKey={animationKey}
                 />
-              </p>
-            </div>
-          ) : showObligation ? (
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-muted">Monthly obligation</p>
-              <p
-                title={formatMinor(atf.summary.monthlyObligationMinor, currency)}
-                className="mt-1 text-base break-words font-medium"
-              >
-                <AnimatedNumber
-                  value={atf.summary.monthlyObligationMinor}
-                  format={(n) => formatCompactMinor(Math.round(n), currency)}
-                  animationKey={animationKey}
-                />
-              </p>
-            </div>
-          ) : null}
-          {showApr ? (
-            <div className="min-w-0">
-              <p className="flex items-center gap-1 text-sm font-medium text-muted">
-                Weighted APR
-                <AboutDisclosure compact label="About weighted APR">
-                  Remaining-balance-weighted average of each active loan&apos;s APR.
-                </AboutDisclosure>
-              </p>
-              <p className="mt-1 text-base break-words font-medium">
-                {aprLabel}
-              </p>
-            </div>
-          ) : null}
-          {showNextPayment ? (
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-muted">Next due</p>
-              <p className="mt-1 text-base break-words font-medium">
-                {atf.summary.nextDueDate
-                  ? formatDate(atf.summary.nextDueDate, { omitYearIfCurrent: true })
-                  : "—"}
-              </p>
-            </div>
-          ) : null}
-        </div>
+              }
+            />
+            {showApr ? (
+              <div className="flex items-center gap-1">
+                <MoneyStatementMetric label="Weighted APR" value={aprLabel} />
+                {aprHelp}
+              </div>
+            ) : null}
+            {showNextPayment ? <MoneyStatementMetric label="Next due" value={nextDueLabel} /> : null}
+          </div>
+        ) : (
+          <div className={STATEMENT_SUMMARY_SECONDARY}>
+            {showObligation ? (
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-muted">Monthly obligation</p>
+                <p
+                  title={formatMinor(atf.summary.monthlyObligationMinor, currency)}
+                  className="mt-1 text-base break-words font-medium"
+                >
+                  <AnimatedNumber
+                    value={atf.summary.monthlyObligationMinor}
+                    format={(n) => formatCompactMinor(Math.round(n), currency)}
+                    animationKey={animationKey}
+                  />
+                </p>
+              </div>
+            ) : null}
+            {showApr ? (
+              <div className="min-w-0">
+                <p className="flex items-center gap-1 text-sm font-medium text-muted">
+                  Weighted APR
+                  {aprHelp}
+                </p>
+                <p className="mt-1 text-base break-words font-medium">{aprLabel}</p>
+              </div>
+            ) : null}
+            {showNextPayment ? (
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-muted">Next due</p>
+                <p className="mt-1 text-base break-words font-medium">{nextDueLabel}</p>
+              </div>
+            ) : null}
+          </div>
+        )}
       </div>
     </div>
   );

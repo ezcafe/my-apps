@@ -3,7 +3,7 @@
 import type { ReactNode, SVGProps } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { MoneyAppMenu } from "@/components/money-section-tabs";
+import { MoneyAddLink, MoneyAppMenu } from "@/components/money-section-tabs";
 import {
   AppHeaderOverrideProvider,
   useAppHeaderActions,
@@ -78,12 +78,13 @@ function MoneyFamilySectionHeading({
   const actions =
     vm.customActions != null
       ? vm.customActions
-      : vm.ctaLink != null
-        ? (
+      : vm.ctaLink != null && /^\/(loans|investments)\/?$/.test(pathname)
+        ? <MoneyAddLink href={vm.ctaLink.href} label={vm.ctaLink.label} />
+        : vm.ctaLink != null ? (
             <DefaultCtaLink
               href={vm.ctaLink.href}
               label={vm.ctaLink.label}
-              quiet={/^\/(investments(?:\/instruments)?|loans)\/?$/.test(pathname)}
+              quiet={/^\/investments\/instruments\/?$/.test(pathname)}
             />
           )
         : null;

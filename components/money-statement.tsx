@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -69,19 +69,17 @@ export function MoneyStatementTotals({ workspaceId, query, currency, ready, hasA
         <span className="text-sm font-medium text-muted">{currency}</span>
       </div>
       <div className="text-sm">
-        <p>
-          <span className="text-muted">Income </span>
-          {formatMinor(hasAccounts ? stats?.incomeMinor ?? 0 : 0, currency)}
-        </p>
+        <MoneyStatementMetric label="Income" value={formatMinor(hasAccounts ? stats?.incomeMinor ?? 0 : 0, currency)} />
         {workspaceBudget ? (
-          <p>
-            <span className="text-muted">Budget </span>
-            {formatMinor(workspaceBudget.limitAmountMinor, workspaceBudget.currency)}
-          </p>
+          <MoneyStatementMetric label="Budget" value={formatMinor(workspaceBudget.limitAmountMinor, workspaceBudget.currency)} />
         ) : null}
       </div>
     </div>
   );
+}
+
+export function MoneyStatementMetric({ label, value }: { label: string; value: ReactNode }) {
+  return <p><span className="text-muted">{label} </span>{value}</p>;
 }
 
 export function MoneyStatementTotalsSkeleton({ showBudget = false }: { showBudget?: boolean } = {}) {

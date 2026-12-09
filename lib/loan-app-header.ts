@@ -113,6 +113,5 @@ export function resolveLoanAppHeader(pathname: string): LoanAppHeaderResolved {
     title: "Loans",
     breadcrumbs: [],
     cta: CREATE_CTA,
-    meta: "Active loans, upcoming payments, and payoff progress.",
   };
 }

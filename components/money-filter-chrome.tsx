@@ -1,3 +1,4 @@
+import { IconSwap } from "@/components/ui/icon-swap";
 import { cn } from "@/lib/cn";
 import { moneyCompactChipCls } from "@/lib/money-quick-pick-chip-cls";
 
@@ -10,6 +11,21 @@ export const moneyFilterTrayDoneCls =
 
 export function moneyFilterPillCls(active: boolean) {
   return cn(moneyCompactChipCls(active), "max-w-[14rem] shrink-0");
+}
+
+export function MoneyPickerCheck({ selected, compact = false }: { selected: boolean; compact?: boolean }) {
+  const size = compact ? "size-3.5" : "size-4";
+  return (
+    <IconSwap
+      active={selected}
+      activeIcon={
+        <svg aria-hidden className={size} viewBox="0 0 16 16" fill="none">
+          <path d="m3.5 8 3 3 6-6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      }
+      inactiveIcon={<span className={cn("block", size)} />}
+    />
+  );
 }
 
 export function MoneyFilterChevron({

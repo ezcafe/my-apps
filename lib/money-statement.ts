@@ -1,5 +1,16 @@
 import { defaultAnalyticsFilters } from "./analytics-default-filters";
 
+export const MONEY_STATEMENT_LIST = "border-t border-border";
+export const MONEY_STATEMENT_DIVIDER = "border-b border-border";
+
+export function formatStatementDate(date: string) {
+  return new Date(date + "T00:00:00Z").toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    timeZone: "UTC",
+  });
+}
+
 export function moneyStatementMonth(month?: string | null, now = new Date()) {
   if (!month || !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month)) return defaultAnalyticsFilters(now);
   const [year, monthNumber] = month.split("-").map(Number);
