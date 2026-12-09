@@ -61,3 +61,17 @@ export function moneyLedgerReturnHref(filters: ReturnType<typeof moneyLedgerFilt
   if (filters.recurrence !== "all") params.set("recurrence", filters.recurrence);
   return `/money/transactions?${params}`;
 }
+
+
+export function moneyLedgerPage(value: string | null): number {
+  if (!value || !/^[1-9]\d*$/.test(value)) return 1;
+  const page = Number(value);
+  return Number.isSafeInteger(page) ? page : 1;
+}
+
+export function moneyLedgerPageHref(href: string, page: number): string {
+  const url = new URL(href, "https://money.invalid");
+  if (page > 1) url.searchParams.set("page", String(page));
+  else url.searchParams.delete("page");
+  return url.pathname + url.search + url.hash;
+}

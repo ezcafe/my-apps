@@ -99,8 +99,10 @@ export function groupTransactionsByDate<T extends StreamRowInput>(
   const yesterdayKey = shiftDateKey(todayKey, -1);
   const byDate = new Map<string, { netMinor: number; items: T[] }>();
 
-  for (const row of rows) {
-    const dateKey = row.occurredAt.slice(0, 10) || todayKey;
+  const ordered = rows.map((row) => ({ row, timestamp: Date.parse(row.occurredAt) }))
+    .sort((a, b) => (b.timestamp - a.timestamp) || b.row.id.localeCompare(a.row.id));
+  for (const { row, timestamp } of ordered) {
+    const dateKey = Number.isFinite(timestamp) ? new Date(timestamp).toISOString().slice(0, 10) : todayKey;
     const bucket = byDate.get(dateKey) ?? { netMinor: 0, items: [] };
     bucket.netMinor += rowNetEffectMinor(row);
     bucket.items.push(row);
@@ -113,6 +115,6 @@ export function groupTransactionsByDate<T extends StreamRowInput>(
       dateKey,
       label: formatDateLabel(dateKey, todayKey, yesterdayKey),
       netMinor: bucket.netMinor,
-      items: bucket.items.sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)),
+      items: bucket.items,
     }));
 }

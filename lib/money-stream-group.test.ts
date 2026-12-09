@@ -83,3 +83,13 @@ describe("money-stream-group", () => {
     );
   });
 });
+
+it("orders by the actual timestamp across offsets and breaks ties by ID", () => {
+  const rows = [
+    { ...ROWS[0], id: "a", occurredAt: "2026-12-02T02:00:00+07:00" },
+    { ...ROWS[0], id: "b", occurredAt: "2026-12-01T23:00:00Z" },
+    { ...ROWS[0], id: "c", occurredAt: "2026-12-01T23:00:00Z" },
+  ];
+  const groups = groupTransactionsByDate(rows, "2026-12-02");
+  assert.deepEqual(groups.flatMap(({ items }) => items.map(({ id }) => id)), ["c", "b", "a"]);
+});

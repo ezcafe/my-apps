@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { moneyStatementMonth, moneyStatementLedgerHref } from "./money-statement";
+import { moneyStatementMonth, moneyStatementLedgerHref, moneyLedgerPage, moneyLedgerPageHref } from "./money-statement";
 
 test("the selected month follows the local calendar and rejects malformed periods", () => {
   assert.equal(moneyStatementMonth("2024-02").toDate, "2024-02-29");
@@ -49,4 +49,14 @@ test("formats Vietnamese grouping and expands amount shorthand", () => {
   assert.equal(parseMoneyEntryAmount("2B", "VND"), 2000000000);
   assert.equal(parseMoneyEntryAmount("1,250.50", "USD"), 125050);
   assert.equal(parseMoneyEntryAmount("100kabc", "VND"), null);
+});
+
+test("validates ledger pages and preserves filters in page links", () => {
+  assert.equal(moneyLedgerPage("2"), 2);
+  for (const value of [null, "0", "-1", "2.5", "NaN", "99999999999999999"]) {
+    assert.equal(moneyLedgerPage(value), 1);
+  }
+  const href = "/money/transactions?scope=spending&month=2026-12";
+  assert.equal(moneyLedgerPageHref(href, 2), href + "&page=2");
+  assert.equal(moneyLedgerPageHref(href + "&page=2", 1), href);
 });

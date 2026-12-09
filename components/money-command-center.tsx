@@ -29,7 +29,7 @@ import {
   MoneyWidgetReportsSkeleton,
 } from "@/components/money-analytics-skeleton";
 import { MoneyStatementPeriod, MoneyStatementTotals, MoneyStatementRowsSkeleton } from "@/components/money-statement";
-import { moneyCurrencyAccountScope, moneyLedgerFilters, moneyLedgerReturnHref, moneyStatementLedgerHref, moneyStatementMonth } from "@/lib/money-statement";
+import { moneyCurrencyAccountScope, moneyLedgerFilters, moneyLedgerPage, moneyLedgerReturnHref, moneyStatementLedgerHref, moneyStatementMonth } from "@/lib/money-statement";
 import { MoneyDashboardSkeleton } from "@/components/money-dashboard-skeleton";
 import { MoneyNLInputBar } from "@/components/money-nl-input-bar";
 import { parseMoneyFormKind, type MoneyFormKind } from "@/lib/money-form-kind-defaults";
@@ -321,13 +321,14 @@ export function MoneyCommandCenter({
   });
 
   const budgetsQuery = useQuery({
-    ...moneyAnalyticsBudgetsQueryOptions(activeWorkspaceId, monthFilterQuery),
+    ...moneyAnalyticsBudgetsQueryOptions(activeWorkspaceId, intent.mode === "home" ? homeFilterQuery : monthFilterQuery),
+    placeholderData: undefined,
     enabled:
       canRunMoneyQueries &&
       workspaceReady &&
       !workspaceSyncPending &&
       Boolean(activeWorkspaceId) &&
-      (intent.mode === "categories" || intent.mode === "category-detail"),
+      (intent.mode === "home" || intent.mode === "categories" || intent.mode === "category-detail"),
   });
 
   const spendByCategoryId = useMemo(() => {
@@ -673,6 +674,8 @@ export function MoneyCommandCenter({
                 currency={defaultCurrency}
                 ready={accountReady && chartLookupsQuery.isSuccess}
                 hasAccounts={statementAccountIds.length > 0}
+                workspaceBudget={budgetsQuery.data?.moneyAnalyticsBudgets.budgets.find((budget) => budget.scopeType === "workspace")}
+                budgetLoading={budgetsQuery.isLoading}
               />}
             </div>
             <div className="grid">
@@ -1071,6 +1074,7 @@ export function MoneyCommandCenter({
                 filters={streamFiltersProps}
                 scopeLabel={spendingScope ? "Spending accounts" : undefined}
                 syncEditUrl={initialView === "transactions"}
+                initialPage={moneyLedgerPage(new URLSearchParams(location.filterQuery).get("page"))}
                 editId={editId}
                 editReturnTo={location.returnTo}
                 detailReturnTo={moneyLedgerReturnHref(applied, requestedMonth, spendingScope)}

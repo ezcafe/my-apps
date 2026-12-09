@@ -42,8 +42,10 @@ export function MoneyStatementPeriod({ from, to, onChange }: { from: string; to:
   );
 }
 
-export function MoneyStatementTotals({ workspaceId, query, currency, ready, hasAccounts }: {
+export function MoneyStatementTotals({ workspaceId, query, currency, ready, hasAccounts, workspaceBudget, budgetLoading }: {
   workspaceId: string; query: string; currency: string; ready: boolean; hasAccounts: boolean;
+  workspaceBudget?: { limitAmountMinor: number; currency: string };
+  budgetLoading: boolean;
 }) {
   const summary = useQuery({
     ...moneyAnalyticsSummaryQueryOptions(workspaceId, query),
@@ -56,7 +58,7 @@ export function MoneyStatementTotals({ workspaceId, query, currency, ready, hasA
     } />;
   }
   const stats = summary.data?.moneyAnalyticsSummary.stats;
-  if (!ready || (hasAccounts && !stats)) return <MoneyStatementTotalsSkeleton />;
+  if (!ready || budgetLoading || (hasAccounts && !stats)) return <MoneyStatementTotalsSkeleton showBudget={Boolean(workspaceBudget)} />;
   const places = getCurrencyFractionDigits(currency);
   const spent = new Intl.NumberFormat("en-US", { minimumFractionDigits: places, maximumFractionDigits: places })
     .format(Math.abs(hasAccounts ? stats?.expenseMinor ?? 0 : 0) / 10 ** places);
@@ -66,15 +68,29 @@ export function MoneyStatementTotals({ workspaceId, query, currency, ready, hasA
         <p className={amountStyle}>{spent}</p>
         <span className="text-sm font-medium text-muted">{currency}</span>
       </div>
-      <p className="text-sm"><span className="me-2 text-muted">Income</span>{formatMinor(hasAccounts ? stats?.incomeMinor ?? 0 : 0, currency)}</p>
+      <div className="text-sm">
+        <p>
+          <span className="text-muted">Income </span>
+          {formatMinor(hasAccounts ? stats?.incomeMinor ?? 0 : 0, currency)}
+        </p>
+        {workspaceBudget ? (
+          <p>
+            <span className="text-muted">Budget </span>
+            {formatMinor(workspaceBudget.limitAmountMinor, workspaceBudget.currency)}
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 }
 
-export function MoneyStatementTotalsSkeleton() {
+export function MoneyStatementTotalsSkeleton({ showBudget = false }: { showBudget?: boolean } = {}) {
   return <div className="grid gap-3" aria-hidden>
     <div className={amountStyle}><Skeleton className="inline-block h-[0.74em] w-[min(7ch,100%)] rounded-[var(--radius-sm)]" /></div>
-    <Skeleton className="h-5 w-28 rounded-[var(--radius-sm)]" />
+    <div className="grid">
+      <Skeleton className="h-5 w-28 max-w-full rounded-[var(--radius-sm)]" />
+      {showBudget ? <Skeleton className="h-5 w-28 max-w-full rounded-[var(--radius-sm)]" /> : null}
+    </div>
   </div>;
 }
 

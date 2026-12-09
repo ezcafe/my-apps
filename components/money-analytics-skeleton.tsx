@@ -1,3 +1,4 @@
+import { FeatureStatementSummarySkeleton } from "@/components/feature-statement-summary";
 import { MONEY_FILTER_TRIGGER_LAYOUT } from "@/components/money-widget-filters-button";
 import { MONEY_RECORD_HEADER, MONEY_RECORD_ROW, MONEY_RECORD_SURFACE } from "@/lib/money-record-styles";
 import {
@@ -499,7 +500,7 @@ export function FeatureInsightsPageSkeleton({
         </div>
       ) : null}
       <section aria-label="Summary metrics">
-        <AnalyticsStatsSkeleton showPeriodLine={false} />
+        <FeatureStatementSummarySkeleton showCaption={showUrgencyStrip} />
       </section>
       <MoneyAnalyticsChartsSkeleton heroVariant={heroVariant} />
     </div>
@@ -535,10 +536,12 @@ export function MoneyTransactionStreamSkeleton({
   compact = false,
   showFilters = !compact,
   showScopeCaption = false,
+  showPaging = false,
 }: {
   compact?: boolean;
   showFilters?: boolean;
   showScopeCaption?: boolean;
+  showPaging?: boolean;
 } = {}) {
   return (
     <div
@@ -582,6 +585,13 @@ export function MoneyTransactionStreamSkeleton({
           </div>
         ))}
       </div>
+      {showPaging ? (
+        <div className="flex items-center justify-between gap-2 pt-2" aria-hidden>
+          <Skeleton className="h-9 w-16 rounded-[var(--radius-sm)]" />
+          <Skeleton className="h-5 w-12 rounded-[var(--radius-sm)]" />
+          <Skeleton className="h-9 w-16 rounded-[var(--radius-sm)]" />
+        </div>
+      ) : null}
     </div>
   );
 }

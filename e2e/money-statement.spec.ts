@@ -19,6 +19,7 @@ test("Spending shows a monthly statement and keeps the selected scope on View al
     id: transactionId, accountId, kind: "expense", amountMinor: 50000, occurredAt: "2026-12-08T12:00:00Z",
     categoryId: null, merchantId: null, notes: "Lunch", tagIds: [], excludeFromAnalyticsAndBudget: false,
   };
+  let workspaceBudgetSet = true;
   await page.route("**/api/graphql", async (route) => {
     const query: string = route.request().postDataJSON()?.query ?? "";
     let data: object;
@@ -26,8 +27,18 @@ test("Spending shows a monthly statement and keeps the selected scope on View al
     else if (/query MoneyWorkspaceState\b/.test(query)) data = { moneyWorkspaceState: workspace };
     else if (/query MoneyAnalyticsChartLookups\b/.test(query)) data = { moneyAccounts: accounts, moneyCategories: categories, moneyTags: [] };
     else if (/query MoneyAnalyticsMerchantLookups\b/.test(query)) data = { moneyMerchants: merchants };
+    else if (/query MoneyAnalyticsBudgets\b/.test(query)) data = { moneyAnalyticsBudgets: { budgets: [
+      { scopeType: "category", limitAmountMinor: 999000 },
+      ...(workspaceBudgetSet ? [{ scopeType: "workspace", limitAmountMinor: 2000000, currency: "VND" }] : []),
+    ] } };
     else if (/query MoneyAnalyticsSummary\b/.test(query)) data = { moneyAnalyticsSummary: { stats: { expenseMinor: 50000, incomeMinor: 8000000 } } };
-    else if (/query MoneyTransactions\b/.test(query)) data = { moneyTransactions: { data: [row], total: 1, hasMore: false } };
+    else if (/query MoneyTransactions\b/.test(query)) {
+      const { page: requestedPage, sort, dir } = route.request().postDataJSON().variables.query;
+      expect(sort).toBe("occurredAt");
+      expect(dir).toBe("desc");
+      const older = { ...row, id: "00000000-0000-4000-8000-000000000004", notes: "Earlier coffee", occurredAt: "2026-12-08T08:00:00Z" };
+      data = { moneyTransactions: { data: requestedPage === 2 ? [older] : [row], total: 2, hasMore: requestedPage === 1 } };
+    }
     else if (/query MoneyTransactionById\b/.test(query)) data = { moneyTransaction: row };
     else return route.fallback();
     await route.fulfill({ json: { data } });
@@ -37,6 +48,15 @@ test("Spending shows a monthly statement and keeps the selected scope on View al
   await expect(page.getByRole("link", { name: "Add transaction", exact: true })).toBeVisible();
   await expect(page.getByText("50,000", { exact: true })).toBeVisible();
   const activity = page.getByRole("region", { name: "Monthly statement" });
+  const income = activity.locator("p").filter({ hasText: /^Income.*8[.,]000[.,]000/ });
+  const budget = activity.locator("p").filter({ hasText: /^Budget.*2[.,]000[.,]000/ });
+  await expect(income).toBeVisible();
+  await expect(budget).toBeVisible();
+  expect((await budget.boundingBox())!.y).toBeGreaterThan((await income.boundingBox())!.y);
+  workspaceBudgetSet = false;
+  await page.reload();
+  await expect(activity.getByText(/Income.*8[.,]000[.,]000/)).toBeVisible();
+  await expect(activity.getByText("Budget", { exact: true })).toBeHidden();
   await expect(activity.getByRole("link", { name: /Lunch/ })).toBeVisible();
   await expect(activity.getByRole("link", { name: "View all" })).toHaveAttribute("href", "/money/transactions?scope=spending&month=2026-12");
   await activity.getByLabel("Choose statement month, December 2026").press("Enter");
@@ -46,6 +66,16 @@ test("Spending shows a monthly statement and keeps the selected scope on View al
   await activity.getByRole("link", { name: "View all" }).click();
   await expect(page.getByRole("heading", { name: "Transactions", exact: true })).toBeVisible();
   await expect(page.getByText("Spending accounts", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Older", exact: true }).click();
+  await expect(page.getByRole("link", { name: /Earlier coffee/ })).toBeVisible();
+  await expect(page).toHaveURL(/[?&]page=2(?:&|$)/);
+  await page.reload();
+  await expect(page.getByRole("link", { name: /Earlier coffee/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Older", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Newer", exact: true }).click();
+  await expect(page.getByRole("link", { name: /Lunch/ })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("link", { name: /Earlier coffee/ })).toBeVisible();
   await gotoAppPath(page, `/money/transactions?scope=spending&month=2026-12&accountIds=${accountId}&kinds=expense`);
   await page.getByRole("link", { name: /Lunch/ }).click();
   await expect(page.getByRole("region", { name: "Transaction details" })).toContainText("Lunch");
@@ -63,8 +93,10 @@ test("Spending shows a monthly statement and keeps the selected scope on View al
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(page.getByRole("button", { name: "Filters & actions" })).toBeVisible();
   await gotoAppPath(page, "/money/new");
-  await page.getByLabel("Description", { exact: true }).fill("REFUNDS FROM CASH AT CORNER SHOP #HOME 2026-12-08");
-  await expect(page.getByRole("button", { name: "Transaction kind: income" })).toBeVisible();
+  await expect(async () => {
+    await page.getByLabel("Description", { exact: true }).fill("REFUNDS FROM CASH AT CORNER SHOP #HOME 2026-12-08");
+    await expect(page.getByRole("button", { name: "Transaction kind: income" })).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 10000 });
   await expect(page.getByRole("button", { name: "Account: Cash" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Category: Refunds" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Date: 08/12/2026" })).toBeVisible();

@@ -23,10 +23,12 @@ test("transaction filter modes use a native radio group", () => {
   assert.match(stream, /aria-label="Stream filter mode"[\s\S]*<input\s+type="radio"[\s\S]*name=\{modeGroupName\}[\s\S]*checked=\{active\}/);
 });
 
-test("the shared heading wraps titles and the Money fallback shares its layout", () => {
+test("the shared heading centers wrapped titles and the Money fallback shares its layout", () => {
   const heading = read("components/page-heading.tsx");
   const money = read("components/money-section-tabs.tsx");
   assert.doesNotMatch(heading, /\btruncate\b/);
+  assert.match(heading, /grid-cols-\[minmax\(0,1fr\)_minmax\(0,50%\)_minmax\(0,1fr\)\]/);
+  assert.equal(heading.match(/className=\{HEADING_TITLE_GROUP\}/g)?.length, 2);
   assert.match(heading, /export function PageHeadingSkeleton/);
   assert.match(money, /<PageHeadingSkeleton/);
 });

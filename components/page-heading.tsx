@@ -8,9 +8,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/cn";
 
 const HEADING_FRAME = "relative z-40 flex flex-col gap-2 border-b border-border pb-5";
-const HEADING_ROW = "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2";
-const HEADING_TITLE_GROUP = "flex min-w-0 flex-[1_1_12rem] items-center gap-2.5";
-const HEADING_ACTIONS = "ms-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-2";
+const HEADING_ROW = "grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,50%)_minmax(0,1fr)] items-center gap-x-2";
+const HEADING_LEADING = "col-start-1 row-start-1 min-w-0 justify-self-start";
+const HEADING_TITLE_GROUP = "col-start-2 row-start-1 flex min-w-0 items-center justify-center gap-1.5 text-center";
+const HEADING_ACTIONS = "col-start-3 row-start-1 flex min-w-0 flex-wrap items-center justify-end gap-2 [&>*]:max-w-full [&>*]:whitespace-normal";
 
 /** Application page heading with optional navigation, details and actions. */
 export function PageHeading({
@@ -41,18 +42,16 @@ export function PageHeading({
       {hasCrumbs ? <Breadcrumb items={breadcrumbs} /> : null}
 
       <div className={HEADING_ROW}>
+        {leading ? <div className={HEADING_LEADING}>{leading}</div> : null}
         <div className={HEADING_TITLE_GROUP}>
-          {leading}
-          <div className="flex min-w-0 flex-1 items-start gap-1.5">
-            <h1 className="min-w-0 [overflow-wrap:anywhere] font-display text-2xl font-semibold tracking-tight text-foreground @xl:text-3xl">
-              {title}
-            </h1>
-            {description ? (
-              <AboutDisclosure label={`About ${title}`}>
-                {typeof description === "string" ? <p>{description}</p> : description}
-              </AboutDisclosure>
-            ) : null}
-          </div>
+          <h1 className="min-w-0 [overflow-wrap:anywhere] font-display text-2xl font-semibold tracking-tight text-foreground @xl:text-3xl">
+            {title}
+          </h1>
+          {description ? (
+            <AboutDisclosure label={`About ${title}`}>
+              {typeof description === "string" ? <p>{description}</p> : description}
+            </AboutDisclosure>
+          ) : null}
         </div>
         {actions ? <div className={HEADING_ACTIONS}>{actions}</div> : null}
       </div>
@@ -74,10 +73,12 @@ export function PageHeadingSkeleton({
   return (
     <div className={cn(HEADING_FRAME, className)} aria-hidden>
       <div className={HEADING_ROW}>
+        <div className={HEADING_LEADING}>
+          <Skeleton className="size-11 rounded-[var(--radius-md)]" />
+        </div>
         <div className={HEADING_TITLE_GROUP}>
-          <Skeleton className="size-11 shrink-0 rounded-[var(--radius-md)]" />
           {showTitle ? (
-            <Skeleton className="h-8 w-48 min-w-0 rounded-[var(--radius-sm)] @xl:h-9" />
+            <Skeleton className="h-8 w-48 min-w-0 max-w-full rounded-[var(--radius-sm)] @xl:h-9" />
           ) : null}
         </div>
         <div className={HEADING_ACTIONS}>

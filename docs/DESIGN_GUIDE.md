@@ -56,6 +56,7 @@ When evaluating a new destination, ask: (1) which app and task group does it bel
 
 - Structure follows Tailwind Plus application-ui blocks; retokenize onto clean-minimal + [`components/ui/*`](../components/ui/) (`Button` / `buttonClassName`, [`Breadcrumb`](../components/ui/breadcrumb.tsx) from [Simple with chevrons](https://tailwindcss.com/plus/ui-blocks/application-ui/navigation/breadcrumbs)).
 - Hamburger = icon-only (`fx-hit-40`); primary page actions = responsive (icon-only `fx-hit-40` on mobile, icon + text on `sm+`, e.g. “Create loan”, “Add transaction”).
+- Center the page title in the shared header row. Give the menu and actions equal space on either side so the title stays centered as controls change. Let text wrap on narrow screens and share the same grid with the loading heading.
 - Path defaults: [`resolveMoneyAppHeader`](../lib/money-app-header.ts); dynamic pages override via [`useSetAppHeader`](../components/app-header-override.tsx).
 
 Crumbs follow [Pencil & Paper breadcrumb UX](https://www.pencilandpaper.io/articles/breadcrumbs-ux), constrained to **location-based** hierarchy for a mobile-first busy parent. They preserve *where this page sits*, not the click path (browser Back is the path).

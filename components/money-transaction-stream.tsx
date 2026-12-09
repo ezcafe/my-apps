@@ -7,7 +7,7 @@ import { MoneyWidgetFiltersButton } from "@/components/money-widget-filters-butt
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { MoneyStatementRowsSkeleton } from "@/components/money-statement";
-import { moneyDetailReturn } from "@/lib/money-statement";
+import { moneyDetailReturn, moneyLedgerPage, moneyLedgerPageHref } from "@/lib/money-statement";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -125,6 +125,7 @@ export function MoneyTransactionStream({
   editId: linkedEditId,
   editReturnTo,
   detailReturnTo,
+  initialPage = 1,
 }: {
   filterQuery: string;
   activeWorkspaceId: string;
@@ -145,6 +146,7 @@ export function MoneyTransactionStream({
   editId?: string;
   editReturnTo?: string;
   detailReturnTo?: string;
+  initialPage?: number;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -183,12 +185,26 @@ export function MoneyTransactionStream({
   const [busyId, setBusyId] = useState<string | null>(null);
   const currentPageScope = JSON.stringify([activeWorkspaceId, filterQuery]);
   const [pageScope, setPageScope] = useState(currentPageScope);
-  const [requestedPage, setPage] = useState(1);
+  const [requestedPage, setPage] = useState(initialPage);
   const page = pageScope === currentPageScope ? requestedPage : 1;
   if (pageScope !== currentPageScope) {
     setPageScope(currentPageScope);
     setPage(1);
   }
+  useEffect(() => {
+    if (!syncEditUrl) return;
+    const restorePage = () => setPage(moneyLedgerPage(new URLSearchParams(window.location.search).get("page")));
+    window.addEventListener("popstate", restorePage);
+    return () => window.removeEventListener("popstate", restorePage);
+  }, [syncEditUrl]);
+
+  function goToPage(nextPage: number) {
+    setPage(nextPage);
+    if (syncEditUrl) {
+      window.history.pushState(null, "", moneyLedgerPageHref(window.location.href, nextPage));
+    }
+  }
+
   const [actionsOpen, setActionsOpen] = useState(false);
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
@@ -557,8 +573,8 @@ export function MoneyTransactionStream({
         )
       ) : null}
 
-      {transactionsQuery.isLoading && !editQuery.data ? (
-        statement ? <MoneyStatementRowsSkeleton /> : <MoneyTransactionStreamSkeleton compact={compact} showFilters={false} />
+      {(transactionsQuery.isLoading || transactionsQuery.isPlaceholderData) && !editQuery.data ? (
+        statement ? <MoneyStatementRowsSkeleton /> : <MoneyTransactionStreamSkeleton compact={compact} showFilters={false} showPaging={page > 1 && !transactionsQuery.isPlaceholderData} />
       ) : statement && filteredRows.length > 0 ? (
         <ul className="border-t border-border">
           {groups.flatMap((group) => group.items.map((row) => {
@@ -679,7 +695,7 @@ export function MoneyTransactionStream({
                           />
                         ) : null}
                         {detailReturnTo && !isEditing ? (
-                          <Link href={`/money/transactions/${row.id}?${new URLSearchParams({ returnTo: detailReturnTo })}`} className={rowClassName}>
+                          <Link href={`/money/transactions/${row.id}?${new URLSearchParams({ returnTo: moneyLedgerPageHref(detailReturnTo, page) })}`} className={rowClassName}>
                             {rowContent}
                           </Link>
                         ) : (
@@ -725,28 +741,28 @@ export function MoneyTransactionStream({
         </div>
       )}
 
-      {!compact && (transactionsQuery.data?.hasMore || page > 1) ? (
-        <div className="flex items-center justify-between gap-2 pt-2">
+      {!compact && (!transactionsQuery.isLoading || transactionsQuery.isPlaceholderData) && (transactionsQuery.data?.hasMore || page > 1) ? (
+        <nav aria-label="Transaction pages" className="flex items-center justify-between gap-2 pt-2">
           <Button
             type="button"
             variant="ghost"
             size="sm"
             disabled={page <= 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            onClick={() => goToPage(page - 1)}
           >
             Newer
           </Button>
-          <span className="text-sm text-muted tabular-nums">Page {page}</span>
+          <span className="text-sm text-muted tabular-nums" aria-live="polite">Page {page}</span>
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            disabled={!transactionsQuery.data?.hasMore}
-            onClick={() => setPage((p) => p + 1)}
+            disabled={transactionsQuery.isPlaceholderData || !transactionsQuery.data?.hasMore}
+            onClick={() => goToPage(page + 1)}
           >
             Older
           </Button>
-        </div>
+        </nav>
       ) : null}
 
       {showFiltersDisclosure ? (
