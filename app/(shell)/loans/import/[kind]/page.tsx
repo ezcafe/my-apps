@@ -14,6 +14,7 @@ export default async function LoansImportKindPage({ params }: PageProps) {
   const fieldKeys = loansImportFieldDefs(kindParam).map((d) => d.key);
   return (
     <FeatureCsvImportWizard
+      finance
       appLabel="Loans"
       kind={kindParam}
       kindLabel={loansImportSectionTitle[kindParam]}

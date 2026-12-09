@@ -1,7 +1,7 @@
 import { foldDiacritics } from "@/lib/money-nl-parser";
 import { topUsageItems, type UsageRankedItem } from "@/lib/money-usage-quick-pick";
 
-export type MoneyPickerKind = "category" | "account" | "merchant";
+export type MoneyPickerKind = "category" | "account" | "merchant" | "option";
 
 export type MoneyPickerRow = UsageRankedItem & {
   group?: string;
@@ -45,7 +45,7 @@ export function moneyPickerGroups(
 
   const byLabel = new Map<string, string[]>();
   for (const row of available.values()) {
-    const label = row.group ?? ({ account: "Accounts", category: "Categories", merchant: "Merchants" }[kind]);
+    const label = row.group ?? ({ account: "Accounts", category: "Categories", merchant: "Merchants", option: "Options" }[kind]);
     const ids = byLabel.get(label) ?? [];
     ids.push(row.id);
     byLabel.set(label, ids);

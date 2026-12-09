@@ -45,18 +45,31 @@ export function InvestmentOverviewPage({
 
   return (
     <div className={cn(SHELL_FULL_SPAN, SHELL_DASHBOARD_STACK)}>
-      {atfQuery.data ? (
+      {atfQuery.data || workspaceReady ? (
         <section aria-label="Portfolio summary">
-          <InvestmentInsightsStats
-            atf={atfQuery.data}
-            currency={defaultCurrency}
-            showPeriodCaption={false}
-            variant="page"
-          />
+          {atfQuery.data ? (
+            <InvestmentInsightsStats
+              atf={atfQuery.data}
+              currency={defaultCurrency}
+              showPeriodCaption={false}
+              variant="page"
+            />
+          ) : (
+            <FeatureStatementSummarySkeleton />
+          )}
         </section>
-      ) : workspaceReady ? (
-        <FeatureStatementSummarySkeleton />
       ) : null}
+
+      <section aria-labelledby="investment-activity-heading" className="min-w-0 space-y-3">
+        <h2 id="investment-activity-heading" className="text-lg font-medium">Activity</h2>
+        <MoneyTransactionsPage
+          userSub={userSub}
+          authenticated={authenticated}
+          preset={MONEY_LEDGER_INVESTMENT}
+          variant="section"
+          deferLedgerFetchUntilVisible={false}
+        />
+      </section>
 
       <section aria-label="Portfolio snapshot" className={INVESTMENT_SNAPSHOT_GRID}>
         {holdingsQuery.isLoading ? (
@@ -66,15 +79,6 @@ export function InvestmentOverviewPage({
         ) : null}
         <InvestmentOpenActivitiesTable query={openQuery} />
       </section>
-
-      <MoneyTransactionsPage
-        userSub={userSub}
-        authenticated={authenticated}
-        preset={MONEY_LEDGER_INVESTMENT}
-        variant="section"
-        showSummaryStats
-        deferLedgerFetchUntilVisible={false}
-      />
     </div>
   );
 }

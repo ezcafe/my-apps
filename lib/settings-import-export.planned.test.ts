@@ -583,7 +583,7 @@ describe("settings import-export Planned", () => {
     );
   });
 
-  it("featureImportExportHub shows exportAll and importAll actions", () => {
+  it("feature settings offer a data export and an import entry point", () => {
     for (const [label, path] of [
       ["Money", "components/money-workspace-settings.tsx"],
       ["Baby", "components/baby-settings-page.tsx"],
@@ -595,7 +595,8 @@ describe("settings import-export Planned", () => {
     ] as const) {
       const src = readFileSync(join(root, path), "utf8");
       assert.match(src, /Export all/, `${label} hub missing Export all`);
-      assert.match(src, /Import all/, `${label} hub missing Import all`);
+      const importAction = label === "Investment" ? /Import statement/ : /Import all/;
+      assert.match(src, importAction, `${label} hub missing its import action`);
       assert.match(src, /\/export\/all/, `${label} hub missing export/all href`);
     }
   });

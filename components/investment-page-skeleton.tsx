@@ -81,8 +81,11 @@ export function MoneyInvestmentsPageSkeleton() {
       aria-label="Loading investments"
     >
       <FeatureStatementSummarySkeleton />
+      <div className="min-w-0 space-y-3">
+        <Skeleton className="h-7 w-20 rounded-[var(--radius-sm)]" />
+        <MoneyLedgerPageSkeleton section showChart={false} />
+      </div>
       <InvestmentPortfolioSnapshotSkeleton />
-      <MoneyLedgerPageSkeleton section showChart={false} />
     </div>
   );
 }

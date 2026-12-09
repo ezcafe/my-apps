@@ -351,7 +351,7 @@ export function LoansDashboard() {
   }
 
   return (
-    <div className="min-w-0 space-y-4">
+    <div className="min-w-0 space-y-6">
       <LoansDueBanner />
 
       {atfQuery.isError ? (
@@ -429,7 +429,7 @@ export function LoansDashboard() {
       {listQuery.isSuccess && listQuery.data.length > 0 ? (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="font-display text-base font-medium">Your loans</h3>
+            <h2 className="text-lg font-medium">Your loans</h2>
             <div
               className={moneyQuickPickGroupCls}
               role="group"

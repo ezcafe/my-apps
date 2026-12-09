@@ -106,7 +106,7 @@ describe("MoneyNLInputBar pill labels & inline pickers", () => {
     assert.match(barSrc, /aria-label="Tactile numeric keypad"/);
     assert.match(barSrc, /MoneyRowPicker kind="category"/);
     assert.match(barSrc, /MoneyRowPicker kind="account"/);
-    assert.match(barSrc, /aria-label="Date picker"/);
+    assert.match(barSrc, /<MoneyEntryCalendar value=\{effectiveDate\}/);
   });
 
   it("keeps picker panels in the transaction layout", () => {
@@ -164,7 +164,9 @@ describe("MoneyNLInputBar pill labels & inline pickers", () => {
 
 it("uses one height for keypad and calendar toolbar buttons", () => {
   assert.match(barSrc, /const toolbarButtonCls = "h-11"/);
-  assert.equal((barSrc.match(/toolbarButtonCls/g) ?? []).length, 7);
+  const calendar = readFileSync(resolve("components/money-entry-calendar.tsx"), "utf8");
+  assert.match(calendar, /const toolbarButtonCls = "h-11"/);
+  assert.equal((calendar.match(/toolbarButtonCls/g) ?? []).length, 5);
 });
 
 it("shows only the three highest-usage choices before search", () => {

@@ -16,11 +16,7 @@ import {
  * Mutating runs: disposable local workspace only.
  */
 
-const LOANS_MORE_TITLES = [
-  "Combined payoff progress",
-  "Collateral LTV",
-  "Per-loan payoff",
-] as const;
+
 
 async function openPayFlow(page: Page): Promise<void> {
   await gotoAppPath(page, "/loans");
@@ -114,17 +110,9 @@ test.describe("Loans e2e", () => {
       urgency.getByRole("link", { name: /view loans/i }),
     ).toHaveAttribute("href", "/loans");
 
-    // Button accessible name includes hint text — match title substring.
-    for (const title of LOANS_MORE_TITLES) {
-      await expect(
-        page.getByRole("button", { name: new RegExp(title, "i") }),
-        "Loans Insights empty — seed an active loan so More teasers appear",
-      ).toBeVisible();
-    }
-
-    await page
-      .getByRole("button", { name: new RegExp(LOANS_MORE_TITLES[0], "i") })
-      .click();
+    const more = page.getByRole("button", { name: "More insights", exact: true });
+    await expect(more).toBeVisible();
+    await more.click();
     // Expanded cards use matching / nearby landmarks (not all teaser titles are h2).
     await expect
       .soft(page.getByRole("heading", { name: "Combined payoff progress" }))

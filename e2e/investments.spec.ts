@@ -10,15 +10,9 @@ import {
 /**
  * Investments smoke (home, Insights More, import/settings, open new form).
  * Needs E2E_STORAGE_STATE. Insights More requires non-empty ATF seed
- * (empty Insights has no More teaser buttons → hard fail).
+ * (empty Insights has no More button → hard fail).
  * Write-B exception: open /investments/new only — do not submit.
  */
-
-const INVESTMENTS_MORE_TITLES = [
-  "Realized vs unrealized",
-  "P&L by symbol",
-  "Risk metrics",
-] as const;
 
 test.describe("Investments e2e", () => {
   // gotoAppPath may wait through Next compile after a long baby suite.
@@ -43,7 +37,7 @@ test.describe("Investments e2e", () => {
     ).toBeVisible();
   });
 
-  test("insights More teasers expand", async ({ page }) => {
+  test("insights More expands", async ({ page }) => {
     test.setTimeout(240_000);
     await gotoAppPath(page, "/investments/insights");
     await expectMoneyWorkspaceReady(page);
@@ -52,27 +46,10 @@ test.describe("Investments e2e", () => {
       page.getByRole("heading", { level: 1, name: "Insights" }),
     ).toBeVisible();
 
-    // Wait for hydrated teasers (client mount) so click handlers are live.
-    const teasersRoot = page.locator("[data-insights-more-teasers]");
-    await expect(teasersRoot).toBeVisible({ timeout: 60_000 });
-
-    // Seed must be non-empty ATF so More teasers render (hard-fail if empty).
-    for (const title of INVESTMENTS_MORE_TITLES) {
-      await expect(
-        teasersRoot.getByRole("button", { name: new RegExp(title, "i") }),
-        "Investments Insights empty — seed instruments/activity so More teasers appear",
-      ).toBeVisible({ timeout: 60_000 });
-    }
-
-    const firstTeaser = teasersRoot.getByRole("button", {
-      name: new RegExp(INVESTMENTS_MORE_TITLES[0], "i"),
-    });
-    await firstTeaser.click({ timeout: 30_000 });
-    // Expand heading can lag under webpack after a long suite.
-    const expanded = page.getByRole("heading", {
-      name: INVESTMENTS_MORE_TITLES[0],
-    });
-    await expect(expanded).toBeVisible({ timeout: 45_000 });
+    const more = page.getByRole("button", { name: "More insights", exact: true });
+    await expect(more).toBeVisible({ timeout: 60_000 });
+    await more.click();
+    await expect(page.getByRole("heading", { name: "Realized vs unrealized" })).toBeVisible({ timeout: 45_000 });
   });
 
   test("portfolio accepts a bounded date range and rejects invalid calendar dates", async ({ page }) => {

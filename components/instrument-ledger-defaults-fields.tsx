@@ -34,6 +34,7 @@ export function InstrumentLedgerDefaultsFields({
       accounts.map((a) => ({
         id: a.id,
         label: a.name,
+        detail: formatMinor(a.balanceMinor, a.currency),
         usageCount: a.usageCount,
       })),
     [accounts],
@@ -64,6 +65,8 @@ export function InstrumentLedgerDefaultsFields({
   return (
     <>
       <MoneyUsageQuickPick
+        rowPicker="account"
+        rowPickerAppearance="filter"
         legend="Account"
         ariaLabel="Account"
         required
@@ -73,13 +76,10 @@ export function InstrumentLedgerDefaultsFields({
         otherLabel="Other account"
         searchPlaceholder="Search accounts…"
         emptyMessage="No accounts yet."
-        renderPickerRow={(item) => {
-          const acc = accounts.find((a) => a.id === item.id);
-          if (!acc) return null;
-          return formatMinor(acc.balanceMinor, acc.currency);
-        }}
       />
       <MoneyUsageQuickPick
+        rowPicker="category"
+        rowPickerAppearance="filter"
         legend="Profit category"
         ariaLabel="Profit category"
         required
@@ -91,6 +91,8 @@ export function InstrumentLedgerDefaultsFields({
         emptyMessage="No income categories yet."
       />
       <MoneyUsageQuickPick
+        rowPicker="category"
+        rowPickerAppearance="filter"
         legend="Loss category"
         ariaLabel="Loss category"
         required

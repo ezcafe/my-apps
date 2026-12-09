@@ -31,6 +31,22 @@ function isLoanEditPath(pathname: string): boolean {
  * Pathname → page heading defaults for `/loans`.
  */
 export function resolveLoanAppHeader(pathname: string): LoanAppHeaderResolved {
+  const importKind = /^\/loans\/import\/(all|loans|installments)\/?$/.exec(pathname)?.[1];
+  if (importKind) {
+    const title = importKind === "all"
+      ? "Import all data"
+      : importKind === "loans" ? "Import loans" : "Import installments";
+    return {
+      title,
+      breadcrumbs: [
+        { label: "Loans", href: "/loans" },
+        { label: "Settings", href: "/loans/settings" },
+        { label: title },
+      ],
+      cta: null,
+    };
+  }
+
   if (pathname === "/loans/new" || pathname.startsWith("/loans/new/")) {
     return {
       title: "Create loan",
@@ -39,7 +55,6 @@ export function resolveLoanAppHeader(pathname: string): LoanAppHeaderResolved {
         { label: "Create loan" },
       ],
       cta: null,
-      meta: "Set up a loan with balance, rate, and payment schedule.",
     };
   }
 

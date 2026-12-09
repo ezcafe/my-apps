@@ -42,7 +42,6 @@ export function resolveInvestmentAppHeader(
         { label: "Record activity" },
       ],
       cta: null,
-      meta: "Record trades and close open positions. Cash and P&L post to your Money investment account.",
     };
   }
 
@@ -119,7 +118,7 @@ export function resolveInvestmentAppHeader(
       ],
       cta: {
         href: "/investments/instruments/new",
-        label: "Create instrument",
+        label: "Add instrument",
       },
       meta: "Symbols, contract sizes, and quote mappings for your trades.",
     };

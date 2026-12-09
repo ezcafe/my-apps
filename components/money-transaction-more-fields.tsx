@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { MoneyRowPicker, type MoneyRowPickerProps } from "@/components/money-row-picker";
-import { Checkbox } from "@/components/ui/checkbox";
+import { MoneyMoreCheckbox } from "@/components/money-more-checkbox";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -32,18 +32,12 @@ export function MoneyTransactionMoreFields({
       {!hideNotes ? <Field label="Notes">
         <Textarea rows={3} value={notes} onChange={(event) => onNotesChange(event.target.value)} />
       </Field> : null}
-      <Checkbox
+      <MoneyMoreCheckbox
         checked={excluded}
         onChange={() => onExcludedChange(!excluded)}
-        ariaLabel="Exclude from Analytics and budget"
-        className="w-full items-center justify-start gap-3 rounded-[var(--radius-sm)] border border-border bg-background px-3 py-2.5 transition-colors hover:bg-muted-surface"
-        markerClassName="shrink-0 rounded-[var(--radius-sm)]"
-      >
-        <span className="min-w-0 text-sm">
-          <span className="block font-medium text-foreground">Exclude from Analytics and budget</span>
-          <span className="block text-muted">Still updates account balance. Hidden from analytics charts and budget spend.</span>
-        </span>
-      </Checkbox>
+        label="Exclude from Analytics and budget"
+        description="Still updates account balance. Hidden from analytics charts and budget spend."
+      />
       {children}
     </div>
   );

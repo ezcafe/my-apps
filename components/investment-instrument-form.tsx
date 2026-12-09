@@ -1,5 +1,7 @@
 "use client";
 
+import { SHELL_FULL_SPAN } from "@/lib/shell-layout";
+import { FINANCE_FORM_LAYOUT, FINANCE_FORM_SECTION } from "@/components/finance-page-layout";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -112,20 +114,9 @@ export function InvestmentInstrumentForm() {
 
   return (
     <form
-      className="grid min-w-0 gap-4 [&>*]:col-span-full"
-      style={{
-        gridTemplateColumns:
-          "repeat(auto-fit, minmax(min(100%, 18rem), 1fr))",
-      }}
+      className={`${SHELL_FULL_SPAN} ${FINANCE_FORM_LAYOUT}`}
       onSubmit={(e) => void onCreate(e)}
     >
-      <InstrumentKindChips
-        value={kind}
-        onChange={(k) => {
-          setKind(k);
-          setContractSize(defaultContractSize(k, symbol));
-        }}
-      />
       <Field label="Symbol" required>
         <Input
           value={symbol}
@@ -133,10 +124,18 @@ export function InvestmentInstrumentForm() {
             setSymbol(e.target.value);
             setContractSize(defaultContractSize(kind, e.target.value));
           }}
+          className="h-14 text-xl!"
           autoComplete="off"
           required
         />
       </Field>
+      <InstrumentKindChips
+        value={kind}
+        onChange={(k) => {
+          setKind(k);
+          setContractSize(defaultContractSize(k, symbol));
+        }}
+      />
       <Field
         label="Contract size"
         hint="Units per 1.00 lot. XAUUSD is 100, FX pairs 100000, stocks and commodities 1."
@@ -150,23 +149,29 @@ export function InvestmentInstrumentForm() {
         />
       </Field>
       <InstrumentCurrencyChips value={currency} onChange={setCurrency} />
-      <Field label="Yahoo symbol" hint="Optional, for live quotes">
-        <Input
-          value={yahooSymbol}
-          onChange={(e) => setYahooSymbol(e.target.value)}
-          autoComplete="off"
+      <section className={FINANCE_FORM_SECTION} aria-label="Ledger defaults">
+        <h2 className="text-lg font-medium">Ledger defaults</h2>
+        <InstrumentLedgerDefaultsFields
+          accounts={accounts}
+          categories={categories}
+          moneyAccountId={createAccountId}
+          incomeCategoryId={createIncomeCategoryId}
+          expenseCategoryId={createExpenseCategoryId}
+          onMoneyAccountId={setMoneyAccountId}
+          onIncomeCategoryId={setIncomeCategoryId}
+          onExpenseCategoryId={setExpenseCategoryId}
         />
-      </Field>
-      <InstrumentLedgerDefaultsFields
-        accounts={accounts}
-        categories={categories}
-        moneyAccountId={createAccountId}
-        incomeCategoryId={createIncomeCategoryId}
-        expenseCategoryId={createExpenseCategoryId}
-        onMoneyAccountId={setMoneyAccountId}
-        onIncomeCategoryId={setIncomeCategoryId}
-        onExpenseCategoryId={setExpenseCategoryId}
-      />
+      </section>
+      <details className={FINANCE_FORM_SECTION}>
+        <summary className="w-fit cursor-pointer text-sm text-accent">Quote settings</summary>
+        <Field label="Yahoo symbol" hint="Optional, for live quotes">
+          <Input
+            value={yahooSymbol}
+            onChange={(e) => setYahooSymbol(e.target.value)}
+            autoComplete="off"
+          />
+        </Field>
+      </details>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="primary" disabled={saving}>
           {saving ? "Creating…" : "Create instrument"}

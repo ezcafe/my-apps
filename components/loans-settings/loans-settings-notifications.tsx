@@ -11,11 +11,7 @@ import {
   subscribeLoansPush,
   unsubscribeLoansPush,
 } from "@/lib/loans-push-client";
-import { SettingsPageLayout } from "@/components/settings/settings-page-layout";
-import {
-  LOANS_SETTINGS_CATEGORIES,
-  type LoansSettingsCategoryId,
-} from "@/components/settings/settings-types";
+import { FinanceSettings, FINANCE_ACTION, FINANCE_ROW, FINANCE_ROW_LIST } from "@/components/finance-page-layout";
 
 function readNotificationPermission(): NotificationPermission | "unsupported" {
   if (typeof window === "undefined" || !("Notification" in window)) {
@@ -91,103 +87,94 @@ export function LoansSettingsNotifications() {
   }
 
   return (
-    <SettingsPageLayout<LoansSettingsCategoryId>
-      categories={LOANS_SETTINGS_CATEGORIES}
-      idPrefix="loans-settings"
-      searchPlaceholder="Search Loans settings (e.g. notifications, reminders, push)…"
-      sections={{
-        notifications: (
-          <SettingsSection
-            id="loans-settings-notifications"
-            title="Payment reminders"
-            description="In-app banners and toasts appear on the Loans overview when an installment is due. Enable browser notifications to get alerts when the app is in the background."
-          >
-            <div className="rounded-[var(--radius-md)] border border-border bg-background p-5 space-y-4">
-              <p className="text-sm text-muted">
-                Status:{" "}
-                <span className="font-medium text-foreground">
-                  {notificationPermissionLabel(permission)}
-                </span>
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="primary" onClick={enablePush} disabled={busy}>
-                  Enable browser notifications
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={disablePush}
-                  disabled={busy}
-                >
-                  Remove subscription
-                </Button>
-              </div>
-            </div>
-          </SettingsSection>
-        ),
-        "import-export": (
-          <SettingsSection
-            id="loans-settings-import-export"
-            title="Import / Export"
-            description="CSV import and download for loans and installment schedules. Push subscriptions are never exported."
-          >
-            <div
-              className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-border bg-background px-3 py-2.5 text-sm"
-              aria-label="Loans export all and import all"
+    <FinanceSettings>
+      <SettingsSection
+        id="loans-settings-notifications"
+        title="Payment reminders"
+        description="In-app banners and toasts appear on the Loans overview when an installment is due. Enable browser notifications to get alerts when the app is in the background."
+      >
+        <div className={FINANCE_ROW_LIST}>
+          <p className={`${FINANCE_ROW} text-sm text-muted`}>
+            Notification status
+            <span className="font-medium text-foreground">
+              {notificationPermissionLabel(permission)}
+            </span>
+          </p>
+          <div className={FINANCE_ROW}>
+            <Button type="button" variant="primary" onClick={enablePush} disabled={busy}>
+              Enable browser notifications
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={disablePush}
+              disabled={busy}
             >
-              <span className="font-medium text-foreground">All kinds</span>
+              Remove subscription
+            </Button>
+          </div>
+        </div>
+      </SettingsSection>
+      <SettingsSection
+        id="loans-settings-import-export"
+        title="Import / Export"
+        description="CSV import and download for loans and installment schedules. Push subscriptions are never exported."
+      >
+        <div
+          className={`${FINANCE_ROW} text-sm`}
+          aria-label="Loans export all and import all"
+        >
+          <span className="font-medium text-foreground">All data</span>
+          <span className="flex flex-wrap gap-3">
+            <Link
+              href="/loans/import/all"
+              className={FINANCE_ACTION}
+            >
+              Import all
+            </Link>
+            <a
+              href="/api/loans/export/all"
+              download
+              className={FINANCE_ACTION}
+            >
+              Export all
+            </a>
+          </span>
+        </div>
+        <ul
+          role="list"
+          className={`${FINANCE_ROW_LIST} text-sm`}
+          aria-label="Loans import and export"
+        >
+          {(
+            [
+              ["loans", "Loans"],
+              ["installments", "Installments"],
+            ] as const
+          ).map(([kind, label]) => (
+            <li
+              key={kind}
+              className={FINANCE_ROW}
+            >
+              <span className="font-medium text-foreground">{label}</span>
               <span className="flex flex-wrap gap-3">
-                <Link
-                  href="/loans/import/all"
-                  className="font-medium text-accent underline-offset-2 hover:underline"
-                >
-                  Import all
-                </Link>
                 <a
-                  href="/api/loans/export/all"
-                  download
-                  className="font-medium text-accent underline-offset-2 hover:underline"
+                  href={`/loans/import/${kind}`}
+                  className={FINANCE_ACTION}
                 >
-                  Export all
+                  Import
+                </a>
+                <a
+                  href={`/api/loans/export/${kind}`}
+                  className={FINANCE_ACTION}
+                >
+                  Export
                 </a>
               </span>
-            </div>
-            <ul
-              role="list"
-              className="divide-y divide-border rounded-[var(--radius-sm)] bg-background text-sm"
-              aria-label="Loans import and export"
-            >
-              {(
-                [
-                  ["loans", "Loans"],
-                  ["installments", "Installments"],
-                ] as const
-              ).map(([kind, label]) => (
-                <li
-                  key={kind}
-                  className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5"
-                >
-                  <span className="font-medium text-foreground">{label}</span>
-                  <span className="flex flex-wrap gap-3">
-                    <a
-                      href={`/loans/import/${kind}`}
-                      className="font-medium text-accent underline-offset-2 hover:underline"
-                    >
-                      Import
-                    </a>
-                    <a
-                      href={`/api/loans/export/${kind}`}
-                      className="font-medium text-accent underline-offset-2 hover:underline"
-                    >
-                      Export
-                    </a>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </SettingsSection>
-        ),
-      }}
-    />
+            </li>
+          ))}
+        </ul>
+      </SettingsSection>
+    </FinanceSettings>
   );
 }

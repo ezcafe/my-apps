@@ -1,3 +1,8 @@
+import {
+  STATEMENT_SUMMARY_AMOUNT,
+  STATEMENT_SUMMARY_FRAME,
+  STATEMENT_SUMMARY_SECONDARY,
+} from "@/components/feature-statement-summary";
 import { LOAN_STATEMENT_MOBILE_LIST, LOAN_STATEMENT_MOBILE_ROW } from "@/lib/loan-statement-layout";
 import {
   CHART_CARD_HEIGHT_TALL,
@@ -18,7 +23,7 @@ import { MoneyQuickPickGroupSkeleton } from "@/components/money-dashboard-skelet
 
 const LOAN_DETAIL_GRID_CLASS = cn(
   SHELL_FULL_SPAN,
-  "grid w-full grid-cols-2 gap-2 md:grid-cols-6 md:gap-3 lg:grid-cols-12 lg:gap-3",
+  "grid w-full grid-cols-2 gap-y-6 md:grid-cols-6 lg:grid-cols-12",
 );
 
 const LEGEND_GRID_COMPACT_SKELETON =
@@ -28,17 +33,23 @@ function LoanDetailStatsSkeleton() {
   return (
     <div className="col-span-2 grid gap-3 md:col-span-6 lg:col-span-12 fx-fade-in">
       <Skeleton className="h-4 w-72 max-w-full rounded-[var(--radius-sm)]" />
-      <div
-        className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] divide-y divide-border/70 overflow-hidden rounded-[var(--radius-md)] border border-border bg-surface sm:divide-x sm:divide-y-0"
-        aria-hidden
-      >
-        {Array.from({ length: 4 }, (_, index) => (
-          <div key={`loan-stat-${index}`} className="px-4 py-3.5">
-            <Skeleton className="h-4 w-28 rounded-[var(--radius-sm)]" />
-            <Skeleton className="mt-1.5 h-8 w-32 max-w-full rounded-[var(--radius-sm)] sm:h-9" />
-            <Skeleton className="mt-1 h-4 w-36 rounded-[var(--radius-sm)]" />
+      <div className={STATEMENT_SUMMARY_FRAME} aria-hidden>
+        <div className="min-w-0">
+          <Skeleton className="h-5 w-32 rounded-[var(--radius-sm)]" />
+          <div className={STATEMENT_SUMMARY_AMOUNT}>
+            <Skeleton className="block h-[1em] w-[min(9ch,100%)] rounded-[var(--radius-sm)]" />
           </div>
-        ))}
+          <Skeleton className="mt-1 h-5 w-32 rounded-[var(--radius-sm)]" />
+        </div>
+        <div className={STATEMENT_SUMMARY_SECONDARY}>
+          {[0, 1, 2].map((index) => (
+            <div key={index} className="min-w-0">
+              <Skeleton className="h-5 w-24 max-w-full rounded-[var(--radius-sm)]" />
+              <Skeleton className="mt-1 h-6 w-16 max-w-full rounded-[var(--radius-sm)]" />
+              <Skeleton className="mt-1 h-5 w-28 max-w-full rounded-[var(--radius-sm)]" />
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -46,7 +57,7 @@ function LoanDetailStatsSkeleton() {
 
 function LoanDetailNextPaymentSkeleton() {
   return (
-    <div className="col-span-2 w-full min-w-0 rounded-[var(--radius-md)] border border-border bg-surface p-4 md:col-span-6 lg:col-span-12">
+    <div className="col-span-full min-w-0 border-b border-border pb-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <Skeleton className="h-6 w-36 rounded-[var(--radius-sm)]" />
@@ -157,8 +168,8 @@ export function LoanDetailPageSkeleton() {
     >
       <LoanDetailStatsSkeleton />
       <LoanDetailNextPaymentSkeleton />
-      <LoanDetailChartSkeleton />
       <LoanDetailTableSkeleton />
+      <LoanDetailChartSkeleton />
     </div>
   );
 }

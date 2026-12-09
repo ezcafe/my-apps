@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { FeatureStatementSummarySkeleton } from "@/components/feature-statement-summary";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -221,38 +222,17 @@ export function LoansInsightsDashboard() {
             />
           </div>
 
-          {!moreInsights ? (
-            <div className="col-span-2 grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-3 md:col-span-6 lg:col-span-12">
-              {(
-                [
-                  {
-                    title: "Combined payoff progress",
-                    hint: "Scheduled, paid, and projected principal across all loans",
-                  },
-                  {
-                    title: "Collateral LTV",
-                    hint: "Loan-to-value on loans with collateral",
-                  },
-                  {
-                    title: "Per-loan payoff",
-                    hint: "Progress bars for each active loan",
-                  },
-                ] as const
-              ).map(({ title, hint }) => (
-                <button
-                  key={title}
-                  type="button"
-                  onClick={() => setMoreInsights(true)}
-                  className="rounded-[var(--radius-md)] border border-border bg-surface px-4 py-3 text-left transition-colors duration-200 hover:bg-muted-surface fx-press"
-                >
-                  <span className="block text-sm font-medium text-foreground">
-                    {title}
-                  </span>
-                  <span className="mt-1 block text-sm text-muted">{hint}</span>
-                </button>
-              ))}
+            <div className="col-span-full border-t border-border pt-3">
+              <Button
+                variant="ghost"
+                className="text-accent!"
+                aria-expanded={moreInsights}
+                onClick={() => setMoreInsights(!moreInsights)}
+              >
+                {moreInsights ? "Show fewer insights" : "More insights"}
+              </Button>
             </div>
-          ) : (
+          {moreInsights ? (
             <LoansMoreInsights
               more={moreQuery.data}
               moreReady={moreQuery.isSuccess}
@@ -263,7 +243,7 @@ export function LoansInsightsDashboard() {
               rangeTo={applied.to}
               onDrilldown={setChartDrilldown}
             />
-          )}
+          ) : null}
         </section>
       ) : null}
 

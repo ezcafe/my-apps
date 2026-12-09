@@ -45,6 +45,19 @@ async function mockFinanceData(page: Page, firstInvestmentSummary: Promise<void>
           },
         };
         break;
+      case "InvestmentInstruments":
+        data = {
+          investmentInstruments: [{
+            id: instrumentId,
+            symbol: "VTI",
+            kind: "stocks",
+            currency: "VND",
+            contractSize: "1",
+            yahooSymbol: "VTI",
+            isActive: true,
+          }],
+        };
+        break;
       case "InvestmentHoldingsSnapshot":
         data = {
           investmentHoldingsSnapshot: [{ instrumentId, symbol: "VTI", name: "Total stock market", currency: "VND", quantity: 12, valueMinor: 456_000_000 }],
@@ -65,6 +78,12 @@ async function mockFinanceData(page: Page, firstInvestmentSummary: Promise<void>
             paidInterestMinor: 24_000_000,
           },
         };
+        break;
+      case "InvestmentInsightsMore":
+        data = { investmentInsightsMore: { realizedMinor: 5, unrealizedMinor: 3, maxDrawdownMinor: 0, closedCount: 1, winningClosedCount: 1, pnlBySymbol: [{ symbol: "VTI", label: "VTI", valueMinor: 5 }] } };
+        break;
+      case "LoansInsightsMore":
+        data = { loansInsightsMore: { remainingInterestMinor: 0, ltvPct: null, progress: [{ id: loan.id, name: loan.name, remainingMinor: loan.remainingMinor, percentComplete: 20 }], combinedChart: [] } };
         break;
       case "LoansList":
         data = { loans: [loan] };
@@ -168,7 +187,7 @@ for (const width of [320, 1280]) {
         localStorage.setItem("workspace_style", "quiet");
       }, theme);
       // Make SSR prefetch stale so the client reads these fixture responses.
-      await page.clock.setFixedTime(Date.now() + 120_000);
+      await page.clock.setFixedTime(Date.now() + 15 * 60_000);
       let releaseSummary!: () => void;
       const firstInvestmentSummary = new Promise<void>((resolve) => { releaseSummary = resolve; });
       await mockFinanceData(page, firstInvestmentSummary);
@@ -181,11 +200,11 @@ for (const width of [320, 1280]) {
       await expect(addActivity).toHaveAttribute("href", "/investments/new");
       await expect(addActivity.getByText("Add activity")).toBeVisible();
       await expectAccentAction(addActivity);
-      const loadingSummary = page.getByRole("status", { name: "Loading summary", exact: true });
+      const portfolioSummary = page.getByRole("region", { name: "Portfolio summary" });
+      const loadingSummary = portfolioSummary.getByRole("status", { name: "Loading summary", exact: true });
       await expect(loadingSummary).toBeVisible();
       const pendingSummaryHeight = await loadingSummary.evaluate((node) => node.getBoundingClientRect().height);
       releaseSummary();
-      const portfolioSummary = page.getByRole("region", { name: "Portfolio summary" });
       await expectLeadAmount(portfolioSummary, "Results", "Open notional");
       const liveSummaryHeight = await portfolioSummary.evaluate((node) => node.getBoundingClientRect().height);
       expect(Math.abs(pendingSummaryHeight - liveSummaryHeight)).toBeLessThanOrEqual(2);
@@ -194,6 +213,11 @@ for (const width of [320, 1280]) {
 
       await gotoAppPath(page, "/investments/insights");
       await expectLeadAmount(page.getByRole("region", { name: "Summary metrics" }), "Results", "Open notional");
+      const investmentMore = page.getByRole("button", { name: "More insights", exact: true });
+      await investmentMore.click();
+      await expect(page.getByRole("heading", { name: "Realized vs unrealized" })).toBeVisible();
+      await page.getByRole("button", { name: "Show fewer insights" }).click();
+      await expect(investmentMore).toHaveAttribute("aria-expanded", "false");
       await expectNoOverflow(page, width);
 
       await gotoAppPath(page, "/loans");
@@ -210,9 +234,17 @@ for (const width of [320, 1280]) {
 
       await gotoAppPath(page, "/loans/insights");
       await expectLeadAmount(page.getByRole("region", { name: "Summary metrics" }), "Remaining", "Monthly obligation");
+      const loansMore = page.getByRole("button", { name: "More insights", exact: true });
+      await loansMore.click();
+      await expect(page.getByRole("button", { name: "Show fewer insights" })).toHaveAttribute("aria-expanded", "true");
       await expectNoOverflow(page, width);
 
       await gotoAppPath(page, `/loans/${loan.id}`);
+      await expectLeadAmount(
+        page.getByRole("region", { name: "Loan summary" }),
+        "Remaining balance",
+        "Monthly payment",
+      );
       const schedule = page.getByRole("region", { name: "Payment schedule" });
       const paid = schedule.getByRole("radio", { name: "Paid", exact: true });
       await expect(schedule.getByText("Pending", { exact: true }).filter({ visible: true })).toBeVisible();
@@ -223,6 +255,198 @@ for (const width of [320, 1280]) {
       await expect(schedule.getByRole("status", { name: "Loading installments" })).toBeVisible();
       await expect(schedule.getByText("No ledger entry").filter({ visible: true })).toBeVisible();
       await expectNoOverflow(page, width);
+    });
+  }
+}
+
+for (const width of [320, 1280]) {
+  for (const theme of ["light", "dark"] as const) {
+    test(`Finance instruments at ${width}px in ${theme}`, async ({ page }) => {
+      test.skip(!hasAuthStorage(), "requires a signed-in workspace");
+      test.setTimeout(90_000);
+      await page.setViewportSize({ width, height: 850 });
+      await page.addInitScript((preference) => {
+        localStorage.setItem("workspace_theme", preference);
+        localStorage.setItem("workspace_style", "quiet");
+      }, theme);
+      await page.clock.setFixedTime(Date.now() + 15 * 60_000);
+      await mockFinanceData(page, Promise.resolve());
+
+      await gotoAppPath(page, "/investments/instruments");
+      const addInstrument = page.getByRole("link", { name: "Add instrument", exact: true }).first();
+      await expect(addInstrument.getByText("Add instrument")).toBeVisible();
+      await expectAccentAction(addInstrument);
+      await expect(page.getByRole("button", { name: "Refresh quotes" })).toBeVisible();
+      await expectNoOverflow(page, width);
+
+      await addInstrument.click();
+      await expect(page.getByRole("textbox", { name: "Symbol", exact: true })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Ledger defaults" })).toBeVisible();
+      await page.getByText("Quote settings", { exact: true }).click();
+      await expect(page.getByRole("textbox", { name: /^Yahoo symbol/ })).toBeVisible();
+      await expectNoOverflow(page, width);
+    });
+
+    test(`Finance entry at ${width}px in ${theme}`, async ({ page }) => {
+      test.skip(!hasAuthStorage(), "requires a signed-in workspace");
+      test.setTimeout(90_000);
+      await page.setViewportSize({ width, height: 850 });
+      await page.addInitScript((preference) => {
+        localStorage.setItem("workspace_theme", preference);
+        localStorage.setItem("workspace_style", "quiet");
+      }, theme);
+      await page.clock.setFixedTime(Date.now() + 15 * 60_000);
+      await mockFinanceData(page, Promise.resolve());
+
+      await gotoAppPath(page, "/investments/new");
+      await expect(page.getByText("Record trades and close open positions.", { exact: false })).toHaveCount(0);
+      await expect.poll(() => page.locator("html").evaluate((node) => node.classList.contains("dark"))).toBe(theme === "dark");
+      const activityType = page.getByRole("button", { name: /^Activity type:/ });
+      const activityForm = page.locator("form").filter({ has: activityType });
+      const activityRow = activityForm.locator("[data-entry-pickers]");
+      await expect(activityRow.locator(":scope > *")).toHaveCount(7);
+      await expect(activityRow.locator("legend")).toHaveCount(0);
+      await expect(activityType).toHaveText("trade");
+      if (width === 1280) {
+        await expect.poll(() => activityRow.locator(":scope > *").evaluateAll((fields) =>
+          new Set(fields.map((field) => field.getBoundingClientRect().top)).size,
+        )).toBe(1);
+      }
+      await expect(activityForm.getByRole("textbox").first()).toHaveAccessibleName("Open price");
+      await expect(async () => {
+        await activityType.click();
+        await expect(activityType).toHaveAccessibleName("Activity type: open", { timeout: 500 });
+      }).toPass({ timeout: 15_000 });
+      await activityType.click();
+      await expect(activityForm.getByRole("textbox").first()).toHaveAccessibleName("Close price");
+      await activityType.click();
+      await expect(activityType).toHaveAccessibleName("Activity type: trade");
+      const direction = activityRow.getByRole("button", { name: /^Direction:/ });
+      await direction.click();
+      await expect(direction).toHaveAccessibleName("Direction: sell");
+      const symbol = activityRow.getByRole("button", { name: /^Symbol:/ });
+      await symbol.click();
+      const symbolPicker = activityRow.getByRole("group", { name: "Symbol picker" });
+      await expect(symbolPicker).toHaveCSS("order", "9999");
+      await symbolPicker.getByRole("combobox", { name: "Search symbols" }).fill("vti");
+      await symbolPicker.getByRole("option", { name: "VTI", exact: true }).click();
+      await expect(symbol).toHaveText("VTI");
+
+      const activityDate = activityForm.getByRole("button", { name: "Activity date", exact: true });
+      const originalDate = await activityDate.innerText();
+      await activityDate.click();
+      const activityCalendar = activityRow.locator("+ [role=group]");
+      await expect(activityCalendar).toHaveAccessibleName("Activity date picker");
+      await expect(activityCalendar.getByRole("button", { name: "Previous month" })).toBeVisible();
+      await expectNoOverflow(page, width);
+      await activityCalendar.getByRole("button", { name: "Yesterday", exact: true }).click();
+      await expect(activityDate).not.toHaveText(originalDate);
+      await expect(activityDate).toBeFocused();
+      const notes = page.getByRole("textbox", { name: "Activity notes" });
+      const fee = activityForm.getByRole("textbox", { name: "Fee", exact: true });
+      await expect(notes).toBeHidden();
+      await expect(fee).toBeHidden();
+      await activityRow.getByRole("button", { name: "More", exact: true }).click();
+      await expect(fee).toBeVisible();
+      await fee.fill("25");
+      await notes.fill("Review after closing");
+      await activityRow.getByRole("button", { name: "More", exact: true }).click();
+      await activityRow.getByRole("button", { name: "More", exact: true }).click();
+      await expect(notes).toHaveValue("Review after closing");
+      await expect(fee).toHaveValue("25");
+      await expectNoOverflow(page, width);
+
+      await gotoAppPath(page, "/loans/new");
+      await expect(page.getByText("Set up a loan with balance, rate, and payment schedule.", { exact: true })).toHaveCount(0);
+      const principal = page.getByRole("textbox", { name: /^Principal/ });
+      await expect(page.locator("form").getByRole("textbox").first()).toHaveAccessibleName(/^Principal/);
+      await expect(async () => {
+        await principal.fill("");
+        await principal.fill("1m");
+        await principal.press("Tab");
+        await expect(principal).toHaveValue(/^1[,.]000[,.]000$/, { timeout: 500 });
+      }).toPass({ timeout: 15_000 });
+      await expectNoOverflow(page, width);
+
+      const loanRow = page.locator("[data-entry-pickers]");
+      await expect(loanRow.locator(":scope > *")).toHaveCount(5);
+      await expect(loanRow.locator("legend")).toHaveCount(0);
+      if (width === 1280) {
+        await expect.poll(() => loanRow.locator(":scope > *").evaluateAll((fields) =>
+          new Set(fields.map((field) => field.getBoundingClientRect().top)).size,
+        )).toBe(1);
+      }
+      const dueDay = loanRow.getByRole("textbox", { name: "Due day of month (1–28)" });
+      await expect(dueDay).toHaveValue("25");
+      await expect(loanRow.locator(":scope > *").nth(3)).toContainText("Due day");
+      await loanRow.getByRole("button", { name: "Start date" }).click();
+      const loanCalendar = loanRow.locator("+ [role=group]");
+      await expect(loanCalendar).toHaveAccessibleName("Start date picker");
+      await expectNoOverflow(page, width);
+      await loanRow.getByRole("button", { name: "More", exact: true }).click();
+      const loanMore = loanRow.locator("+ [role=group]");
+      await expect(loanMore).toHaveAccessibleName("More details");
+      await expect(loanMore.getByRole("group", { name: "Pay from account", exact: true })
+        .getByRole("button", { name: "No account", exact: true })).toBeVisible();
+      await expect(loanMore.getByRole("group", { name: "Category", exact: true })
+        .getByRole("button", { name: "No category", exact: true })).toBeVisible();
+      const customPayment = loanMore.getByRole("checkbox", { name: "Custom monthly payment" });
+      await loanMore.getByText("Custom monthly payment", { exact: true }).click();
+      await expect(customPayment).toBeChecked();
+      await expect(loanMore.getByRole("textbox", { name: /^Monthly payment/ })).toBeVisible();
+      await expectNoOverflow(page, width);
+
+      await gotoAppPath(page, `/loans/${loan.id}/edit`);
+      await expect(page.getByRole("textbox", { name: "Loan name" })).toHaveValue(loan.name);
+      await expectNoOverflow(page, width);
+    });
+  }
+}
+
+
+for (const width of [320, 1280]) {
+  for (const theme of ["light", "dark"] as const) {
+    test(`Finance settings and import at ${width}px in ${theme}`, async ({ page }) => {
+      test.skip(!hasAuthStorage(), "requires a signed-in workspace");
+      test.setTimeout(90_000);
+      await page.setViewportSize({ width, height: 850 });
+      await page.addInitScript((preference) => {
+        localStorage.setItem("workspace_theme", preference);
+        localStorage.setItem("workspace_style", "quiet");
+      }, theme);
+
+      await gotoAppPath(page, "/investments/settings");
+      await expect(page.getByRole("heading", { name: "Cash & ledger accounts" })).toBeVisible();
+      await expect.poll(() => page.locator("html").evaluate((node) => node.classList.contains("dark"))).toBe(theme === "dark");
+      await expectNoOverflow(page, width);
+      await page.getByRole("link", { name: "Import statement", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "Choose a platform" })).toBeVisible();
+      await page.getByRole("button", { name: /^Auto-detect/ }).click();
+      await expect(page.getByLabel("Statement file")).toBeVisible();
+      await page.getByText("Paste statement instead", { exact: true }).click();
+      await expect(page.getByLabel("Statement contents")).toBeVisible();
+      await expectNoOverflow(page, width);
+
+      await gotoAppPath(page, "/investments/settings/import");
+      await expect(page.getByRole("heading", { name: "Choose a platform" })).toBeVisible();
+      await expectNoOverflow(page, width);
+
+      await gotoAppPath(page, "/loans/settings");
+      await expect(page.getByRole("heading", { name: "Payment reminders" })).toBeVisible();
+      await expectNoOverflow(page, width);
+      await page.getByRole("link", { name: "Import all", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "Import all data", level: 1 })).toHaveCount(1);
+      await expect(page.getByLabel("ZIP file")).toBeVisible();
+      await expectNoOverflow(page, width);
+
+      for (const kind of ["loans", "installments"]) {
+        await gotoAppPath(page, `/loans/import/${kind}`);
+        await expect(page.getByRole("heading", { name: `Import ${kind}`, level: 1 })).toHaveCount(1);
+        await expect(page.getByLabel("CSV file")).toBeVisible();
+        await page.getByText("CSV columns", { exact: true }).click();
+        await expect(page.getByText(/principalMinor,/)).toBeVisible();
+        await expectNoOverflow(page, width);
+      }
     });
   }
 }

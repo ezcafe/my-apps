@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useNotify } from "@/components/notification-provider";
+import { FINANCE_FORM_LAYOUT, FINANCE_FORM_SECTION } from "@/components/finance-page-layout";
+import { MONEY_FILE_INPUT } from "@/lib/money-record-styles";
 import { ImportWizardStepProgress } from "@/components/import-wizard-step-progress";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
@@ -49,6 +51,7 @@ export function FeatureCsvImportWizard({
   commitPath,
   exportHref,
   fieldKeys,
+  finance = false,
 }: {
   appLabel: string;
   kind: string;
@@ -58,8 +61,12 @@ export function FeatureCsvImportWizard({
   commitPath: string;
   exportHref: string;
   fieldKeys: string[];
+  finance?: boolean;
 }) {
   const notify = useNotify();
+  const stepLayout = finance
+    ? FINANCE_FORM_SECTION
+    : "space-y-4 rounded-[var(--radius-md)] border border-border bg-surface p-5";
   const [step, setStep] = useState<WizardStep>("upload");
   const [busy, setBusy] = useState<string | null>(null);
   const [fileName, setFileName] = useState("");
@@ -150,24 +157,27 @@ export function FeatureCsvImportWizard({
   };
 
   return (
-    <div className={cn(SHELL_FULL_SPAN, "min-w-0 space-y-6")}>
+    <div className={cn(SHELL_FULL_SPAN, finance ? FINANCE_FORM_LAYOUT : "min-w-0 space-y-6")}>
       <div className="space-y-1">
+        {!finance ? (
+          <>
+            <p className="text-sm text-muted">
+              <Link
+                href={settingsHref}
+                className="font-medium text-accent underline-offset-2 hover:underline"
+              >
+                {appLabel} settings
+              </Link>
+              {" / "}
+              Import {kindLabel}
+            </p>
+            <h1 className="text-xl font-semibold text-foreground">
+              Import {kindLabel}
+            </h1>
+          </>
+        ) : null}
         <p className="text-sm text-muted">
-          <Link
-            href={settingsHref}
-            className="font-medium text-accent underline-offset-2 hover:underline"
-          >
-            {appLabel} settings
-          </Link>
-          {" / "}
-          Import {kindLabel}
-        </p>
-        <h1 className="text-xl font-semibold text-foreground">
-          Import {kindLabel}
-        </h1>
-        <p className="text-sm text-muted">
-          Use a CSV exported from this app, or one with these headers:{" "}
-          {fieldKeys.join(", ")}.{" "}
+          {finance ? "Use a CSV exported from this app." : `Use a CSV exported from this app, or one with these headers: ${fieldKeys.join(", ")}.`}{" "}
           <a
             href={exportHref}
             className="font-medium text-accent underline-offset-2 hover:underline"
@@ -175,6 +185,12 @@ export function FeatureCsvImportWizard({
             Download current CSV
           </a>
         </p>
+        {finance ? (
+          <details className="text-sm text-muted">
+            <summary className="w-fit cursor-pointer py-2 text-accent">CSV columns</summary>
+            <p className="break-words">{fieldKeys.join(", ")}</p>
+          </details>
+        ) : null}
       </div>
 
       <ImportWizardStepProgress
@@ -190,10 +206,11 @@ export function FeatureCsvImportWizard({
       ) : null}
 
       {step === "upload" ? (
-        <div className="space-y-4 rounded-[var(--radius-md)] border border-border bg-surface p-5">
+        <div className={stepLayout}>
           <Field label="CSV file">
             <Input
               type="file"
+              className={finance ? MONEY_FILE_INPUT : undefined}
               accept=".csv,text/csv"
               disabled={busy !== null}
               onChange={(e) => {
@@ -211,12 +228,12 @@ export function FeatureCsvImportWizard({
       ) : null}
 
       {step === "preview" ? (
-        <div className="space-y-4 rounded-[var(--radius-md)] border border-border bg-surface p-5">
+        <div className={stepLayout}>
           <p className="text-sm text-foreground">
             Preview ready for <strong>{rowCount}</strong> row(s)
             {fileName ? ` from ${fileName}` : ""}.
           </p>
-          <div className="overflow-x-auto rounded-[var(--radius-sm)] border border-border">
+          <div className={cn("overflow-x-auto border border-border", !finance && "rounded-[var(--radius-sm)]")}>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -253,7 +270,7 @@ export function FeatureCsvImportWizard({
       ) : null}
 
       {step === "done" ? (
-        <div className="space-y-4 rounded-[var(--radius-md)] border border-border bg-surface p-5">
+        <div className={stepLayout}>
           <p className="text-sm text-foreground">
             Imported <strong>{imported}</strong> row(s).
           </p>

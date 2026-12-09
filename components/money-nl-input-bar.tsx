@@ -4,20 +4,15 @@
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { moneyCompactChipCls, moneyKeypadButtonCls } from "@/lib/money-quick-pick-chip-cls";
 import { MoneyRowPicker, type MoneyRowPickerProps } from "@/components/money-row-picker";
+import { MoneyCyclePill } from "@/components/money-cycle-pill";
+import { MoneyEntryCalendar } from "@/components/money-entry-calendar";
 import { MoneyPickerLabel } from "@/components/money-picker-panel";
 import { MoneyFilterChevron, moneyFilterPillCls, moneyFilterTrayCls, moneyFilterTrayHeaderCls } from "@/components/money-filter-chrome";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { parseMoneyEntryAmount } from "@/lib/money-entry-amount";
 import { formatMinor, getCurrencySymbol, parseMajorToMinor } from "@/lib/format-money";
-import {
-  addCalendarMonths,
-  CALENDAR_WEEKDAY_LABELS,
-  calendarMonthCells,
-  formatDateDDMMYYYY,
-  parseLocalDateString,
-  toLocalDateString,
-} from "@/lib/money-date-calendar";
+import { formatDateDDMMYYYY } from "@/lib/money-date-calendar";
 import type { MoneyFormKind } from "@/lib/money-form-kind-defaults";
 import {
   suggestMatchesByName,
@@ -44,19 +39,6 @@ const toolbarButtonCls = "h-11";
 const KIND_CYCLE: readonly MoneyFormKind[] = ["expense", "income", "transfer"];
 
 type ActivePanel = "keypad" | "category" | "account" | "date" | "more" | null;
-
-function monthTitle(year: number, monthIndex: number): string {
-  return new Intl.DateTimeFormat(undefined, {
-    month: "long",
-    year: "numeric",
-  }).format(new Date(year, monthIndex, 1));
-}
-
-function yesterdayIsoDate(): string {
-  const d = new Date();
-  d.setDate(d.getDate() - 1);
-  return toLocalDateString(d);
-}
 
 export type MoneyNLInputBarCategoryOption = {
   id: string;
@@ -163,17 +145,6 @@ export function MoneyNLInputBar({
 
   const effectiveDate = dateValue || dateLabel;
   const formattedDate = formatDateDDMMYYYY(effectiveDate);
-  const parsedDate = parseLocalDateString(effectiveDate) ?? new Date();
-  const [calendarView, setCalendarView] = useState(() => ({
-    year: parsedDate.getFullYear(),
-    monthIndex: parsedDate.getMonth(),
-  }));
-
-  const calendarCells = useMemo(
-    () => calendarMonthCells(calendarView.year, calendarView.monthIndex),
-    [calendarView.year, calendarView.monthIndex],
-  );
-
   useEffect(() => {
     if (hideInput) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -279,18 +250,15 @@ export function MoneyNLInputBar({
       </div> : null}
 
       <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
+        <MoneyCyclePill
+          label="Transaction kind"
+          value={kind}
           onClick={cycleKind}
           className={cn(
-            pillCls,
             kind === "income" && "border-signal-surplus/40 text-signal-surplus",
             kind === "expense" && "border-border",
           )}
-          aria-label={`Transaction kind: ${kind}`}
-        >
-          <span className="capitalize">{kind}</span>
-        </button>
+        />
 
         {!statementEntry ? <button
           type="button"
@@ -344,13 +312,7 @@ export function MoneyNLInputBar({
 
         <button
           type="button"
-          onClick={() => {
-            if (activePanel !== "date") {
-              const d = parseLocalDateString(effectiveDate) ?? new Date();
-              setCalendarView({ year: d.getFullYear(), monthIndex: d.getMonth() });
-            }
-            togglePanel("date");
-          }}
+          onClick={() => togglePanel("date")}
           aria-expanded={activePanel === "date"}
           aria-label={`Date: ${formattedDate}`}
           className={moneyCompactChipCls(activePanel === "date")}
@@ -452,98 +414,12 @@ export function MoneyNLInputBar({
         </div>
       ) : null}
 
-      {activePanel === "date" ? (
-        <div
-          className="space-y-2.5 rounded-[var(--radius-sm)] border border-border bg-muted-surface/50 p-3"
-          role="group"
-          aria-label="Date picker"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  onChangeDate(toLocalDateString(new Date()));
-                  changePanel(null);
-                }}
-                className={cn(moneyKeypadButtonCls(effectiveDate === toLocalDateString(new Date())), toolbarButtonCls, "px-2.5")}
-              >
-                Today
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onChangeDate(yesterdayIsoDate());
-                  changePanel(null);
-                }}
-                className={cn(moneyKeypadButtonCls(effectiveDate === yesterdayIsoDate()), toolbarButtonCls, "px-2.5")}
-              >
-                Yesterday
-              </button>
-            </div>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() =>
-                  setCalendarView((v) =>
-                    addCalendarMonths(v.year, v.monthIndex, -1),
-                  )
-                }
-                aria-label="Previous month"
-                className={cn(moneyKeypadButtonCls(), toolbarButtonCls, "w-11")}
-              >
-                ‹
-              </button>
-              <span className="min-w-28 text-center text-sm font-medium text-foreground">
-                {monthTitle(calendarView.year, calendarView.monthIndex)}
-              </span>
-              <button
-                type="button"
-                onClick={() =>
-                  setCalendarView((v) =>
-                    addCalendarMonths(v.year, v.monthIndex, 1),
-                  )
-                }
-                aria-label="Next month"
-                className={cn(moneyKeypadButtonCls(), toolbarButtonCls, "w-11")}
-              >
-                ›
-              </button>
-            </div>
-          </div>
-          <div className="grid grid-cols-7 gap-1 text-center text-sm font-medium text-muted">
-            {CALENDAR_WEEKDAY_LABELS.map((wd) => (
-              <span key={wd} className="py-0.5">
-                {wd}
-              </span>
-            ))}
-          </div>
-          <div className="grid grid-cols-7 gap-1">
-            {calendarCells.map((cell) => {
-              const selected = cell.date === effectiveDate;
-              const dayNum = Number(cell.date.slice(8, 10));
-              return (
-                <button
-                  key={cell.date}
-                  type="button"
-                  onClick={() => {
-                    onChangeDate(cell.date);
-                    changePanel(null);
-                  }}
-                  aria-label={formatDateDDMMYYYY(cell.date)}
-                  aria-pressed={selected}
-                  className={cn(
-                    moneyKeypadButtonCls(selected),
-                    !cell.inMonth && !selected && "text-muted",
-                  )}
-                >
-                  {dayNum}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ) : null}
+      {activePanel === "date" && (
+        <MoneyEntryCalendar value={effectiveDate} onSelect={(date) => {
+          onChangeDate(date);
+          changePanel(null);
+        }} />
+      )}
 
       {moreOpen && moreDetails != null ? (
         <div id={moreDetailsId} role="group" aria-label="More details" className={moneyFilterTrayCls}>

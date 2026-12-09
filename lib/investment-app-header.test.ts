@@ -36,7 +36,7 @@ describe("resolveInvestmentAppHeader", () => {
       resolveInvestmentAppHeader("/investments/instruments").cta,
       {
         href: "/investments/instruments/new",
-        label: "Create instrument",
+        label: "Add instrument",
       },
     );
     assert.deepEqual(

@@ -1,11 +1,11 @@
 import dynamic from "next/dynamic";
-import { MoneyListSkeleton } from "@/components/money-feedback";
+import { InvestmentInstrumentsSkeleton } from "@/components/investment-instruments-skeleton";
 import { SHELL_FULL_SPAN } from "@/lib/shell-layout";
 
 function InstrumentsPageSkeleton() {
   return (
     <section className={`${SHELL_FULL_SPAN} w-full`}>
-      <MoneyListSkeleton variant="loansTable" />
+      <InvestmentInstrumentsSkeleton />
     </section>
   );
 }

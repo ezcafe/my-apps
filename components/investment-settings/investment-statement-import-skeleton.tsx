@@ -1,3 +1,4 @@
+import { FINANCE_ROW_LIST } from "@/components/finance-page-layout";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/cn";
 import { SHELL_FULL_SPAN } from "@/lib/shell-layout";
@@ -14,7 +15,7 @@ export function InvestmentStatementImportSkeleton({
 }) {
   return (
     <div
-      className={cn(SHELL_FULL_SPAN, "min-w-0", className)}
+      className={cn(SHELL_FULL_SPAN, "w-full max-w-4xl min-w-0", className)}
       aria-busy="true"
       aria-live="polite"
       aria-label="Loading statement import wizard"
@@ -29,23 +30,23 @@ export function InvestmentStatementImportSkeleton({
         <MoneyQuickPickGroupSkeleton widths={[...IMPORT_STEP_WIDTHS]} />
       </nav>
 
-      <div className="mt-8">
-        <Skeleton className="h-4 w-44 rounded-[var(--radius-sm)]" />
-        <Skeleton className="mt-1 h-4 w-80 max-w-full rounded-[var(--radius-sm)]" />
+      <div className="mt-8 max-w-2xl">
+        <Skeleton className="h-7 w-44 rounded-[var(--radius-sm)]" />
+        <Skeleton className="mt-1 h-5 w-80 max-w-full rounded-[var(--radius-sm)]" />
         <ul
-          className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-px overflow-hidden rounded-[var(--radius-md)] bg-border shadow-[var(--shadow-sm)]"
+          className={cn("mt-4", FINANCE_ROW_LIST)}
           aria-hidden
         >
           {Array.from({ length: PLATFORM_COUNT }, (_, i) => (
             <li
               key={`import-platform-${i}`}
-              className="flex min-w-0 flex-col gap-2 bg-surface px-4 py-5"
+              className="flex min-w-0 items-center justify-between gap-3 py-3"
             >
-              <div className="flex w-full items-center justify-between">
-                <Skeleton className="h-4 w-24 rounded-[var(--radius-sm)]" />
-                <Skeleton className="h-4 w-14 rounded-[var(--radius-sm)]" />
+              <div className="min-w-0">
+                <Skeleton className="h-5 w-24 rounded-[var(--radius-sm)]" />
+                <Skeleton className="mt-1 h-5 w-64 max-w-full rounded-[var(--radius-sm)]" />
               </div>
-              <Skeleton className="h-3 w-48 max-w-full rounded-[var(--radius-sm)]" />
+              <Skeleton className="size-5 shrink-0 rounded-[var(--radius-sm)]" />
             </li>
           ))}
         </ul>

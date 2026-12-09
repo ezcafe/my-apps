@@ -516,7 +516,9 @@ export function MoneyUsageQuickPick({ inlineChips, rowPicker, rowPickerAppearanc
       <fieldset className={cn("grid min-w-0 gap-1.5 text-sm", props.className)}>
         {!props.hideLegend && <legend className="text-muted">{props.legend}{props.required && <span aria-hidden> *</span>}</legend>}
         <MoneyRowPicker kind={rowPicker} label={props.ariaLabel} rows={rows} appearance={rowPickerAppearance}
-          selectedId={props.selectedId} onSelect={props.onSelect} emptyMessage={props.emptyMessage} />
+          trigger={props.hideLegend && !props.selectedId ? props.legend : undefined}
+          selectedId={props.selectedId} onSelect={props.onSelect} emptyMessage={props.emptyMessage}
+          alwaysSearch={rowPickerAppearance === "filter"} searchPlaceholder={props.searchPlaceholder} />
       </fieldset>
     );
   }

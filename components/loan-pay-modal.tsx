@@ -193,6 +193,8 @@ export function LoanPayModal({
           </InputGroup>
         </Field>
         <MoneyUsageQuickPick
+          rowPicker="account"
+          rowPickerAppearance="filter"
           legend="Account"
           ariaLabel="Account"
           items={accountQuickItems}
@@ -202,6 +204,8 @@ export function LoanPayModal({
           emptyMessage="No accounts yet."
         />
         <MoneyUsageQuickPick
+          rowPicker="category"
+          rowPickerAppearance="filter"
           legend="Category"
           ariaLabel="Category"
           items={categoryQuickItems}

@@ -14,7 +14,7 @@ describe("Task 2 — Investments Insights adapted duo", () => {
     const src = dashSrc();
     const atfStart = src.indexOf('aria-label="Insights dashboard"');
     assert.ok(atfStart >= 0, "insights dashboard section present");
-    const moreTeasers = src.indexOf("data-insights-more-teasers", atfStart);
+    const moreTeasers = src.indexOf("More insights", atfStart);
     const atf = src.slice(
       atfStart,
       moreTeasers > atfStart ? moreTeasers : atfStart + 2500,

@@ -1,5 +1,8 @@
 "use client";
 
+import { FINANCE_FORM_LAYOUT, FINANCE_FORM_SECTION, FINANCE_ROW_LIST } from "@/components/finance-page-layout";
+import { Textarea } from "@/components/ui/textarea";
+import { MONEY_FILE_INPUT } from "@/lib/money-record-styles";
 import Link from "next/link";
 import { useId, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -59,25 +62,21 @@ const STEP_META: Record<WizardStep, { title: string; hint: string }> = {
 const PLATFORMS: Array<{
   id: StatementPlatform | "auto";
   name: string;
-  badge: string;
   description: string;
 }> = [
   {
     id: "auto",
     name: "Auto-detect",
-    badge: "Recommended",
     description: "Detects cTrader or Binance automatically from file structure.",
   },
   {
     id: "ctrader",
     name: "cTrader",
-    badge: "HTML",
     description: "cTrader monthly, daily, or custom period HTML statements (IC Markets, Pepperstone, etc.).",
   },
   {
     id: "binance",
     name: "Binance",
-    badge: "CSV",
     description: "Binance Spot trade history, Futures trades, and transaction records.",
   },
 ];
@@ -266,7 +265,7 @@ export function InvestmentStatementImportWizard() {
   const selectedPlatformObj = PLATFORMS.find((p) => p.id === selectedPlatform);
 
   return (
-    <div className={cn(SHELL_FULL_SPAN, "min-w-0")}>
+    <div className={cn(SHELL_FULL_SPAN, "w-full max-w-4xl min-w-0")}>
       <ImportProgress current={step} onStepClick={goToStep} />
 
       {error ? (
@@ -275,14 +274,14 @@ export function InvestmentStatementImportWizard() {
 
       {/* STEP 1: PLATFORM SELECTION */}
       {step === "platform" ? (
-        <div className="mt-8">
-          <h3 className="text-sm font-medium text-foreground">Select statement platform</h3>
+        <section className="mt-8 max-w-2xl" aria-labelledby="statement-platform-heading">
+          <h2 id="statement-platform-heading" className="text-lg font-medium">Choose a platform</h2>
           <p className="mt-1 text-sm text-muted">
-            Choose your trading platform or leave on Auto-detect to inspect the file headers.
+            Auto-detect identifies the platform from your statement.
           </p>
           <ul
             role="list"
-            className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-px overflow-hidden rounded-[var(--radius-md)] bg-border shadow-[var(--shadow-sm)]"
+            className={cn("mt-4", FINANCE_ROW_LIST)}
             aria-label="Statement platforms"
           >
             {PLATFORMS.map((p) => {
@@ -296,35 +295,28 @@ export function InvestmentStatementImportWizard() {
                       setStep("upload");
                     }}
                     className={cn(
-                      "relative flex w-full flex-col items-start gap-1 bg-surface px-4 py-5 text-left transition-colors duration-200 hover:bg-[color-mix(in_oklab,var(--foreground)_5%,transparent)] focus:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-foreground",
-                      isSelected && "ring-1 ring-inset ring-accent",
+                      "flex w-full min-w-0 items-center justify-between gap-3 py-3 text-left transition-colors hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring fx-press",
+                      isSelected && "text-accent",
                     )}
                   >
-                    <div className="flex w-full items-center justify-between gap-2">
-                      <span className="min-w-0 text-sm font-semibold text-foreground">
-                        {p.name}
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        <span className="rounded-[var(--radius-sm)] bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                          {p.badge}
-                        </span>
-                        <ImportTypeChevron />
-                      </div>
+                    <div className="min-w-0">
+                      <span className="text-sm font-medium">{p.name}</span>
+                      <p className="mt-1 text-sm text-muted">{p.description}</p>
                     </div>
-                    <p className="text-xs text-muted line-clamp-2">{p.description}</p>
+                    <ImportTypeChevron />
                   </button>
                 </li>
               );
             })}
           </ul>
-        </div>
+        </section>
       ) : null}
 
       {/* STEP 2: UPLOAD FILE */}
       {step === "upload" ? (
-        <div className="mt-8 space-y-6">
+        <div className={cn("mt-8", FINANCE_FORM_LAYOUT)}>
           <div>
-            <h3 className="text-sm font-medium text-foreground">Upload statement file</h3>
+            <h2 className="text-lg font-medium">Upload a statement</h2>
             <p className="mt-1 text-sm text-muted">
               Platform: <span className="font-medium text-foreground">{selectedPlatformObj?.name ?? "Auto-detect"}</span>. File must be .html, .htm, .csv, or text export.
             </p>
@@ -335,7 +327,7 @@ export function InvestmentStatementImportWizard() {
               id={fileInputId}
               type="file"
               accept=".html,.htm,.csv,.txt"
-              className="cursor-pointer file:mr-3 file:cursor-pointer"
+              className={MONEY_FILE_INPUT}
               disabled={loading}
               onChange={(e) => void handleFileChange(e.target.files)}
             />
@@ -347,18 +339,21 @@ export function InvestmentStatementImportWizard() {
             </p>
           ) : null}
 
-          <Field label="Or paste statement contents (optional)">
-            <textarea
-              rows={4}
-              value={fileContent}
-              onChange={(e) => {
-                setFileContent(e.target.value);
-                setFileName("pasted-statement.txt");
-              }}
-              placeholder="Paste raw HTML or CSV contents here…"
-              className="w-full rounded-[var(--radius-sm)] border border-border bg-background px-3 py-2 font-mono text-xs text-foreground placeholder:text-muted focus:border-primary focus:outline-hidden"
-            />
-          </Field>
+          <details className={FINANCE_FORM_SECTION}>
+            <summary className="w-fit cursor-pointer text-sm text-accent">Paste statement instead</summary>
+            <Field label="Statement contents" className="mt-2">
+              <Textarea
+                rows={4}
+                value={fileContent}
+                onChange={(e) => {
+                  setFileContent(e.target.value);
+                  setFileName("pasted-statement.txt");
+                }}
+                placeholder="Paste raw HTML or CSV contents here…"
+                className="font-mono"
+              />
+            </Field>
+          </details>
 
           <div className="flex items-center justify-between pt-2">
             <Button type="button" variant="ghost" onClick={() => setStep("platform")}>
@@ -370,7 +365,7 @@ export function InvestmentStatementImportWizard() {
               disabled={!fileContent.trim() || loading}
               onClick={() => void handlePreview()}
             >
-              {loading ? "Parsing statement…" : "Preview Statement"}
+              {loading ? "Parsing statement…" : "Preview statement"}
             </Button>
           </div>
         </div>
@@ -388,7 +383,7 @@ export function InvestmentStatementImportWizard() {
           </MoneyStatusStrip>
 
           {/* Account Target and Options Card */}
-          <div className="rounded-[var(--radius-md)] border border-border bg-background p-6">
+          <div className="border-t border-border pt-5">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <span className="rounded-[var(--radius-sm)] bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
@@ -405,19 +400,19 @@ export function InvestmentStatementImportWizard() {
 
               {/* KPI chips */}
               <div className="flex flex-wrap gap-2 text-xs">
-                <div className="rounded-[var(--radius-sm)] border border-border bg-muted/20 px-3 py-2">
+                <div className="border-t border-border py-2">
                   <div className="text-muted">Closed Trades</div>
                   <div className="text-sm font-semibold tabular-nums text-foreground">
                     {previewData.parseResult.summary.totalTrades}
                   </div>
                 </div>
-                <div className="rounded-[var(--radius-sm)] border border-border bg-muted/20 px-3 py-2">
+                <div className="border-t border-border py-2">
                   <div className="text-muted">Open Positions</div>
                   <div className="text-sm font-semibold tabular-nums text-foreground">
                     {previewData.parseResult.summary.totalPositions}
                   </div>
                 </div>
-                <div className="rounded-[var(--radius-sm)] border border-border bg-muted/20 px-3 py-2">
+                <div className="border-t border-border py-2">
                   <div className="text-muted">Net P&L</div>
                   <div
                     className={`text-sm font-semibold tabular-nums ${
@@ -518,7 +513,7 @@ export function InvestmentStatementImportWizard() {
 
             {/* Closed Trades Table */}
             {activeTab === "trades" && (
-              <div className="max-h-96 overflow-auto rounded-[var(--radius-md)] border border-border bg-background">
+              <div className="max-h-96 overflow-auto border-y border-border">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -600,7 +595,7 @@ export function InvestmentStatementImportWizard() {
 
             {/* Open Positions Table */}
             {activeTab === "positions" && (
-              <div className="max-h-96 overflow-auto rounded-[var(--radius-md)] border border-border bg-background">
+              <div className="max-h-96 overflow-auto border-y border-border">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -672,7 +667,7 @@ export function InvestmentStatementImportWizard() {
 
             {/* Cash Moves Table */}
             {activeTab === "cash" && (
-              <div className="max-h-96 overflow-auto rounded-[var(--radius-md)] border border-border bg-background">
+              <div className="max-h-96 overflow-auto border-y border-border">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -712,7 +707,7 @@ export function InvestmentStatementImportWizard() {
 
             {/* Symbols Table */}
             {activeTab === "symbols" && (
-              <div className="max-h-96 overflow-auto rounded-[var(--radius-md)] border border-border bg-background">
+              <div className="max-h-96 overflow-auto border-y border-border">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -775,7 +770,7 @@ export function InvestmentStatementImportWizard() {
 
       {/* STEP 4: SUCCESS */}
       {step === "success" && importResult ? (
-        <div className="mt-8 rounded-[var(--radius-md)] border border-border bg-background p-8 text-center space-y-6">
+        <div className="mt-8 space-y-6 border-t border-border py-6">
           <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
             <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
@@ -790,19 +785,19 @@ export function InvestmentStatementImportWizard() {
           </div>
 
           <div className="mx-auto grid max-w-md grid-cols-3 gap-3">
-            <div className="rounded-[var(--radius-sm)] border border-border bg-muted/20 p-3">
+            <div className="border-t border-border py-3">
               <div className="text-xs text-muted">Closed Trades</div>
               <div className="mt-1 text-lg font-bold tabular-nums text-foreground">
                 {importResult.importedTradesCount}
               </div>
             </div>
-            <div className="rounded-[var(--radius-sm)] border border-border bg-muted/20 p-3">
+            <div className="border-t border-border py-3">
               <div className="text-xs text-muted">Open Positions</div>
               <div className="mt-1 text-lg font-bold tabular-nums text-foreground">
                 {importResult.importedPositionsCount}
               </div>
             </div>
-            <div className="rounded-[var(--radius-sm)] border border-border bg-muted/20 p-3">
+            <div className="border-t border-border py-3">
               <div className="text-xs text-muted">New Instruments</div>
               <div className="mt-1 text-lg font-bold tabular-nums text-foreground">
                 {importResult.createdInstrumentsCount}

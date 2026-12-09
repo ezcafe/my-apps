@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MoneyAmountField } from "@/components/money-amount-field";
+import { FINANCE_ENTRY_LAYOUT } from "@/components/finance-entry-layout";
 import {
   MoneyCategoryField,
   MoneyMultiCategoryField,
@@ -108,10 +109,7 @@ describe("MoneyMultiCategoryField", () => {
 
 describe("money form auto-fit grids", () => {
   it("keeps transaction form fields in a single column", () => {
-    const files = [
-      "components/money-transaction-form.tsx",
-      "components/money-dashboard-skeleton.tsx",
-    ];
+    const files = ["components/money-transaction-form.tsx"];
     for (const rel of files) {
       const src = readFileSync(resolve(process.cwd(), rel), "utf8");
       assert.match(
@@ -129,5 +127,15 @@ describe("money form auto-fit grids", () => {
       /<form[^>]*className="grid min-w-0 gap-6"/,
       "components/transaction-edit-form.tsx should use a single-column grid",
     );
+  });
+
+  it("keeps the investment activity form and placeholder in one column", () => {
+    assert.match(FINANCE_ENTRY_LAYOUT, /\bgrid-cols-1\b/);
+    for (const rel of [
+      "components/investment-open-close-form.tsx",
+      "components/money-dashboard-skeleton.tsx",
+    ]) {
+      assert.match(readFileSync(resolve(process.cwd(), rel), "utf8"), /className=\{FINANCE_ENTRY_LAYOUT\}/);
+    }
   });
 });

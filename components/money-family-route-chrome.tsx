@@ -83,7 +83,7 @@ function MoneyFamilySectionHeading({
             <DefaultCtaLink
               href={vm.ctaLink.href}
               label={vm.ctaLink.label}
-              quiet={/^\/(investments|loans)\/?$/.test(pathname)}
+              quiet={/^\/(investments(?:\/instruments)?|loans)\/?$/.test(pathname)}
             />
           )
         : null;

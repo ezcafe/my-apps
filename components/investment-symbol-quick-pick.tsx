@@ -5,6 +5,7 @@ import {
   InstrumentCurrencyChips,
   InstrumentKindChips,
 } from "@/components/instrument-kind-currency-chips";
+import { MoneyRowPicker } from "@/components/money-row-picker";
 import { MoneyUsageQuickPick } from "@/components/money-usage-quick-pick";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -41,6 +42,9 @@ export function InvestmentSymbolQuickPick({
   onNewCurrency,
   createExtras,
   inlineChips,
+  filterPicker,
+  pickerOpen,
+  onPickerOpenChange,
   emptyMessage = "No symbols yet.",
 }: {
   instruments: readonly InvestmentInstrument[];
@@ -57,6 +61,9 @@ export function InvestmentSymbolQuickPick({
   onNewCurrency: (value: string) => void;
   createExtras?: ReactNode;
   inlineChips?: boolean;
+  filterPicker?: boolean;
+  pickerOpen?: boolean;
+  onPickerOpenChange?: (open: boolean) => void;
   emptyMessage?: string;
 }) {
   const items = useMemo(
@@ -68,6 +75,66 @@ export function InvestmentSymbolQuickPick({
     [instruments],
   );
   const pickerValue = createNew ? CREATE_SYMBOL_ID : selectedId;
+
+  const createFields = createNew ? (
+    <>
+      <InstrumentKindChips
+        value={newKind}
+        onChange={(kind) => {
+          onNewKind(kind);
+          onNewContractSize(defaultContractSize(kind, newSymbol));
+        }}
+      />
+      <Field label="Symbol" required>
+        <Input
+          value={newSymbol}
+          onChange={(e) => {
+            onNewSymbol(e.target.value);
+            onNewContractSize(defaultContractSize(newKind, e.target.value));
+          }}
+          autoComplete="off"
+        />
+      </Field>
+      <Field
+        label="Contract size"
+        hint="Stored on the instrument. Used for P&L; not entered per trade."
+        required
+      >
+        <Input
+          inputMode="decimal"
+          value={newContractSize}
+          onChange={(e) => onNewContractSize(e.target.value)}
+        />
+      </Field>
+      <InstrumentCurrencyChips value={newCurrency} onChange={onNewCurrency} />
+      {createExtras}
+    </>
+  ) : null;
+
+  if (filterPicker) {
+    const symbol = [...items, PINNED_CREATE].find((item) => item.id === pickerValue)?.label ?? "Select symbol";
+    return (
+      <>
+        <MoneyRowPicker
+          kind="account"
+          label="Symbol"
+          compact
+          appearance="filter"
+          alwaysSearch
+          trigger={symbol}
+          triggerLabel={`Symbol: ${symbol}`}
+          searchPlaceholder="Search symbols…"
+          open={pickerOpen}
+          onOpenChange={onPickerOpenChange}
+          rows={[...items, PINNED_CREATE]}
+          selectedId={pickerValue}
+          onSelect={onSelect}
+          emptyMessage={emptyMessage}
+        />
+        {createFields && <div className="order-last grid min-w-0 basis-full gap-4">{createFields}</div>}
+      </>
+    );
+  }
 
   return (
     <div className="grid min-w-0 gap-4">
@@ -84,40 +151,7 @@ export function InvestmentSymbolQuickPick({
         pinnedItems={[PINNED_CREATE]}
         emptyMessage={emptyMessage}
       />
-      {createNew ? (
-        <>
-          <InstrumentKindChips
-            value={newKind}
-            onChange={(kind) => {
-              onNewKind(kind);
-              onNewContractSize(defaultContractSize(kind, newSymbol));
-            }}
-          />
-          <Field label="Symbol" required>
-            <Input
-              value={newSymbol}
-              onChange={(e) => {
-                onNewSymbol(e.target.value);
-                onNewContractSize(defaultContractSize(newKind, e.target.value));
-              }}
-              autoComplete="off"
-            />
-          </Field>
-          <Field
-            label="Contract size"
-            hint="Stored on the instrument. Used for P&L; not entered per trade."
-            required
-          >
-            <Input
-              inputMode="decimal"
-              value={newContractSize}
-              onChange={(e) => onNewContractSize(e.target.value)}
-            />
-          </Field>
-          <InstrumentCurrencyChips value={newCurrency} onChange={onNewCurrency} />
-          {createExtras}
-        </>
-      ) : null}
+      {createFields}
     </div>
   );
 }

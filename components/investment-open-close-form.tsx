@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { FINANCE_ENTRY_LAYOUT, FINANCE_ENTRY_MORE_PANEL, FinanceEntryPanelButton, FINANCE_ENTRY_PICKERS, FinanceEntryAmount, FinanceEntryNumber } from "@/components/finance-entry-layout";
+import { useId, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { InvestmentDirectionChips, type TradeSide } from "@/components/investment-direction-chips";
+import type { TradeSide } from "@/components/investment-direction-chips";
 import { InvestmentFxRateField } from "@/components/investment-fx-rate-field";
 import {
   CREATE_SYMBOL_ID,
@@ -10,19 +11,18 @@ import {
   InvestmentSymbolQuickPick,
   type InstrumentKind,
 } from "@/components/investment-symbol-quick-pick";
+import { MoneyCyclePill } from "@/components/money-cycle-pill";
 import { MoneyInputGroup } from "@/components/money-input-group";
-import {
-  localDateString,
-  MoneyDateQuickPick,
-} from "@/components/money-date-quick-pick";
-import { MoneyLookupQuickPickSkeleton } from "@/components/money-dashboard-skeleton";
+import { localDateString } from "@/components/money-date-quick-pick";
+import { MoneyEntryCalendar } from "@/components/money-entry-calendar";
+import { formatDateDDMMYYYY } from "@/lib/money-date-calendar";
+import { MoneyFilterPickerSkeleton } from "@/components/money-dashboard-skeleton";
 import { MoneyUsageQuickPick } from "@/components/money-usage-quick-pick";
 import { useWorkspaceCurrency } from "@/components/money-workspace-provider";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { InstrumentLedgerDefaultsFields } from "@/components/instrument-ledger-defaults-fields";
 import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/cn";
 import { formatQuantityDisplay } from "@/lib/investment-services/positions";
 import { parseMajorToMinor } from "@/lib/format-money";
 import { defaultContractSize } from "@/lib/investment-contract-size";
@@ -43,7 +43,7 @@ import {
 import { instrumentLedgerPrefill } from "@/lib/instrument-ledger-prefill";
 import { previewTradeResult } from "@/lib/investment-realized-pnl";
 import { categoriesOfKind } from "@/lib/money-category-ui";
-import { moneyQuickPickChipCls, moneyQuickPickGroupCls } from "@/lib/money-quick-pick-chip-cls";
+import { moneyCompactChipCls } from "@/lib/money-quick-pick-chip-cls";
 import {
   invalidateLinkedInvestmentActivityQueries,
   moneyFormLookupsQueryOptions,
@@ -145,6 +145,10 @@ export function InvestmentOpenCloseForm({
     () => topQuantitiesQuery.data ?? [],
     [topQuantitiesQuery.data],
   );
+  const [entryPanel, setEntryPanel] = useState<"date" | "more" | "symbol" | null>(null);
+  const entryPanelId = useId();
+  const dateButton = useRef<HTMLButtonElement>(null);
+
   const [mode, setMode] = useState<FormMode>(() =>
     initialMode === "trade" || initialMode === "open" || initialMode === "close"
       ? initialMode
@@ -517,278 +521,200 @@ export function InvestmentOpenCloseForm({
 
   return (
     <form
-      className="grid min-w-0 gap-4 [&>*]:col-span-full"
-      style={{
-        gridTemplateColumns:
-          "repeat(auto-fit, minmax(min(100%, 18rem), 1fr))",
-      }}
+      className={FINANCE_ENTRY_LAYOUT}
       onSubmit={(e) => void onSubmit(e)}
     >
-      <fieldset className="grid min-w-0 gap-1.5 text-sm">
-        <legend className="text-muted">What are you doing?</legend>
-        <div
-          role="radiogroup"
-          aria-label="What are you doing?"
-          className={moneyQuickPickGroupCls}
-        >
-          {FORM_MODES.map(({ value, label }) => (
-            <button
-              key={value}
-              type="button"
-              role="radio"
-              aria-checked={mode === value}
-              className={moneyQuickPickChipCls(mode === value)}
-              onClick={() => setMode(value)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <p className="text-sm text-muted">{MODE_HINTS[mode]}</p>
-      </fieldset>
-
-      {mode === "close" ? (
-        <>
-          {openPending ? (
-            <MoneyLookupQuickPickSkeleton legend="Open activity" required />
+      <FinanceEntryAmount
+        label={mode === "close" ? "Close price" : "Open price"}
+        currency={priceCurrency}
+        value={mode === "close" ? closePrice : openPrice}
+        onChange={(event) => (mode === "close" ? setClosePrice : setOpenPrice)(event.target.value)}
+        inputMode="decimal"
+        required
+      />
+      <div className="grid min-w-0 gap-4">
+        <div className={FINANCE_ENTRY_PICKERS} data-entry-pickers>
+          <MoneyCyclePill
+            label="Activity type"
+            value={mode}
+            onClick={() => {
+              const index = FORM_MODES.findIndex(({ value }) => value === mode);
+              setMode(FORM_MODES[(index + 1) % FORM_MODES.length].value);
+              if (entryPanel === "symbol") setEntryPanel(null);
+            }}
+          />
+          <FinanceEntryPanelButton
+            ref={dateButton}
+            aria-label="Activity date"
+            open={entryPanel === "date"}
+            panelId={`${entryPanelId}-date`}
+            onClick={() => setEntryPanel(entryPanel === "date" ? null : "date")}
+          >
+            {formatDateDDMMYYYY(activityDate)}
+          </FinanceEntryPanelButton>
+          {mode === "close" ? (
+            openPending ? (
+              <MoneyFilterPickerSkeleton />
+            ) : (
+              <MoneyUsageQuickPick
+                rowPicker="option"
+                rowPickerAppearance="filter"
+                hideLegend
+                legend="Open activity"
+                ariaLabel="Open activity"
+                required
+                items={openActivityItems}
+                selectedId={openActivityId}
+                onSelect={(id) => {
+                  setRateTouched(false);
+                  setRateDraft("1");
+                  setOpenActivityId(id);
+                }}
+                otherLabel="Other activity"
+                searchPlaceholder="Search open activities…"
+                emptyMessage="No open activities to close."
+              />
+            )
           ) : (
-            <MoneyUsageQuickPick
-              legend="Open activity"
-              ariaLabel="Open activity"
+            lookupsPending ? (
+              <MoneyFilterPickerSkeleton />
+            ) : (
+              <InvestmentSymbolQuickPick
+                filterPicker
+                pickerOpen={entryPanel === "symbol"}
+                onPickerOpenChange={(open) => setEntryPanel(open ? "symbol" : null)}
+                instruments={activeInstruments}
+                selectedId={instrumentId}
+                createNew={createNewInstrument}
+                onSelect={(id) => {
+                  setRateTouched(false);
+                  setRateDraft("1");
+                  if (id === CREATE_SYMBOL_ID) {
+                    setCreateNewInstrument(true);
+                    setInstrumentId("");
+                    return;
+                  }
+                  setCreateNewInstrument(false);
+                  setInstrumentId(id);
+                }}
+                newKind={newKind}
+                newSymbol={newSymbol}
+                newContractSize={newContractSize}
+                newCurrency={newCurrency}
+                onNewKind={setNewKind}
+                onNewSymbol={setNewSymbol}
+                onNewContractSize={setNewContractSize}
+                onNewCurrency={(code) => {
+                  setRateTouched(false);
+                  setRateDraft("1");
+                  setNewCurrency(code);
+                }}
+                createExtras={
+                  <InstrumentLedgerDefaultsFields
+                    accounts={accounts}
+                    categories={categories}
+                    moneyAccountId={newMoneyAccountId}
+                    incomeCategoryId={newIncomeCategoryId}
+                    expenseCategoryId={newExpenseCategoryId}
+                    onMoneyAccountId={setNewMoneyAccountId}
+                    onIncomeCategoryId={setNewIncomeCategoryId}
+                    onExpenseCategoryId={setNewExpenseCategoryId}
+                  />
+                }
+              />
+            )
+          )}
+          {mode !== "close" && (
+            <>
+              <MoneyCyclePill
+                label="Direction"
+                value={side}
+                onClick={() => setSide(side === "buy" ? "sell" : "buy")}
+              />
+              <FinanceEntryNumber
+                label="Quantity"
+                suffix="Lots"
+                value={quantity}
+                onChange={(event) => setQuantity(event.target.value)}
+                inputMode="decimal"
+                required
+              />
+            </>
+          )}
+          {mode === "trade" && (
+            <FinanceEntryNumber
+              label="Close price"
+              suffix={priceCurrency ?? undefined}
+              value={closePrice}
+              onChange={(event) => setClosePrice(event.target.value)}
+              inputMode="decimal"
               required
-              items={openActivityItems}
-              selectedId={openActivityId}
-              onSelect={(id) => {
-                setRateTouched(false);
-                setRateDraft("1");
-                setOpenActivityId(id);
-              }}
-              otherLabel="Other activity"
-              searchPlaceholder="Search open activities…"
-              emptyMessage="No open activities to close."
             />
           )}
-          {selectedOpen ? (
+
+          <FinanceEntryPanelButton
+            more
+            open={entryPanel === "more"}
+            panelId={`${entryPanelId}-more`}
+            onClick={() => setEntryPanel(entryPanel === "more" ? null : "more")}
+          >
+            More
+          </FinanceEntryPanelButton>
+        </div>
+        {entryPanel === "date" && (
+          <MoneyEntryCalendar
+            id={`${entryPanelId}-date`}
+            label="Activity date picker"
+            value={activityDate}
+            onSelect={(date) => {
+              setActivityDate(date);
+              setEntryPanel(null);
+              dateButton.current?.focus();
+            }}
+            onDismiss={() => {
+              setEntryPanel(null);
+              dateButton.current?.focus();
+            }}
+          />
+        )}
+        <div
+          id={`${entryPanelId}-more`}
+          role="group"
+          aria-label="More details"
+          className={FINANCE_ENTRY_MORE_PANEL}
+          hidden={entryPanel !== "more"}
+        >
+          {mode !== "open" && (
+            <FinanceEntryNumber
+              label="Fee"
+              suffix={priceCurrency ?? undefined}
+              value={closeFee}
+              onChange={(event) => setCloseFee(event.target.value)}
+              inputMode="decimal"
+            />
+          )}
+          {feeHint && mode !== "open" && <p className="text-sm text-muted">{feeHint}</p>}
+          {mode === "close" && selectedOpen && (
             <p className="text-sm text-muted">
               SL {selectedOpen.stopLoss ?? "—"} · TP {selectedOpen.takeProfit ?? "—"}
             </p>
-          ) : null}
-          <Field label="Close price" required>
-            <MoneyInputGroup
-              variant="currency"
-              currency={priceCurrency}
-              value={closePrice}
-              onChange={setClosePrice}
-              required
-              aria-label="Close price"
-            />
-          </Field>
-          <Field label="Fee" hint={feeHint}>
-            <MoneyInputGroup
-              variant="currency"
-              currency={priceCurrency}
-              value={closeFee}
-              onChange={setCloseFee}
-              aria-label="Fee"
-            />
-          </Field>
-          {needsFx && priceCurrency ? (
-            <InvestmentFxRateField
-              fromCurrency={priceCurrency}
-              toCurrency={workspaceCurrency}
-              value={rateInput}
-              onChange={(next) => {
-                setRateTouched(true);
-                setRateDraft(next);
-              }}
-              hint={fxHint}
-              required
-            />
-          ) : null}
-          {closePnlSign != null ? (
-            lookupsPending ? (
-              <MoneyLookupQuickPickSkeleton legend="Category" />
-            ) : (
-              <MoneyUsageQuickPick
-                legend="Category"
-                ariaLabel="Category"
-                items={categoriesOfKind(
-                  categories,
-                  closePnlSign >= 0 ? "income" : "expense",
-                ).map((c) => ({
-                  id: c.id,
-                  label: c.name,
-                  usageCount: c.usageCount,
-                }))}
-                selectedId={effectiveCloseCategoryId}
-                onSelect={setCloseCategoryId}
-                otherLabel="Other category"
-                searchPlaceholder="Search categories…"
-                emptyMessage="No categories yet."
-              />
-            )
-          ) : null}
-        </>
-      ) : (
-        <>
-          {lookupsPending ? (
-            <MoneyLookupQuickPickSkeleton legend="Symbol" required />
-          ) : (
-            <InvestmentSymbolQuickPick
-              instruments={activeInstruments}
-              selectedId={instrumentId}
-              createNew={createNewInstrument}
-              onSelect={(id) => {
-                setRateTouched(false);
-                setRateDraft("1");
-                if (id === CREATE_SYMBOL_ID) {
-                  setCreateNewInstrument(true);
-                  setInstrumentId("");
-                  return;
-                }
-                setCreateNewInstrument(false);
-                setInstrumentId(id);
-              }}
-              newKind={newKind}
-              newSymbol={newSymbol}
-              newContractSize={newContractSize}
-              newCurrency={newCurrency}
-              onNewKind={setNewKind}
-              onNewSymbol={setNewSymbol}
-              onNewContractSize={setNewContractSize}
-              onNewCurrency={(code) => {
-                setRateTouched(false);
-                setRateDraft("1");
-                setNewCurrency(code);
-              }}
-              createExtras={
-                <InstrumentLedgerDefaultsFields
-                  accounts={accounts}
-                  categories={categories}
-                  moneyAccountId={newMoneyAccountId}
-                  incomeCategoryId={newIncomeCategoryId}
-                  expenseCategoryId={newExpenseCategoryId}
-                  onMoneyAccountId={setNewMoneyAccountId}
-                  onIncomeCategoryId={setNewIncomeCategoryId}
-                  onExpenseCategoryId={setNewExpenseCategoryId}
-                />
-              }
-            />
           )}
-          <InvestmentDirectionChips value={side} onChange={setSide} required />
-          <Field
-            label="Quantity"
-            hint="Contract size comes from the instrument."
-            required
-          >
-            <MoneyInputGroup
-              variant="unit"
-              unit="Lots"
-              value={quantity}
-              onChange={setQuantity}
-              required
-              aria-label="Quantity"
-            />
-            {topQuantities.length > 0 ? (
-              <>
-                <p className="text-sm text-muted">
-                  Tap a recent quantity to fill · last 90 days
-                </p>
-                <div
-                  role="group"
-                  aria-label="Recent quantities"
-                  className="flex min-w-0 flex-wrap gap-1.5"
-                >
-                  {topQuantities.map((row) => {
-                    const label = formatQuantityDisplay(row.quantity);
-                    return (
-                    <button
-                      key={row.quantity}
-                      type="button"
-                      onClick={() => setQuantity(label)}
-                      title={`Use ${label} lots`}
-                      className={cn(
-                        "cursor-pointer rounded-[var(--radius-sm)] border border-dashed border-border px-2.5 py-1 text-sm font-medium tabular-nums text-foreground underline decoration-transparent underline-offset-2 transition-[background-color,border-color,color,text-decoration-color] duration-200 hover:border-foreground/25 hover:bg-muted-surface hover:decoration-foreground/40 focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring fx-press",
-                      )}
-                    >
-                      {label}
-                    </button>
-                    );
-                  })}
-                </div>
-              </>
-            ) : null}
-          </Field>
-          <Field label="Open price" required>
-            <MoneyInputGroup
-              variant="currency"
-              currency={priceCurrency}
-              value={openPrice}
-              onChange={setOpenPrice}
-              required
-              aria-label="Open price"
-            />
-          </Field>
-          {mode === "trade" ? (
-            <>
-              <Field label="Close price" required>
-                <MoneyInputGroup
-                  variant="currency"
-                  currency={priceCurrency}
-                  value={closePrice}
-                  onChange={setClosePrice}
-                  required
-                  aria-label="Close price"
-                />
-              </Field>
-              <Field label="Fee" hint={feeHint}>
-                <MoneyInputGroup
-                  variant="currency"
-                  currency={priceCurrency}
-                  value={closeFee}
-                  onChange={setCloseFee}
-                  aria-label="Fee"
-                />
-              </Field>
-              {needsFx && priceCurrency ? (
-                <InvestmentFxRateField
-                  fromCurrency={priceCurrency}
-                  toCurrency={workspaceCurrency}
-                  value={rateInput}
-                  onChange={(next) => {
-                    setRateTouched(true);
-                    setRateDraft(next);
-                  }}
-                  hint={fxHint}
-                  required
-                />
-              ) : null}
-              {closePnlSign != null ? (
-                lookupsPending ? (
-                  <MoneyLookupQuickPickSkeleton legend="Category" />
-                ) : (
-                  <MoneyUsageQuickPick
-                    legend="Category"
-                    ariaLabel="Category"
-                    items={categoriesOfKind(
-                      categories,
-                      closePnlSign >= 0 ? "income" : "expense",
-                    ).map((c) => ({
-                      id: c.id,
-                      label: c.name,
-                      usageCount: c.usageCount,
-                    }))}
-                    selectedId={effectiveCloseCategoryId}
-                    onSelect={setCloseCategoryId}
-                    otherLabel="Other category"
-                    searchPlaceholder="Search categories…"
-                    emptyMessage="No categories yet."
-                  />
-                )
-              ) : null}
-            </>
-          ) : (
-            <>
+          {mode !== "close" && topQuantities.length > 0 && (
+            <div role="group" aria-label="Recent quantities" className="flex min-w-0 flex-wrap items-center gap-2">
+              <span className="text-sm text-muted">Recent quantities</span>
+              {topQuantities.map(({ quantity: recent }) => {
+                const label = formatQuantityDisplay(recent);
+                return (
+                  <button key={recent} type="button" title={`Use ${label} lots`}
+                    onClick={() => setQuantity(label)} className={moneyCompactChipCls(quantity === label)}>
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {mode === "open" ? (
+            <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))]">
               <Field label="Stop loss">
                 <MoneyInputGroup
                   variant="currency"
@@ -807,24 +733,58 @@ export function InvestmentOpenCloseForm({
                   aria-label="Take profit"
                 />
               </Field>
-            </>
-          )}
-        </>
-      )}
+            </div>
+          ) : null}
+          {closePnlSign != null ? (
+            lookupsPending ? (
+              <MoneyFilterPickerSkeleton />
+            ) : (
+              <MoneyUsageQuickPick
+                rowPicker="category"
+                rowPickerAppearance="filter"
+                hideLegend
+                legend="Category"
+                ariaLabel="Category"
+                items={categoriesOfKind(
+                  categories,
+                  closePnlSign >= 0 ? "income" : "expense",
+                ).map((c) => ({
+                  id: c.id,
+                  label: c.name,
+                  usageCount: c.usageCount,
+                }))}
+                selectedId={effectiveCloseCategoryId}
+                onSelect={setCloseCategoryId}
+                otherLabel="Other category"
+                searchPlaceholder="Search categories…"
+                emptyMessage="No categories yet."
+              />
+            )
+          ) : null}
+          <Field label="Activity notes" className="mt-2">
+            <Textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </Field>
+        </div>
+      </div>
+      <p className="text-sm text-muted">{MODE_HINTS[mode]}</p>
+      {needsFx && priceCurrency ? (
+        <InvestmentFxRateField
+          fromCurrency={priceCurrency}
+          toCurrency={workspaceCurrency}
+          value={rateInput}
+          onChange={(next) => {
+            setRateTouched(true);
+            setRateDraft(next);
+          }}
+          hint={fxHint}
+          required
+        />
+      ) : null}
 
-      <MoneyDateQuickPick
-        legend="When"
-        ariaLabel="Activity date"
-        value={activityDate}
-        onChange={setActivityDate}
-      />
-      <Field label="Notes">
-        <Textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
-      </Field>
-      <div className="flex flex-wrap items-center gap-3 [grid-column:1/-1]">
+      <div className="grid gap-2">
         <Button
           type="submit"
-          size="sm"
+          className="w-full"
           disabled={submitting || !workspaceReady}
           aria-busy={submitting}
         >

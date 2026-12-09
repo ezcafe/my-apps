@@ -1,10 +1,13 @@
 "use client";
 
 import { AnimatedNumber } from "@/components/ui/animated-number";
-import { useTheme } from "@/components/theme-provider";
+import {
+  STATEMENT_SUMMARY_AMOUNT,
+  STATEMENT_SUMMARY_FRAME,
+  STATEMENT_SUMMARY_SECONDARY,
+} from "@/components/feature-statement-summary";
 import { formatMinor, formatCompactMinor } from "@/lib/format-money";
 import { useFormatDate } from "@/lib/format-date";
-import { colorByIndex } from "@/lib/theme-chart-palette";
 import { cn } from "@/lib/cn";
 import type { LoanDetail } from "@/lib/loans-query-options";
 
@@ -50,10 +53,7 @@ function rateScheduleLabel(loan: LoanDetail): string {
 }
 
 export function LoanDetailStats({ loan }: { loan: LoanDetail }) {
-  const { resolved, style } = useTheme();
   const { formatDate } = useFormatDate();
-  const remainingColor = colorByIndex(resolved, 1, style);
-  const paidColor = colorByIndex(resolved, 3, style);
   const schedule = scheduleHint(loan.summary.monthsAheadBehind);
   const paidCount = loan.paidInstallmentCount;
   const animationKey = loan.id;
@@ -78,20 +78,19 @@ export function LoanDetailStats({ loan }: { loan: LoanDetail }) {
           </>
         ) : null}
       </p>
-      <div
-        className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] divide-y divide-border/70 overflow-hidden rounded-[var(--radius-md)] border border-border bg-surface sm:divide-x sm:divide-y-0"
+      <section
+        className={STATEMENT_SUMMARY_FRAME}
         aria-label="Loan summary"
       >
-        <div className="px-4 py-3.5">
+        <div className="min-w-0">
           <p className="text-sm font-medium text-muted">Remaining balance</p>
           <p
             title={formatMinor(loan.summary.remainingMinor, loan.currency)}
-            className="mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
+            className={STATEMENT_SUMMARY_AMOUNT}
           >
             <AnimatedNumber
               value={loan.summary.remainingMinor}
-              format={(n) => formatCompactMinor(Math.round(n), loan.currency)}
-              style={{ color: remainingColor }}
+              format={(n) => formatMinor(Math.round(n), loan.currency)}
               animationKey={animationKey}
             />
           </p>
@@ -102,58 +101,59 @@ export function LoanDetailStats({ loan }: { loan: LoanDetail }) {
           </p>
         </div>
 
-        <div className="px-4 py-3.5">
-          <p className="text-sm font-medium text-muted">Monthly payment</p>
-          <p
-            title={formatMinor(loan.paymentMinor, loan.currency)}
-            className="mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
-          >
-            <AnimatedNumber
-              value={loan.paymentMinor}
-              format={(n) => formatCompactMinor(Math.round(n), loan.currency)}
-              animationKey={animationKey}
-            />
-          </p>
-          <p className="mt-1 text-sm text-muted">
-            Due on day {loan.dueDayOfMonth} each month
-          </p>
-        </div>
+        <div className={STATEMENT_SUMMARY_SECONDARY}>
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-muted">Monthly payment</p>
+            <p
+              title={formatMinor(loan.paymentMinor, loan.currency)}
+              className="mt-1 break-words text-base font-medium"
+            >
+              <AnimatedNumber
+                value={loan.paymentMinor}
+                format={(n) => formatCompactMinor(Math.round(n), loan.currency)}
+                animationKey={animationKey}
+              />
+            </p>
+            <p className="mt-1 text-sm text-muted">
+              Due on day {loan.dueDayOfMonth} each month
+            </p>
+          </div>
 
-        <div className="px-4 py-3.5">
-          <p className="text-sm font-medium text-muted">Total paid</p>
-          <p
-            title={formatMinor(loan.summary.totalPaidMinor, loan.currency)}
-            className="mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
-          >
-            <AnimatedNumber
-              value={loan.summary.totalPaidMinor}
-              format={(n) => formatCompactMinor(Math.round(n), loan.currency)}
-              style={{ color: paidColor }}
-              animationKey={animationKey}
-            />
-          </p>
-          <p className="mt-1 text-sm text-muted">
-            {paidCount} of {loan.installmentCount} installments paid
-          </p>
-        </div>
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-muted">Total paid</p>
+            <p
+              title={formatMinor(loan.summary.totalPaidMinor, loan.currency)}
+              className="mt-1 break-words text-base font-medium"
+            >
+              <AnimatedNumber
+                value={loan.summary.totalPaidMinor}
+                format={(n) => formatCompactMinor(Math.round(n), loan.currency)}
+                animationKey={animationKey}
+              />
+            </p>
+            <p className="mt-1 text-sm text-muted">
+              {paidCount} of {loan.installmentCount} installments paid
+            </p>
+          </div>
 
-        <div className="px-4 py-3.5">
-          <p className="text-sm font-medium text-muted">Progress</p>
-          <p
-            className={cn(
-              "mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl",
-              loan.summary.percentComplete >= 100
-                ? "text-accent"
-                : undefined,
-            )}
-          >
-            {loan.summary.percentComplete.toFixed(1)}%
-          </p>
-          <p className={cn("mt-1 text-sm font-medium", toneClass(schedule.tone))}>
-            {schedule.text}
-          </p>
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-muted">Progress</p>
+            <p
+              className={cn(
+                "mt-1 break-words text-base font-medium",
+                loan.summary.percentComplete >= 100
+                  ? "text-accent"
+                  : undefined,
+              )}
+            >
+              {loan.summary.percentComplete.toFixed(1)}%
+            </p>
+            <p className={cn("mt-1 text-sm font-medium", toneClass(schedule.tone))}>
+              {schedule.text}
+            </p>
+          </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

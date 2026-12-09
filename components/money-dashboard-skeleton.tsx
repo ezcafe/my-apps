@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import { FINANCE_ENTRY_LAYOUT, FINANCE_ENTRY_PICKERS, FinanceEntryAmountSkeleton } from "@/components/finance-entry-layout";
 import { Field } from "@/components/ui/field";
 import {
   InputGroup,
@@ -6,7 +6,6 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/cn";
 import {
   moneyCompactChipHeightCls,
@@ -62,6 +61,26 @@ export function MoneyRowPickerSkeleton({ legend, required, className, appearance
         ? cn(moneyCompactChipHeightCls, "w-28 rounded-[var(--radius-sm)]")
         : "h-11 w-full rounded-[var(--radius-md)]"}
       />
+    </fieldset>
+  );
+}
+
+export function MoneyFilterPickerSkeleton({
+  legend,
+  required,
+  width = "w-28",
+}: {
+  legend?: string;
+  required?: boolean;
+  width?: string;
+}) {
+  const pill = <Skeleton className={cn("h-8 max-w-full rounded-[var(--radius-sm)]", width)} />;
+  if (!legend) return pill;
+
+  return (
+    <fieldset className="grid min-w-0 gap-1.5 text-sm">
+      <legend className="text-muted">{legend}{required && <span aria-hidden> *</span>}</legend>
+      {pill}
     </fieldset>
   );
 }
@@ -214,43 +233,27 @@ export function MoneyInputGroupSkeleton({
 export function InvestmentOpenCloseFormSkeleton() {
   return (
     <div
-      className="grid min-w-0 gap-4 [&>*]:col-span-full"
-      style={{
-        gridTemplateColumns:
-          "repeat(auto-fit, minmax(min(100%, 18rem), 1fr))",
-      }}
+      className={FINANCE_ENTRY_LAYOUT}
       role="status"
       aria-busy="true"
       aria-live="polite"
       aria-label="Loading activity form"
     >
-      <fieldset className="grid min-w-0 gap-1.5 text-sm">
-        <legend className="text-muted">What are you doing?</legend>
-        <div className={moneyQuickPickGroupCls}>
-          <StaticChip label="Trade" active />
-          <StaticChip label="Open" />
-          <StaticChip label="Close" />
-        </div>
-      </fieldset>
-      <MoneyInputGroupSkeleton label="Quantity" required leading="" trailing="Lots" />
-      <MoneyLookupQuickPickSkeleton legend="Symbol" required />
-      <MoneyInputGroupSkeleton label="Open price" required />
-      <MoneyInputGroupSkeleton label="Close price" required />
-      <MoneyInputGroupSkeleton label="Fee" leading="" trailing="USD" />
-      <fieldset className="grid min-w-0 gap-1.5 text-sm">
-        <legend className="text-muted">When</legend>
-        <div className={moneyQuickPickGroupCls}>
-          <StaticChip label="Today" active variant="keypad" />
-          <StaticChip label="Yesterday" variant="keypad" />
-          <StaticChip label="Select custom date" variant="keypad" />
-        </div>
-      </fieldset>
-      <Field label="Notes">
-        <Textarea rows={3} value="" disabled />
-      </Field>
-      <Button type="submit" disabled>
-        Record trade
-      </Button>
+      <FinanceEntryAmountSkeleton />
+      <div className={FINANCE_ENTRY_PICKERS}>
+        <MoneyFilterPickerSkeleton width="w-14" />
+        <MoneyFilterPickerSkeleton width="w-20" />
+        <MoneyFilterPickerSkeleton width="w-28" />
+        <MoneyFilterPickerSkeleton width="w-16" />
+        <MoneyFilterPickerSkeleton width="w-36" />
+        <MoneyFilterPickerSkeleton width="w-36" />
+        <MoneyFilterPickerSkeleton width="w-16" />
+      </div>
+      <Skeleton className="h-5 w-56 max-w-full rounded-[var(--radius-sm)]" />
+      <div className="grid gap-2">
+        <Skeleton className="h-11 w-full rounded-[var(--radius-md)]" />
+        <Skeleton className="h-5 w-40 max-w-full rounded-[var(--radius-sm)]" />
+      </div>
     </div>
   );
 }

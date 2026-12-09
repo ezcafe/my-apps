@@ -63,7 +63,7 @@ const LoanProgressChart = dynamic(
 
 const LOAN_DETAIL_GRID_CLASS = cn(
   SHELL_FULL_SPAN,
-  "grid w-full grid-cols-2 gap-2 md:grid-cols-6 md:gap-3 lg:grid-cols-12 lg:gap-3",
+  "grid w-full grid-cols-2 gap-y-6 md:grid-cols-6 lg:grid-cols-12",
 );
 
 function todayIso(): string {
@@ -244,15 +244,8 @@ function LoanDetailInner({ loanId }: { loanId: string }) {
   const dueDays = nextPending ? daysUntilDue(nextPending.dueDate, today) : null;
   const nextOverdue = dueDays != null && dueDays < 0;
   const nextDueSoon = dueDays != null && dueDays >= 0 && dueDays <= 7;
-  const isUrgentPayment = nextOverdue || nextDueSoon;
-
-  const paymentCard = nextPending ? (
-    <section
-      className={cn(
-        "col-span-2 w-full min-w-0 rounded-[var(--radius-md)] border border-border bg-surface p-4 md:col-span-6 lg:col-span-12",
-        nextOverdue && "border-[var(--alert-warning-border)]",
-      )}
-    >
+  const paymentSection = nextPending ? (
+    <section className="col-span-full min-w-0 border-b border-border pb-4" aria-label="Next installment">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="font-display text-lg font-medium">
@@ -267,7 +260,7 @@ function LoanDetailInner({ loanId }: { loanId: string }) {
             {formatDate(nextPending.dueDate, { omitYearIfCurrent: true })}
           </p>
         </div>
-        <p className="font-display text-2xl font-semibold tabular-nums">
+        <p className="min-w-0 break-words text-xl font-medium">
           {formatMinor(nextPending.paymentMinor, loan.currency)}
         </p>
       </div>
@@ -292,7 +285,7 @@ function LoanDetailInner({ loanId }: { loanId: string }) {
       </div>
     </section>
   ) : loan.status === "paid_off" ? (
-    <section className="col-span-2 w-full min-w-0 rounded-[var(--radius-md)] border border-border bg-surface p-4 md:col-span-6 lg:col-span-12">
+    <section className="col-span-full min-w-0 border-b border-border pb-4">
       <h2 className="font-display text-lg font-medium text-accent">
         Loan paid off
       </h2>
@@ -312,16 +305,13 @@ function LoanDetailInner({ loanId }: { loanId: string }) {
       />
 
       <div className={LOAN_DETAIL_GRID_CLASS}>
-        {isUrgentPayment ? paymentCard : null}
         <LoanDetailStats loan={loan} />
-        {!isUrgentPayment ? paymentCard : null}
-
-        <LoanPayoffProgressCard loan={loan} />
-
+        {paymentSection}
         <LoanInstallmentsTable
           loan={loan}
           nextPendingId={nextPending?.scheduleInstallmentId ?? null}
         />
+        <LoanPayoffProgressCard loan={loan} />
       </div>
     </>
   );

@@ -7,9 +7,14 @@ import { useNotify } from "@/components/notification-provider";
 import { useInvestmentWorkspace } from "@/components/investment-workspace-provider";
 import {
   MoneyEmptyState,
-  MoneyListSkeleton,
   MoneyQueryErrorAlert,
 } from "@/components/money-feedback";
+import {
+  InvestmentInstrumentsSkeleton,
+  INSTRUMENT_MOBILE_LIST,
+  INSTRUMENT_MOBILE_ROW,
+  INSTRUMENT_TOOLBAR,
+} from "@/components/investment-instruments-skeleton";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import {
@@ -265,18 +270,18 @@ function InstrumentsTable({
         </Table>
       </div>
 
-      <ul className="space-y-3 @md:hidden">
+      <ul className={INSTRUMENT_MOBILE_LIST}>
         {instruments.map((instrument) => (
           <li
             key={instrument.id}
-            className="rounded-[var(--radius-md)] border border-border bg-surface p-4"
+            className={INSTRUMENT_MOBILE_ROW}
           >
             {editingId === instrument.id ? (
               renderEditForm()
             ) : (
               <>
                 <div className="flex items-start justify-between gap-2">
-                  <p className="font-display text-base font-semibold leading-tight">
+                  <p className="min-w-0 break-words text-base font-medium">
                     {instrument.symbol}
                   </p>
                   <Tag className="text-muted">
@@ -294,7 +299,7 @@ function InstrumentsTable({
                   </div>
                   <div className="flex justify-between gap-2">
                     <dt className="text-muted">Quote symbol</dt>
-                    <dd>{instrument.yahooSymbol ?? "—"}</dd>
+                    <dd className="min-w-0 break-words text-right">{instrument.yahooSymbol ?? "—"}</dd>
                   </div>
                 </dl>
                 <div className="mt-3">
@@ -477,7 +482,7 @@ export function InvestmentInstrumentsPage() {
   return (
     <div className={`${SHELL_FULL_SPAN} min-w-0 space-y-4`}>
       {instrumentsQuery.isLoading ? (
-        <MoneyListSkeleton variant="loansTable" />
+        <InvestmentInstrumentsSkeleton />
       ) : null}
 
       {instrumentsQuery.isError ? (
@@ -497,14 +502,14 @@ export function InvestmentInstrumentsPage() {
           minHeightClass="min-h-[200px]"
           primaryAction={{
             href: "/investments/instruments/new",
-            label: "Create instrument",
+            label: "Add instrument",
           }}
         />
       ) : null}
 
       {instrumentsQuery.isSuccess && visibleInstruments.length > 0 ? (
         <>
-          <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className={INSTRUMENT_TOOLBAR}>
               <div
                 className={moneyQuickPickGroupCls}
                 role="group"

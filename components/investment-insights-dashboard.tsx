@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { FeatureStatementSummarySkeleton } from "@/components/feature-statement-summary";
 import dynamic from "next/dynamic";
 import {
@@ -237,41 +238,19 @@ export function InvestmentInsightsDashboard() {
             />
           </div>
 
-          {!moreInsights && teasersReady ? (
-            <div
-              className="col-span-2 grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-3 md:col-span-6 lg:col-span-12"
-              data-insights-more-teasers=""
-            >
-              {(
-                [
-                  {
-                    title: "Realized vs unrealized",
-                    hint: "Closed P&L versus mark-to-market on open lots",
-                  },
-                  {
-                    title: "P&L by symbol",
-                    hint: "Which symbols drive your results",
-                  },
-                  {
-                    title: "Risk metrics",
-                    hint: "Max drawdown and closed-lot hit rate",
-                  },
-                ] as const
-              ).map(({ title, hint }) => (
-                <button
-                  key={title}
-                  type="button"
-                  onClick={() => setInvestmentInsightsMoreExpanded(true)}
-                  className="rounded-[var(--radius-md)] border border-border bg-surface px-4 py-3 text-left transition-colors duration-200 hover:bg-muted-surface fx-press"
-                >
-                  <span className="block text-sm font-medium text-foreground">
-                    {title}
-                  </span>
-                  <span className="mt-1 block text-sm text-muted">{hint}</span>
-                </button>
-              ))}
+          {teasersReady ? (
+            <div className="col-span-full border-t border-border pt-3">
+              <Button
+                variant="ghost"
+                className="text-accent!"
+                aria-expanded={moreInsights}
+                onClick={() => setInvestmentInsightsMoreExpanded(!moreInsights)}
+              >
+                {moreInsights ? "Show fewer insights" : "More insights"}
+              </Button>
             </div>
-          ) : moreInsights ? (
+          ) : null}
+          {moreInsights ? (
             <InvestmentMoreInsights
               more={moreQuery.data}
               moreReady={moreQuery.isSuccess}

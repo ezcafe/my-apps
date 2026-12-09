@@ -16,7 +16,7 @@ import { cn } from "@/lib/cn";
 import { moneyCompactChipCls, moneyQuickPickGroupCls } from "@/lib/money-quick-pick-chip-cls";
 import { moneyPickerGroups, type MoneyPickerKind, type MoneyPickerRow } from "@/lib/money-row-picker";
 
-const pickerLabel = { category: "Categories", account: "Accounts", merchant: "Merchants" };
+const pickerLabel = { category: "Categories", account: "Accounts", merchant: "Merchants", option: "Options" };
 
 function readRecent(kind: MoneyPickerKind): string[] {
   try {
@@ -27,7 +27,7 @@ function readRecent(kind: MoneyPickerKind): string[] {
 }
 
 function rememberChoice(kind: MoneyPickerKind, id: string) {
-  if (!id || kind === "account") return;
+  if (!id || kind === "account" || kind === "option") return;
   try {
     const recent = [id, ...readRecent(kind).filter((previous) => previous !== id)].slice(0, 12);
     window.sessionStorage.setItem(`money-picker-recent-${kind}`, recent.join(","));
@@ -47,6 +47,7 @@ export type MoneyRowPickerProps = {
   compact?: boolean;
   appearance?: "filter";
   alwaysSearch?: boolean;
+  searchPlaceholder?: string;
   disabled?: boolean;
   emptyMessage?: string;
   open?: boolean;
@@ -64,6 +65,7 @@ export function MoneyRowPicker({
   compact,
   appearance,
   alwaysSearch = false,
+  searchPlaceholder,
   disabled,
   emptyMessage = "No options yet.",
   open: controlledOpen,
@@ -116,6 +118,7 @@ export function MoneyRowPicker({
           compact={compact}
           filterStyle={filterStyle}
           alwaysSearch={alwaysSearch}
+          searchPlaceholder={searchPlaceholder}
           rows={rows}
           selectedId={selectedId}
           close={close}
@@ -132,7 +135,7 @@ export function MoneyRowPicker({
 }
 
 function PickerRows({
-  kind, label, panelId, compact, filterStyle, alwaysSearch, rows, selectedId, close, pick, emptyMessage,
+  kind, label, panelId, compact, filterStyle, alwaysSearch, searchPlaceholder, rows, selectedId, close, pick, emptyMessage,
 }: {
   kind: MoneyPickerKind;
   label: string;
@@ -140,6 +143,7 @@ function PickerRows({
   compact?: boolean;
   filterStyle: boolean;
   alwaysSearch: boolean;
+  searchPlaceholder?: string;
   rows: readonly MoneyPickerRow[];
   selectedId: string;
   close: () => void;
@@ -158,6 +162,7 @@ function PickerRows({
   const results = resultGroups.flatMap((group) => group.items);
   const options = fixed ? [fixed, ...results] : results;
   const active = options.findIndex((row) => row.id === activeId);
+  const searchLabel = searchPlaceholder?.replace(/…$/, "") ?? `Search ${pickerLabel[kind].toLowerCase()}`;
   const showSearch = alwaysSearch || kind !== "account" || rows.length > 6;
   const optionId = (id: string) => `${listId}-${encodeURIComponent(id)}`;
 
@@ -240,8 +245,8 @@ function PickerRows({
         {showSearch && (
           <Input role="combobox" aria-autocomplete="list" aria-expanded
             aria-controls={listId} aria-activedescendant={active === -1 ? undefined : optionId(options[active].id)}
-            aria-label={`Search ${pickerLabel[kind].toLowerCase()}`}
-            placeholder={`Search ${pickerLabel[kind].toLowerCase()}…`}
+            aria-label={searchLabel}
+            placeholder={`${searchLabel}…`}
             value={query} onChange={(event) => {
               const value = event.target.value;
               setQuery(value);

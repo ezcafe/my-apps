@@ -1,5 +1,6 @@
 "use client";
 
+import { FINANCE_FORM_LAYOUT, FINANCE_FORM_SECTION } from "@/components/finance-page-layout";
 import { useId, useState } from "react";
 import { useNotify } from "@/components/notification-provider";
 import { Button } from "@/components/ui/button";
@@ -40,10 +41,11 @@ export function FeatureImportAllWizard({
   commitPath: string;
   exportAllHref: string;
   className?: string;
-  variant?: "money";
+  variant?: "money" | "finance";
 }) {
   const notify = useNotify();
   const money = variant === "money";
+  const finance = variant === "finance";
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<PreviewResponse | null>(null);
   const [busy, setBusy] = useState(false);
@@ -134,12 +136,14 @@ export function FeatureImportAllWizard({
   }
 
   return (
-    <section className={cn(MONEY_RECORD_SURFACE, "mx-auto w-full max-w-3xl fx-fade-in", className)}>
-      <div className={MONEY_RECORD_LIST}>
-        <div className={money ? MONEY_RECORD_HEADER : "px-4 py-3.5"}>
-          <h1 className={money ? "text-sm font-semibold text-foreground" : "font-display text-xl font-semibold tracking-tight text-foreground"}>
-            {title}
-          </h1>
+    <section className={cn(finance ? FINANCE_FORM_LAYOUT : MONEY_RECORD_SURFACE, !finance && "mx-auto w-full max-w-3xl", "fx-fade-in", className)}>
+      <div className={finance ? "space-y-4" : MONEY_RECORD_LIST}>
+        <div className={finance ? "space-y-2" : money ? MONEY_RECORD_HEADER : "px-4 py-3.5"}>
+          {!finance ? (
+            <h1 className={money ? "text-sm font-semibold text-foreground" : "font-display text-xl font-semibold tracking-tight text-foreground"}>
+              {title}
+            </h1>
+          ) : null}
           <p className="mt-1 text-sm text-muted">{description}</p>
           <p className="mt-2 text-sm text-muted">
             Need a template?{" "}
@@ -152,13 +156,13 @@ export function FeatureImportAllWizard({
           </p>
         </div>
 
-        <div className={money ? MONEY_RECORD_ROW : "px-4 py-4"}>
+        <div className={finance ? FINANCE_FORM_SECTION : money ? MONEY_RECORD_ROW : "px-4 py-4"}>
           <Field label="ZIP file">
             <Input
               type="file"
               accept=".zip,application/zip"
               disabled={busy}
-              className={cn(MONEY_FILE_INPUT, !money && "rounded-[var(--radius-sm)] px-3 py-2 text-sm")}
+              className={cn(MONEY_FILE_INPUT, !money && !finance && "rounded-[var(--radius-sm)] px-3 py-2 text-sm")}
               onChange={(e) => {
                 setFile(e.target.files?.[0] ?? null);
                 setPreview(null);
@@ -223,7 +227,7 @@ export function FeatureImportAllWizard({
           </section>
         ) : null}
 
-        <div className="flex flex-wrap items-center justify-end gap-2 px-4 py-3">
+        <div className={cn("flex flex-wrap items-center gap-2", finance ? "justify-start" : "justify-end px-4 py-3")}>
           <Button
             type="button"
             variant="secondary"

@@ -247,7 +247,13 @@ function AnalyticsCollapsedGridContent({
         ) : null}
       </div>
 
-      <AnalyticsMoreInsightsTeasersSkeleton />
+      {heroVariant === "duo" ? (
+        <div className="col-span-full border-t border-border pt-3">
+          <Skeleton className="h-11 w-32 rounded-[var(--radius-md)]" />
+        </div>
+      ) : (
+        <AnalyticsMoreInsightsTeasersSkeleton />
+      )}
     </>
   );
 }

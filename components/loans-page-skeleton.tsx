@@ -9,7 +9,7 @@ import { cn } from "@/lib/cn";
 export function LoansOverviewPageSkeleton() {
   return (
     <div
-      className={cn(SHELL_FULL_SPAN, "w-full min-w-0 space-y-4")}
+      className={cn(SHELL_FULL_SPAN, "w-full min-w-0 space-y-6")}
       role="status"
       aria-busy="true"
       aria-live="polite"
