@@ -91,7 +91,7 @@ export const moneyTypeDefs = /* GraphQL */ `
     name: String!
     type: String
     institution: String
-    balanceMinor: Int
+    balanceMinor: BigInt
     sortOrder: Int
     archived: Boolean
   }
@@ -100,7 +100,8 @@ export const moneyTypeDefs = /* GraphQL */ `
     name: String
     type: String
     institution: String
-    balanceMinor: Int
+    balanceMinor: BigInt
+    expectedBalanceMinor: BigInt
     sortOrder: Int
     archived: Boolean
   }
@@ -141,13 +142,13 @@ export const moneyTypeDefs = /* GraphQL */ `
   input MoneyBudgetCreateInput {
     scopeType: String!
     scopeId: ID
-    limitAmountMinor: Int!
+    limitAmountMinor: BigInt!
   }
 
   input MoneyBudgetUpdateInput {
     scopeType: String
     scopeId: ID
-    limitAmountMinor: Int
+    limitAmountMinor: BigInt
   }
 
   input MoneyRuleCreateInput {
@@ -189,10 +190,11 @@ export const moneyTypeDefs = /* GraphQL */ `
   }
 
   input MoneyTransactionCreateInput {
+    clientRequestId: String
     accountId: ID!
     toAccountId: ID
     kind: String
-    amountMinor: Int!
+    amountMinor: BigInt!
     occurredAt: String
     categoryId: ID
     merchantId: ID
@@ -207,7 +209,7 @@ export const moneyTypeDefs = /* GraphQL */ `
     accountId: ID
     toAccountId: ID
     kind: String
-    amountMinor: Int
+    amountMinor: BigInt
     occurredAt: String
     categoryId: ID
     merchantId: ID

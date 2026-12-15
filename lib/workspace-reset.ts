@@ -1,9 +1,14 @@
-import { eq } from "drizzle-orm";
-import { db } from "@/db";
-import { investmentInstrument, investmentTradeJournal } from "@/db/schema/investment";
+import { and, eq } from "drizzle-orm";
+import { httpIdempotency } from "@/db/schema/http-idempotency";
+import { withMoneyLedger } from "@/lib/money-ledger";
+import { MoneyServiceError } from "@/lib/money-service-error";
+import { assertWorkspaceOwner } from "@/lib/workspace-context";
+import { investmentInstrument, investmentStatementSource, investmentTradeJournal } from "@/db/schema/investment";
 import { loan } from "@/db/schema/loans";
 import {
   moneyAccount,
+  moneyBalanceAdjustment,
+  moneyCreateRequest,
   moneyBudget,
   moneyCategory,
   moneyMerchant,
@@ -18,8 +23,11 @@ import { workspace } from "@/db/schema/workspace";
  * Deletes all workspace data across loans, investments, and money records,
  * and clears the default currency while preserving the workspace and members.
  */
-export async function resetWorkspaceData(workspaceId: string) {
-  await db.transaction(async (tx) => {
+export async function resetWorkspaceData(workspaceId: string, userSub?: string) {
+  await withMoneyLedger(workspaceId, async ({ tx }) => {
+    if (userSub !== undefined && !await assertWorkspaceOwner(userSub, workspaceId)) {
+      throw new MoneyServiceError("FORBIDDEN", "FORBIDDEN");
+    }
     // 1. Loans: cascade deletes loanScheduleInstallment and loanInstallmentStatus
     await tx.delete(loan).where(eq(loan.workspaceId, workspaceId));
 
@@ -52,6 +60,14 @@ export async function resetWorkspaceData(workspaceId: string) {
     await tx
       .delete(moneyCategory)
       .where(eq(moneyCategory.workspaceId, workspaceId));
+    await tx.delete(moneyBalanceAdjustment).where(eq(moneyBalanceAdjustment.workspaceId, workspaceId));
+    await tx.delete(moneyCreateRequest).where(eq(moneyCreateRequest.workspaceId, workspaceId));
+    await tx.delete(investmentStatementSource).where(eq(investmentStatementSource.workspaceId, workspaceId));
+    await tx.delete(httpIdempotency).where(and(
+      eq(httpIdempotency.workspaceId, workspaceId),
+      eq(httpIdempotency.route, "POST /api/investment/import/commit"),
+      eq(httpIdempotency.status, "completed"),
+    ));
     await tx
       .delete(moneyAccount)
       .where(eq(moneyAccount.workspaceId, workspaceId));

@@ -1,4 +1,6 @@
-import { and, asc, eq, gte, lte, sql } from "drizzle-orm";
+import { checkedMinor } from "@/lib/money-minor";
+import { sumStoredMinors } from "@/lib/money-minor-sql";
+import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { db } from "@/db";
 import {
   moneyBudget,
@@ -90,14 +92,14 @@ async function loadSpentAggregates(
   const [wsRows, accountRows, categoryRows, tagRows] = await Promise.all([
     db
       .select({
-        total: sql<string>`coalesce(sum(${moneyTransaction.amountMinor}), 0)`,
+        total: sumStoredMinors(moneyTransaction.amountMinor),
       })
       .from(moneyTransaction)
       .where(rangeCond),
     db
       .select({
         accountId: moneyTransaction.accountId,
-        total: sql<string>`coalesce(sum(${moneyTransaction.amountMinor}), 0)`,
+        total: sumStoredMinors(moneyTransaction.amountMinor),
       })
       .from(moneyTransaction)
       .where(rangeCond)
@@ -105,7 +107,7 @@ async function loadSpentAggregates(
     db
       .select({
         categoryId: moneyTransaction.categoryId,
-        total: sql<string>`coalesce(sum(${moneyTransaction.amountMinor}), 0)`,
+        total: sumStoredMinors(moneyTransaction.amountMinor),
       })
       .from(moneyTransaction)
       .where(rangeCond)
@@ -113,7 +115,7 @@ async function loadSpentAggregates(
     db
       .select({
         tagId: moneyTransactionTag.tagId,
-        total: sql<string>`coalesce(sum(${moneyTransaction.amountMinor}), 0)`,
+        total: sumStoredMinors(moneyTransaction.amountMinor),
       })
       .from(moneyTransaction)
       .innerJoin(
@@ -124,16 +126,16 @@ async function loadSpentAggregates(
       .groupBy(moneyTransactionTag.tagId),
   ]);
 
-  const workspaceTotal = Number(wsRows[0]?.total ?? 0);
+  const workspaceTotal = checkedMinor(wsRows[0]?.total ?? 0, "stored");
   const byAccountId = new Map(
-    accountRows.map((r) => [r.accountId, Number(r.total)]),
+    accountRows.map((r) => [r.accountId, checkedMinor(r.total, "stored")]),
   );
   const byCategoryId = new Map<string, number>();
   for (const r of categoryRows) {
     if (r.categoryId == null) continue;
-    byCategoryId.set(r.categoryId, Number(r.total));
+    byCategoryId.set(r.categoryId, checkedMinor(r.total, "stored"));
   }
-  const byTagId = new Map(tagRows.map((r) => [r.tagId, Number(r.total)]));
+  const byTagId = new Map(tagRows.map((r) => [r.tagId, checkedMinor(r.total, "stored")]));
 
   return { workspaceTotal, byAccountId, byCategoryId, byTagId };
 }
@@ -153,11 +155,11 @@ function spentMinorForBudgetRow(
     case "category": {
       if (!r.scopeId) return 0;
       const ids = descendantsByCategory.get(r.scopeId) ?? [r.scopeId];
-      let sum = 0;
+      let sum = BigInt(0);
       for (const id of ids) {
-        sum += agg.byCategoryId.get(id) ?? 0;
+        sum += BigInt(agg.byCategoryId.get(id) ?? 0);
       }
-      return sum;
+      return checkedMinor(sum, "stored");
     }
     default:
       return 0;

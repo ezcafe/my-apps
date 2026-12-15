@@ -2,9 +2,13 @@ import { randomUUID } from "node:crypto";
 import { categoryKindForTransactionKind } from "@/lib/validators/money";
 import { and, eq, inArray } from "drizzle-orm";
 import type { AppDatabase } from "@/db";
-import { db, isDbTransactionBound, withDbTransaction } from "@/db";
+import { checkedMinor } from "@/lib/money-minor";
+import { withMoneyLedger } from "@/lib/money-ledger";
+import { MoneyServiceError } from "@/lib/money-service-error";
+import { assertWorkspaceAppAccess } from "@/lib/workspace-app-access";
 import {
   moneyAccount,
+  moneyBalanceAdjustment,
   moneyBudget,
   moneyCategory,
   moneyMerchant,
@@ -15,16 +19,10 @@ import {
   moneyTransactionTag,
 } from "@/db/schema/money";
 import {
-  applyBalanceDeltas,
-  effectOnAccount,
-  sortTransferPairRows,
-  type TxRowForBalance,
+  applyBalanceDeltaAfterLock,
+  lockAccountsSorted,
 } from "@/lib/money-account-balance";
-import type {
-  CategoryImportRow,
-  MoneyImportType,
-  TransactionImportRow,
-} from "@/lib/money-import-types";
+import { importTransferGroups, transactionImportRowSchema, type CategoryImportRow, type MoneyImportType, type TransactionImportRow } from "@/lib/money-import-types";
 import type { z } from "zod";
 import type {
   accountImportSchema,
@@ -198,19 +196,35 @@ async function importAccounts(
     .select({
       id: moneyAccount.id,
       systemKey: moneyAccount.systemKey,
+      balanceMinor: moneyAccount.balanceMinor,
     })
     .from(moneyAccount)
     .where(eq(moneyAccount.workspaceId, ctx.workspaceId));
-  const systemIdByKey = new Map<string, string>();
+  const systemIdByKey = new Map<string, (typeof existingSystem)[number]>();
   for (const row of existingSystem) {
-    if (row.systemKey) systemIdByKey.set(row.systemKey, row.id);
+    if (row.systemKey) systemIdByKey.set(row.systemKey, row);
   }
 
   const toInsert: AccountRow[] = [];
   for (const r of rows) {
+    if (r.currency && r.currency.toUpperCase() !== workspaceCurrency &&
+        (r.balanceMinor || r.openingBalanceMinor || r.balanceAdjustmentMinor)) {
+      throw new MoneyServiceError("CONFLICT", "MIXED_CURRENCY");
+    }
     const sk = r.systemKey;
     if (sk && systemIdByKey.has(sk)) {
-      const id = systemIdByKey.get(sk)!;
+      const existing = systemIdByKey.get(sk)!;
+      const id = existing.id;
+      if (r.balanceMinor !== undefined && r.balanceMinor !== existing.balanceMinor) {
+        await tx.insert(moneyBalanceAdjustment).values({
+          workspaceId: ctx.workspaceId, accountId: id,
+          beforeMinor: existing.balanceMinor, afterMinor: r.balanceMinor,
+          deltaMinor: checkedMinor(BigInt(r.balanceMinor) - BigInt(existing.balanceMinor)),
+          source: "import", createdBySub: ctx.userSub,
+        });
+        existing.balanceMinor = r.balanceMinor;
+      }
+
       await tx
         .update(moneyAccount)
         .set({
@@ -218,11 +232,11 @@ async function importAccounts(
           type: r.type ?? "checking",
           currency: workspaceCurrency,
           institution: r.institution ?? null,
-          balanceMinor: r.balanceMinor ?? 0,
+          balanceMinor: r.balanceMinor,
           sortOrder: r.sortOrder ?? 0,
           archived: r.archived ?? false,
         })
-        .where(eq(moneyAccount.id, id));
+        .where(and(eq(moneyAccount.id, id), eq(moneyAccount.workspaceId, ctx.workspaceId)));
       if (r.sourceId && idMaps) idMaps.accounts.set(r.sourceId, id);
       continue;
     }
@@ -242,6 +256,7 @@ async function importAccounts(
           currency: workspaceCurrency,
           institution: r.institution ?? null,
           balanceMinor: r.balanceMinor ?? 0,
+          openingBalanceMinor: r.balanceMinor ?? 0,
           sortOrder: r.sortOrder ?? 0,
           archived: r.archived ?? false,
           systemKey: r.systemKey ?? null,
@@ -514,20 +529,20 @@ async function importTransactions(
   ctx: MoneyCtx,
   rows: TransactionImportRow[],
 ) {
-  const pairByGroup = new Map<string, string>();
-  for (const r of rows) {
-    if (r.transferGroupId && r.kind === "transfer") {
-      if (!pairByGroup.has(r.transferGroupId)) {
-        pairByGroup.set(r.transferGroupId, randomUUID());
-      }
-    }
-  }
-
-  const allAccountIds = [
-    ...new Set(rows.map((r) => r.accountId).filter(Boolean)),
-  ];
+  const transferGroups = importTransferGroups(rows);
+  const pairByGroup = new Map([...transferGroups].map(([group, entries]) => [
+    group, { id: randomUUID(), occurredAt: entries[0].occurredAt ? new Date(entries[0].occurredAt) : new Date() },
+  ]));
+  const allAccountIds = [...new Set(rows.map((row) => row.accountId))];
+  await lockAccountsSorted(tx, ctx.workspaceId, allAccountIds);
   if (allAccountIds.length) {
-    await assertAccountsInWorkspaceTx(tx, ctx.workspaceId, allAccountIds);
+    const workspaceCurrency = await getWorkspaceDefaultCurrency(ctx.workspaceId);
+    const accounts = await tx.select({ currency: moneyAccount.currency }).from(moneyAccount)
+      .where(and(eq(moneyAccount.workspaceId, ctx.workspaceId), inArray(moneyAccount.id, allAccountIds)));
+    const currencies = new Set(accounts.map((account) => account.currency));
+    if (currencies.size > 1 || (workspaceCurrency && !currencies.has(workspaceCurrency))) {
+      throw new MoneyServiceError("CONFLICT", "MIXED_CURRENCY");
+    }
   }
 
   const allMerchantIds = [
@@ -639,11 +654,8 @@ async function importTransactions(
       throw new Error("Too many tag names on one transaction");
     }
 
-    const occurredAt = r.occurredAt ? new Date(r.occurredAt) : new Date();
-    const transferPairId =
-      r.transferGroupId && r.kind === "transfer"
-        ? (pairByGroup.get(r.transferGroupId) ?? null)
-        : null;
+    const pair = r.transferGroupId ? pairByGroup.get(r.transferGroupId) : undefined;
+    const occurredAt = pair?.occurredAt ?? (r.occurredAt ? new Date(r.occurredAt) : new Date());
 
     const fromNames = normalizedTagNames
       .map((name) => tagIdByName.get(name))
@@ -661,7 +673,10 @@ async function importTransactions(
       merchantId: r.merchantId ?? null,
       notes: r.notes ?? null,
       createdBySub: ctx.userSub,
-      transferPairId,
+      transferPairId: pair?.id ?? null,
+      transferDirection: r.transferDirection ?? null,
+      balanceApplied: true,
+      excludeFromAnalyticsAndBudget: r.excludeFromAnalyticsAndBudget,
     });
     if (uniqueTags.length) {
       tagMapping.push({ txIndex: i, tagIds: uniqueTags });
@@ -697,46 +712,15 @@ async function importTransactions(
     }
   }
 
-  const transferPairs = new Map<string, TxRowForBalance[]>();
-  const balanceRows: TxRowForBalance[] = insertedRows.map((r) => ({
-    id: r.id,
-    accountId: r.accountId,
-    kind: r.kind,
-    amountMinor: r.amountMinor,
-    occurredAt: r.occurredAt,
-    createdAt: r.createdAt,
-    transferPairId: r.transferPairId,
-  }));
-
-  for (const br of balanceRows) {
-    if (br.kind === "transfer" && br.transferPairId) {
-      const list = transferPairs.get(br.transferPairId) ?? [];
-      list.push(br);
-      transferPairs.set(br.transferPairId, list);
-    }
+  const deltasByAccount = new Map<string, bigint>();
+  for (const row of insertedRows) {
+    const delta = row.kind === "expense" || row.transferDirection === "out" ? -row.amountMinor : row.amountMinor;
+    deltasByAccount.set(row.accountId, (deltasByAccount.get(row.accountId) ?? BigInt(0)) + BigInt(delta));
+  }
+  for (const [accountId, delta] of deltasByAccount) {
+    await applyBalanceDeltaAfterLock(tx, ctx.workspaceId, accountId, checkedMinor(delta));
   }
 
-  const deltasByAccount = new Map<string, number>();
-  for (const br of balanceRows) {
-    let delta = 0;
-    if (br.kind === "expense") {
-      delta = -br.amountMinor;
-    } else if (br.kind === "income") {
-      delta = br.amountMinor;
-    } else if (br.kind === "transfer") {
-      if (br.transferPairId) {
-        const pair = transferPairs.get(br.transferPairId);
-        const sorted = pair ? sortTransferPairRows(pair) : null;
-        delta = effectOnAccount(br, sorted);
-      } else {
-        delta = -br.amountMinor;
-      }
-    }
-    const cur = deltasByAccount.get(br.accountId) ?? 0;
-    deltasByAccount.set(br.accountId, cur + delta);
-  }
-
-  await applyBalanceDeltas(tx, ctx.workspaceId, deltasByAccount);
 }
 
 async function commitMoneyImportInTx(
@@ -773,7 +757,9 @@ async function commitMoneyImportInTx(
       return list.length;
     }
     case "transactions": {
-      const list = rows as TransactionImportRow[];
+      const parsed = transactionImportRowSchema.array().safeParse(rows);
+      if (!parsed.success) throw new MoneyServiceError("BAD_REQUEST", "INVALID_INPUT");
+      const list = parsed.data;
       await importTransactions(tx, ctx, list);
       return list.length;
     }
@@ -785,8 +771,8 @@ async function commitMoneyImportInTx(
 }
 
 /**
- * Persist import rows. When called under `runInWorkspace` / ALS, uses the bound
- * `db` (no nested `db.transaction`). Otherwise opens `withDbTransaction`.
+ * Persist one import kind under the workspace lock. A failed kind rolls back to
+ * its savepoint when the caller is already in a transaction.
  */
 export async function commitMoneyImport(
   ctx: MoneyCtx,
@@ -794,10 +780,13 @@ export async function commitMoneyImport(
   rows: unknown[],
   idMaps?: MoneyImportIdMaps,
 ): Promise<number> {
-  if (isDbTransactionBound()) {
-    return commitMoneyImportInTx(db as MoneyTx, ctx, type, rows, idMaps);
+  if (!await assertWorkspaceAppAccess(ctx.userSub, ctx.workspaceId, "money")) {
+    throw new MoneyServiceError("FORBIDDEN", "FORBIDDEN");
   }
-  return withDbTransaction(() =>
-    commitMoneyImportInTx(db as MoneyTx, ctx, type, rows, idMaps),
-  );
+  return withMoneyLedger(ctx.workspaceId, async ({ tx }) => {
+    if (!await assertWorkspaceAppAccess(ctx.userSub, ctx.workspaceId, "money")) {
+      throw new MoneyServiceError("FORBIDDEN", "FORBIDDEN");
+    }
+    return commitMoneyImportInTx(tx, ctx, type, rows, idMaps);
+  });
 }

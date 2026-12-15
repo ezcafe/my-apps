@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { eq } from "drizzle-orm";
 import { runInWorkspace } from "@/db";
 import { moneyAccount, moneyRecurrentTemplate, moneyTransaction } from "@/db/schema/money";
-import { workspace } from "@/db/schema/workspace";
+import { workspace, workspaceMember } from "@/db/schema/workspace";
 import { generateMoneyRecurrenceOccurrence } from "./recurrence";
 
 test("a missing or invalid recurrence slot fails before taking a DB connection", async () => {
@@ -13,7 +13,7 @@ test("a missing or invalid recurrence slot fails before taking a DB connection",
   for (const slot of [undefined, null, "2026-02-30T10:00:00.000Z", "2026-12-06"]) {
     await assert.rejects(
       generateMoneyRecurrenceOccurrence(ctx, id, slot),
-      /BAD_REQUEST: Refresh recurring transactions/,
+      { code: "BAD_REQUEST", reason: "MISSING_SLOT" },
     );
   }
 });
@@ -35,6 +35,7 @@ test("concurrent generation and retries post one immutable occurrence and one ba
   try {
     await runInWorkspace(workspaceId, async (tx) => {
       await tx.insert(workspace).values({ id: workspaceId, name: "Recurrence test", kind: "shared" });
+      await tx.insert(workspaceMember).values({ workspaceId, userSub: ctx.userSub, role: "owner" });
       await tx.insert(moneyAccount).values({
         id: accountId, workspaceId, name: "Checking", balanceMinor: 10_000,
       });
@@ -48,8 +49,9 @@ test("concurrent generation and retries post one immutable occurrence and one ba
     const results = await Promise.allSettled([generate(), generate()]);
     assert.equal(results.filter((row) => row.status === "fulfilled").length, 1);
     const rejected = results.find((row) => row.status === "rejected");
-    assert.match(String(rejected?.reason), /CONFLICT/);
-    await assert.rejects(generate(), /CONFLICT/);
+    assert.equal(rejected?.reason.code, "CONFLICT");
+    assert.equal(rejected?.reason.reason, "SLOT_CHANGED");
+    await assert.rejects(generate(), { code: "CONFLICT", reason: "SLOT_CHANGED" });
 
     await runInWorkspace(workspaceId, async (tx) => {
       const rows = await tx.select().from(moneyTransaction).where(eq(moneyTransaction.workspaceId, workspaceId));
@@ -67,7 +69,7 @@ test("concurrent generation and retries post one immutable occurrence and one ba
         .set({ nextRunAt: new Date(expectedSlot) })
         .where(eq(moneyRecurrentTemplate.id, templateId));
     });
-    await assert.rejects(generate(), /CONFLICT/);
+    await assert.rejects(generate(), { code: "CONFLICT", reason: "SLOT_CHANGED" });
     await runInWorkspace(workspaceId, async (tx) => {
       const [account] = await tx.select().from(moneyAccount).where(eq(moneyAccount.id, accountId));
       assert.equal(account.balanceMinor, 9_700);

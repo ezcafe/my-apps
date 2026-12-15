@@ -2,9 +2,10 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { workspace } from "@/db/schema/workspace";
 import { ensureUserBootstrap } from "@/lib/bootstrap";
+import { withMoneyLedger } from "@/lib/money-ledger";
 import { isDbUnreachable } from "@/lib/db-errors";
 import {
-  ensureDefaultSystemAccountsForWorkspace,
+  ensureDefaultSystemAccounts,
   ensureNecessitiesSeedCategoriesForWorkspace,
   needsDefaultSystemAccounts,
   needsNecessitiesSeedCategories,
@@ -16,6 +17,12 @@ import {
 } from "@/lib/money-workspace-bootstrap-data";
 import { fetchWorkspacesForUser } from "@/lib/workspace-list";
 import { getWorkspaceIdForUser } from "@/lib/workspace";
+
+export async function ensureDefaultSystemAccountsForWorkspace(workspaceId: string, currency = "USD") {
+  await withMoneyLedger(workspaceId, ({ tx, workspaces }) =>
+    ensureDefaultSystemAccounts(tx, workspaceId, workspaces.get(workspaceId.toLowerCase())?.defaultCurrency ?? currency),
+  );
+}
 
 export async function fetchMoneyWorkspaceStatePayload(
   userSub: string,
@@ -58,34 +65,19 @@ export async function fetchMoneyBootstrapFromWorkspaceState(
   workspaceState: MoneyWorkspaceCoreData,
 ): Promise<MoneyWorkspaceBootstrapData> {
   const workspaceCurrency = workspaceState.defaultCurrency ?? "USD";
-  let lookups = await fetchMoneyLookups(
-    workspaceState.workspaceId,
-    workspaceCurrency,
-  );
+  let lookups = await fetchMoneyLookups(workspaceState.workspaceId);
 
   const missingCategories = needsNecessitiesSeedCategories(lookups.categories);
   const missingAccounts = needsDefaultSystemAccounts(lookups.accounts);
 
   if (missingCategories || missingAccounts) {
-    await Promise.all([
-      missingCategories
-        ? ensureNecessitiesSeedCategoriesForWorkspace(
-            db,
-            workspaceState.workspaceId,
-          )
-        : Promise.resolve(),
-      missingAccounts
-        ? ensureDefaultSystemAccountsForWorkspace(
-            db,
-            workspaceState.workspaceId,
-            workspaceCurrency,
-          )
-        : Promise.resolve(),
-    ]);
-    lookups = await fetchMoneyLookups(
-      workspaceState.workspaceId,
-      workspaceCurrency,
-    );
+    if (missingCategories) {
+      await ensureNecessitiesSeedCategoriesForWorkspace(db, workspaceState.workspaceId);
+    }
+    if (missingAccounts) {
+      await ensureDefaultSystemAccountsForWorkspace(workspaceState.workspaceId, workspaceCurrency);
+    }
+    lookups = await fetchMoneyLookups(workspaceState.workspaceId);
   }
 
   return {

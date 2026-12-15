@@ -8,7 +8,9 @@ import {
 import { previewInvestmentStatement } from "@/lib/investment-services/import-statement";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { readJsonBounded, assertSameOriginStrict } from "@/lib/request-guards";
-import type { StatementPlatform } from "@/lib/investment-statement-parsers";
+import { statementPlatformSchema } from "@/lib/validators/investment";
+import { MoneyServiceError } from "@/lib/money-service-error";
+import { moneyServiceErrorResponse } from "@/lib/api-http";
 
 export const dynamic = "force-dynamic";
 
@@ -50,20 +52,22 @@ export async function POST(req: Request) {
 
   const { content, platform } = body as {
     content?: string;
-    platform?: StatementPlatform;
+    platform?: unknown;
   };
 
   if (!content || typeof content !== "string" || !content.trim()) {
     return badRequest("Statement content is required");
   }
 
+  const selected = statementPlatformSchema.optional().safeParse(platform);
+  if (!selected.success) return badRequest("Unsupported statement platform");
   try {
     const preview = await withInvestmentWorkspaceRls(ctx, () =>
-      previewInvestmentStatement(ctx.workspaceId, content, platform),
+      previewInvestmentStatement(ctx.workspaceId, content, selected.data),
     );
     return NextResponse.json({ data: preview });
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Failed to parse statement";
-    return badRequest(msg);
+    if (err instanceof MoneyServiceError) return moneyServiceErrorResponse(err);
+    return badRequest("Failed to parse statement");
   }
 }

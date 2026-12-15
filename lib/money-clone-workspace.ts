@@ -1,5 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { db } from "@/db";
+import { withMoneyLedger } from "@/lib/money-ledger";
+import { MoneyServiceError } from "@/lib/money-service-error";
 import {
   moneyAccount,
   moneyBudget,
@@ -19,13 +20,17 @@ import { recurrentTemplateBodySchema } from "@/lib/validators/money";
 export async function cloneMoneyWorkspaceStructure(
   sourceWorkspaceId: string,
   targetWorkspaceId: string,
+  assertAccess: () => Promise<void>,
 ): Promise<void> {
-  await db.transaction(async (tx) => {
+  await withMoneyLedger(targetWorkspaceId, async ({ tx, workspaces, inWorkspace }) => {
+    await assertAccess();
+    const targetCurrency = workspaces.get(targetWorkspaceId.toLowerCase())!.defaultCurrency;
+    const readSource = <T>(read: () => Promise<T>) => inWorkspace(sourceWorkspaceId, read);
     const categoryMap = new Map<string, string>();
-    const sourceCategories = await tx
+    const sourceCategories = await readSource(() => tx
       .select()
       .from(moneyCategory)
-      .where(eq(moneyCategory.workspaceId, sourceWorkspaceId));
+      .where(eq(moneyCategory.workspaceId, sourceWorkspaceId)));
 
     const pending = new Map(sourceCategories.map((c) => [c.id, c]));
     let guard = 0;
@@ -58,10 +63,13 @@ export async function cloneMoneyWorkspaceStructure(
     }
 
     const accountMap = new Map<string, string>();
-    const sourceAccounts = await tx
+    const sourceAccounts = await readSource(() => tx
       .select()
       .from(moneyAccount)
-      .where(eq(moneyAccount.workspaceId, sourceWorkspaceId));
+      .where(eq(moneyAccount.workspaceId, sourceWorkspaceId)));
+    if (sourceAccounts.some((account) => account.balanceMinor !== 0 && targetCurrency !== account.currency)) {
+      throw new MoneyServiceError("CONFLICT", "MIXED_CURRENCY");
+    }
     if (sourceAccounts.length > 0) {
       const insertedAccounts = await tx
         .insert(moneyAccount)
@@ -70,8 +78,9 @@ export async function cloneMoneyWorkspaceStructure(
             workspaceId: targetWorkspaceId,
             name: a.name,
             type: a.type,
-            currency: a.currency,
+            currency: targetCurrency ?? a.currency,
             institution: a.institution,
+            openingBalanceMinor: a.balanceMinor,
             balanceMinor: a.balanceMinor,
             sortOrder: a.sortOrder,
             archived: a.archived,
@@ -84,10 +93,10 @@ export async function cloneMoneyWorkspaceStructure(
     }
 
     const merchantMap = new Map<string, string>();
-    const sourceMerchants = await tx
+    const sourceMerchants = await readSource(() => tx
       .select()
       .from(moneyMerchant)
-      .where(eq(moneyMerchant.workspaceId, sourceWorkspaceId));
+      .where(eq(moneyMerchant.workspaceId, sourceWorkspaceId)));
     if (sourceMerchants.length > 0) {
       const insertedMerchants = await tx
         .insert(moneyMerchant)
@@ -105,10 +114,10 @@ export async function cloneMoneyWorkspaceStructure(
     }
 
     const tagMap = new Map<string, string>();
-    const sourceTags = await tx
+    const sourceTags = await readSource(() => tx
       .select()
       .from(moneyTag)
-      .where(eq(moneyTag.workspaceId, sourceWorkspaceId));
+      .where(eq(moneyTag.workspaceId, sourceWorkspaceId)));
     if (sourceTags.length > 0) {
       const tagNames = sourceTags.map((t) => t.name);
       const existingTags = await tx
@@ -147,10 +156,10 @@ export async function cloneMoneyWorkspaceStructure(
       }
     }
 
-    const sourceRules = await tx
+    const sourceRules = await readSource(() => tx
       .select()
       .from(moneyRule)
-      .where(eq(moneyRule.workspaceId, sourceWorkspaceId));
+      .where(eq(moneyRule.workspaceId, sourceWorkspaceId)));
 
     const rulesToInsert: Array<typeof moneyRule.$inferInsert> = [];
     for (const r of sourceRules) {
@@ -198,10 +207,10 @@ export async function cloneMoneyWorkspaceStructure(
       await tx.insert(moneyRule).values(rulesToInsert);
     }
 
-    const sourceRec = await tx
+    const sourceRec = await readSource(() => tx
       .select()
       .from(moneyRecurrentTemplate)
-      .where(eq(moneyRecurrentTemplate.workspaceId, sourceWorkspaceId));
+      .where(eq(moneyRecurrentTemplate.workspaceId, sourceWorkspaceId)));
 
     const recToInsert: Array<typeof moneyRecurrentTemplate.$inferInsert> = [];
     for (const tpl of sourceRec) {
@@ -251,10 +260,10 @@ export async function cloneMoneyWorkspaceStructure(
       await tx.insert(moneyRecurrentTemplate).values(recToInsert);
     }
 
-    const sourceBudgets = await tx
+    const sourceBudgets = await readSource(() => tx
       .select()
       .from(moneyBudget)
-      .where(eq(moneyBudget.workspaceId, sourceWorkspaceId));
+      .where(eq(moneyBudget.workspaceId, sourceWorkspaceId)));
 
     const budgetsToInsert: Array<typeof moneyBudget.$inferInsert> = [];
     for (const b of sourceBudgets) {
@@ -286,5 +295,5 @@ export async function cloneMoneyWorkspaceStructure(
     if (budgetsToInsert.length > 0) {
       await tx.insert(moneyBudget).values(budgetsToInsert);
     }
-  });
+  }, [sourceWorkspaceId]);
 }

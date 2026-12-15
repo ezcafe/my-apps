@@ -1,6 +1,8 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import type { AppDatabase } from "@/db";
 import { moneyAccount, moneyTransaction } from "@/db/schema/money";
+import { checkedMinor } from "@/lib/money-minor";
+import { MoneyServiceError } from "@/lib/money-service-error";
 
 export type MoneyTx = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
 
@@ -12,6 +14,7 @@ export type TxRowForBalance = {
   occurredAt: Date;
   createdAt: Date;
   transferPairId: string | null;
+  transferDirection?: "out" | "in" | null;
 };
 
 export function sortTransferPairRows(rows: TxRowForBalance[]): TxRowForBalance[] {
@@ -30,18 +33,23 @@ export function sortTransferPairRows(rows: TxRowForBalance[]): TxRowForBalance[]
  */
 export function effectOnAccount(
   row: TxRowForBalance,
-  orderedPair: TxRowForBalance[] | null,
+  pair: TxRowForBalance[] | null,
 ): number {
-  const amt = row.amountMinor;
+  const amt = checkedMinor(row.amountMinor, "stored");
   if (row.kind === "expense") return -amt;
   if (row.kind === "income") return amt;
-  if (!row.transferPairId || !orderedPair || orderedPair.length !== 2) {
-    return -amt;
+  if (!row.transferPairId || !row.transferDirection || !pair || pair.length !== 2) {
+    throw new MoneyServiceError("CONFLICT", "MISSING_DIRECTION");
   }
-  const idx = orderedPair.findIndex((r) => r.id === row.id);
-  if (idx === 0) return -amt;
-  if (idx === 1) return amt;
-  return -amt;
+  const out = pair.find((leg) => leg.transferDirection === "out");
+  const incoming = pair.find((leg) => leg.transferDirection === "in");
+  if (!out || !incoming || out.accountId === incoming.accountId || out.amountMinor !== incoming.amountMinor ||
+      out.amountMinor <= 0 || out.occurredAt.getTime() !== incoming.occurredAt.getTime() ||
+      pair.some((leg) => leg.kind !== "transfer" || leg.transferPairId !== row.transferPairId) ||
+      !pair.some((leg) => leg.id === row.id)) {
+    throw new MoneyServiceError("CONFLICT", "INVALID_PAIR");
+  }
+  return row.transferDirection === "out" ? -amt : amt;
 }
 
 export async function loadTransferPairRows(
@@ -58,6 +66,7 @@ export async function loadTransferPairRows(
       occurredAt: moneyTransaction.occurredAt,
       createdAt: moneyTransaction.createdAt,
       transferPairId: moneyTransaction.transferPairId,
+      transferDirection: moneyTransaction.transferDirection,
     })
     .from(moneyTransaction)
     .where(
@@ -65,8 +74,10 @@ export async function loadTransferPairRows(
         eq(moneyTransaction.workspaceId, workspaceId),
         eq(moneyTransaction.transferPairId, transferPairId),
       ),
-    );
-  return sortTransferPairRows(rows as TxRowForBalance[]);
+    )
+    .orderBy(asc(moneyTransaction.id))
+    .for("update");
+  return rows;
 }
 
 export async function resolveOrderedPair(
@@ -109,9 +120,7 @@ export async function lockAccountsSorted(
     .for("update");
 
   if (rows.length !== unique.length) {
-    const found = new Set(rows.map((r) => r.id));
-    const missing = unique.find((id) => !found.has(id));
-    throw new Error(`Account not found for balance update: ${missing}`);
+    throw new MoneyServiceError("NOT_FOUND", "NOT_FOUND");
   }
 }
 
@@ -121,16 +130,14 @@ export async function applyBalanceDeltaAfterLock(
   accountId: string,
   delta: number,
 ): Promise<void> {
-  if (delta === 0) return;
-  await tx
-    .update(moneyAccount)
-    .set({ balanceMinor: sql`${moneyAccount.balanceMinor} + ${delta}` })
-    .where(
-      and(
-        eq(moneyAccount.id, accountId),
-        eq(moneyAccount.workspaceId, workspaceId),
-      ),
-    );
+  const safeDelta = checkedMinor(delta);
+  if (safeDelta === 0) return;
+  const scope = and(eq(moneyAccount.id, accountId), eq(moneyAccount.workspaceId, workspaceId));
+  const [account] = await tx.select({ balance: moneyAccount.balanceMinor }).from(moneyAccount).where(scope);
+  if (!account) throw new MoneyServiceError("NOT_FOUND", "NOT_FOUND");
+  const balanceMinor = checkedMinor(BigInt(account.balance) + BigInt(safeDelta));
+  const [changed] = await tx.update(moneyAccount).set({ balanceMinor }).where(scope).returning({ id: moneyAccount.id });
+  if (!changed) throw new MoneyServiceError("NOT_FOUND", "NOT_FOUND");
 }
 
 export async function applyBalanceDelta(
@@ -177,13 +184,13 @@ export function accountEffectsForRows(
   rows: TxRowForBalance[],
   orderedPair: TxRowForBalance[] | null,
 ): Map<string, number> {
-  const m = new Map<string, number>();
+  const totals = new Map<string, bigint>();
   const pair = orderedPair && orderedPair.length === 2 ? orderedPair : null;
   for (const r of rows) {
     const e = effectOnAccount(r, pair);
-    m.set(r.accountId, (m.get(r.accountId) ?? 0) + e);
+    totals.set(r.accountId, (totals.get(r.accountId) ?? BigInt(0)) + BigInt(e));
   }
-  return m;
+  return new Map([...totals].map(([id, total]) => [id, checkedMinor(total)]));
 }
 
 export async function accountEffectsSnapshotForTransaction(
@@ -224,7 +231,7 @@ export async function applyBalanceAfterTransactionUpdate(
   const deltas = new Map<string, number>();
   const keys = new Set([...oldTotals.keys(), ...newTotals.keys()]);
   for (const k of keys) {
-    deltas.set(k, (newTotals.get(k) ?? 0) - (oldTotals.get(k) ?? 0));
+    deltas.set(k, checkedMinor(BigInt(newTotals.get(k) ?? 0) - BigInt(oldTotals.get(k) ?? 0)));
   }
   await applyBalanceDeltas(tx, workspaceId, deltas);
 }
@@ -234,73 +241,16 @@ export async function applyBalanceAfterTransactionDelete(
   workspaceId: string,
   deleted: TxRowForBalance,
 ): Promise<void> {
-  const pairBefore =
-    deleted.kind === "transfer" && deleted.transferPairId
-      ? await loadTransferPairRows(tx, workspaceId, deleted.transferPairId)
-      : [];
-
-  const sibling =
-    pairBefore.length === 2
-      ? (pairBefore.find((r) => r.id !== deleted.id) ?? null)
-      : null;
-
-  let oldTotals: Map<string, number>;
-  if (deleted.kind === "transfer" && deleted.transferPairId) {
-    const orderedBefore = pairBefore.length === 2 ? pairBefore : null;
-    oldTotals = accountEffectsForRows(pairBefore, orderedBefore);
-  } else {
-    oldTotals = new Map([
-      [deleted.accountId, effectOnAccount(deleted, null)],
-    ]);
+  const pair = deleted.transferPairId ? await loadTransferPairRows(tx, workspaceId, deleted.transferPairId) : null;
+  const rows = pair ?? [deleted];
+  const before = accountEffectsForRows(rows, pair);
+  await lockAccountsSorted(tx, workspaceId, [...before.keys()]);
+  const removed = await tx.delete(moneyTransaction).where(and(
+    eq(moneyTransaction.workspaceId, workspaceId),
+    inArray(moneyTransaction.id, rows.map((row) => row.id)),
+  )).returning({ id: moneyTransaction.id });
+  if (removed.length !== rows.length) throw new MoneyServiceError("NOT_FOUND", "NOT_FOUND");
+  for (const [accountId, amount] of before) {
+    await applyBalanceDeltaAfterLock(tx, workspaceId, accountId, -amount);
   }
-
-  await tx
-    .delete(moneyTransaction)
-    .where(
-      and(
-        eq(moneyTransaction.id, deleted.id),
-        eq(moneyTransaction.workspaceId, workspaceId),
-      ),
-    );
-
-  const newTotals = new Map<string, number>();
-  if (sibling) {
-    const [sib] = await tx
-      .select({
-        id: moneyTransaction.id,
-        accountId: moneyTransaction.accountId,
-        kind: moneyTransaction.kind,
-        amountMinor: moneyTransaction.amountMinor,
-        occurredAt: moneyTransaction.occurredAt,
-        createdAt: moneyTransaction.createdAt,
-        transferPairId: moneyTransaction.transferPairId,
-      })
-      .from(moneyTransaction)
-      .where(eq(moneyTransaction.id, sibling.id))
-      .limit(1);
-    if (sib) {
-      const br: TxRowForBalance = {
-        id: sib.id,
-        accountId: sib.accountId,
-        kind: sib.kind as TxRowForBalance["kind"],
-        amountMinor: sib.amountMinor,
-        occurredAt: sib.occurredAt,
-        createdAt: sib.createdAt,
-        transferPairId: sib.transferPairId,
-      };
-      const snap = await accountEffectsSnapshotForTransaction(
-        tx,
-        workspaceId,
-        br,
-      );
-      for (const [k, v] of snap) newTotals.set(k, v);
-    }
-  }
-
-  const deltas = new Map<string, number>();
-  const keys = new Set([...oldTotals.keys(), ...newTotals.keys()]);
-  for (const k of keys) {
-    deltas.set(k, (newTotals.get(k) ?? 0) - (oldTotals.get(k) ?? 0));
-  }
-  await applyBalanceDeltas(tx, workspaceId, deltas);
 }

@@ -1,5 +1,6 @@
+import { MoneyServiceError } from "@/lib/money-service-error";
 import { NextResponse } from "next/server";
-import { clientSafeErrorMessage } from "@/lib/api-http";
+import { clientSafeErrorMessage, moneyServiceErrorResponse } from "@/lib/api-http";
 import {
   badRequest,
   notFound,
@@ -84,6 +85,7 @@ export async function PATCH(req: Request, context: RouteContext) {
     );
     return NextResponse.json({ data: row });
   } catch (e) {
+    if (e instanceof MoneyServiceError) return moneyServiceErrorResponse(e);
     console.error("[investment activities PATCH]", e);
     if (e instanceof Error && e.message === "NOT_FOUND") return notFound();
     return badRequest(clientSafeErrorMessage(e, "Request failed"));
@@ -113,6 +115,7 @@ export async function DELETE(req: Request, context: RouteContext) {
     );
     return NextResponse.json({ data: { ok: true } });
   } catch (e) {
+    if (e instanceof MoneyServiceError) return moneyServiceErrorResponse(e);
     console.error("[investment activities DELETE]", e);
     if (e instanceof Error && e.message === "NOT_FOUND") return notFound();
     return badRequest(clientSafeErrorMessage(e, "Request failed"));

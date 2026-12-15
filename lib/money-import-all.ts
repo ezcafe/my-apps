@@ -1,3 +1,5 @@
+import { checkedMinor } from "@/lib/money-minor";
+import { MoneyServiceError } from "@/lib/money-service-error";
 import { parseCsvToKeyedRecords } from "@/lib/feature-csv-rows";
 import { executeMoneyCsvImport } from "@/lib/execute-money-csv-import";
 import { mapFlatRecordsForMoneyImportKind } from "@/lib/money-import-csv";
@@ -68,6 +70,11 @@ export function parseMoneyImportAllZip(
     }
   }
 
+  if (kinds.transactions?.some((row) => row.kind === "transfer")) {
+    const checked = mapFlatRecordsForMoneyImportKind("transactions", kinds.transactions);
+    if (!checked.ok) return { ok: false, error: checked.message };
+  }
+
   for (const kind of MONEY_IMPORT_ALL_ORDER) {
     if (!seen.has(kind)) {
       warnings.push(`Missing ${kind}.csv — skipping ${kind}`);
@@ -120,6 +127,22 @@ export async function commitMoneyImportAll(
   const importedCounts: Partial<Record<MoneyImportKind, number>> = {};
   const idMaps = createEmptyMoneyImportIdMaps();
 
+  const referencedAccounts = new Set((preview.kinds.transactions ?? []).map((row) => row.accountId));
+  const accounts = preview.kinds.accounts ?? [];
+  if (accounts.length && referencedAccounts.size) {
+    try {
+      for (const row of accounts) {
+        if (!referencedAccounts.has(row.sourceId)) continue;
+        if (!row.openingBalanceMinor || !row.balanceAdjustmentMinor) {
+          throw new MoneyServiceError("CONFLICT", "UNKNOWN_OPENING_BALANCE");
+        }
+        checkedMinor(BigInt(checkedMinor(row.openingBalanceMinor)) + BigInt(checkedMinor(row.balanceAdjustmentMinor)));
+      }
+    } catch (error) {
+      return { committedKinds, failedKind: "accounts", error: error instanceof Error ? error.message : "Invalid opening balance", importedCounts };
+    }
+  }
+
   for (const kind of MONEY_IMPORT_ALL_ORDER) {
     const rows = preview.kinds[kind];
     if (!rows || rows.length === 0) {
@@ -130,7 +153,12 @@ export async function commitMoneyImportAll(
       continue;
     }
     try {
-      const remapped = remapFlatMoneyImportRows(kind, rows, idMaps);
+      const restoreRows = kind === "accounts" && referencedAccounts.size ? rows.map((row) => {
+        if (!row.openingBalanceMinor || !row.balanceAdjustmentMinor) return row;
+        const opening = checkedMinor(BigInt(checkedMinor(row.openingBalanceMinor)) + BigInt(checkedMinor(row.balanceAdjustmentMinor)));
+        return { ...row, balanceMinor: String(opening) };
+      }) : rows;
+      const remapped = remapFlatMoneyImportRows(kind, restoreRows, idMaps);
       const mapped = mapFlatRecordsForMoneyImportKind(kind, remapped);
       if (!mapped.ok) {
         return {

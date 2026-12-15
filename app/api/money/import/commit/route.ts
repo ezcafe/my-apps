@@ -1,5 +1,6 @@
+import { MoneyServiceError } from "@/lib/money-service-error";
 import { NextResponse } from "next/server";
-import { ClientFacingError, clientSafeErrorMessage } from "@/lib/api-http";
+import { ClientFacingError, clientSafeErrorMessage, moneyServiceErrorResponse } from "@/lib/api-http";
 import {
   badRequest,
   rateLimited,
@@ -132,6 +133,7 @@ export async function POST(req: Request) {
     });
   } catch (e: unknown) {
     await abortIdempotencyClaim(actor, claimId);
+    if (e instanceof MoneyServiceError) return moneyServiceErrorResponse(e);
     console.error("[money import commit]", e);
     return badRequest(clientSafeErrorMessage(e, "Import failed"));
   }

@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
 import {
-  bigint,
   boolean,
   check,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -12,11 +12,13 @@ import {
   primaryKey,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { investmentInstrument } from "./investment";
 import { workspace } from "./workspace";
+import { safeMinor } from "./safe-minor";
 
 export const moneyAccountTypeEnum = pgEnum("money_account_type", [
   "checking",
@@ -73,12 +75,10 @@ export const moneyAccount = pgTable(
     type: moneyAccountTypeEnum("type").notNull().default("checking"),
     currency: text("currency").notNull().default("USD"),
     institution: text("institution"),
-    /**
-     * Cached balance in minor units (e.g. cents), maintained from posted transactions
-     * (expense/income/transfer rules in lib/money-account-balance.ts). PATCH on an account
-     * can overwrite this for reconciliation; single-leg transfers only debit the given account.
-     */
-    balanceMinor: bigint("balance_minor", { mode: "number" })
+    /** Opening balance at account creation. Null keeps legacy history unresolved. */
+    openingBalanceMinor: safeMinor("opening_balance_minor"),
+    /** Cached current balance from posted transactions and explicit adjustments. */
+    balanceMinor: safeMinor("balance_minor")
       .notNull()
       .default(0),
     sortOrder: integer("sort_order").notNull().default(0),
@@ -94,6 +94,7 @@ export const moneyAccount = pgTable(
   },
   (t) => [
     index("money_account_workspace_idx").on(t.workspaceId),
+    unique("money_account_workspace_id_uq").on(t.workspaceId, t.id),
     uniqueIndex("money_account_workspace_system_key_uq")
       .on(t.workspaceId, t.systemKey)
       .where(sql`${t.systemKey} IS NOT NULL`),
@@ -192,7 +193,7 @@ export const moneyTransaction = pgTable(
       .references(() => moneyAccount.id, { onDelete: "restrict" }),
     kind: moneyTransactionKindEnum("kind").notNull().default("expense"),
     /** Absolute amount in minor units (e.g. cents); kind determines sign interpretation in UI */
-    amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
+    amountMinor: safeMinor("amount_minor").notNull(),
     occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
     categoryId: uuid("category_id").references(() => moneyCategory.id, {
       onDelete: "set null",
@@ -203,6 +204,8 @@ export const moneyTransaction = pgTable(
     notes: text("notes"),
     createdBySub: text("created_by_sub").notNull(),
     transferPairId: uuid("transfer_pair_id"),
+    transferDirection: text("transfer_direction").$type<"out" | "in">(),
+    balanceApplied: boolean("balance_applied"),
     recurrenceSourceId: uuid("recurrence_source_id").references(
       () => moneyRecurrentTemplate.id,
       { onDelete: "set null" },
@@ -258,6 +261,12 @@ export const moneyTransaction = pgTable(
       t.id.desc(),
     ),
     index("money_tx_account_idx").on(t.accountId),
+    check("money_tx_transfer_direction_ck", sql`${t.transferDirection} IS NULL OR (
+      ${t.kind} = 'transfer' AND ${t.transferPairId} IS NOT NULL AND ${t.transferDirection} IN ('out', 'in')
+    )`),
+    check("money_tx_balance_applied_ck", sql`${t.balanceApplied} IS DISTINCT FROM false`),
+    uniqueIndex("money_tx_transfer_direction_uq").on(t.workspaceId, t.transferPairId, t.transferDirection)
+      .where(sql`${t.transferDirection} IS NOT NULL`),
   ],
 );
 
@@ -272,7 +281,7 @@ export const moneyTransactionInvestment = pgTable(
       .references(() => investmentInstrument.id, { onDelete: "restrict" }),
     activityType: moneyInvestmentActivityTypeEnum("activity_type").notNull(),
     quantity: numeric("quantity", { precision: 24, scale: 8 }),
-    unitPriceMinor: bigint("unit_price_minor", { mode: "number" }),
+    unitPriceMinor: safeMinor("unit_price_minor"),
     openPrice: numeric("open_price", { precision: 24, scale: 8 }),
     stopLoss: numeric("stop_loss", { precision: 24, scale: 8 }),
     takeProfit: numeric("take_profit", { precision: 24, scale: 8 }),
@@ -334,9 +343,7 @@ export const moneyBudget = pgTable(
     scopeType: moneyBudgetScopeEnum("scope_type").notNull(),
     /** Null only when scopeType is workspace; otherwise category, account, or tag id. */
     scopeId: uuid("scope_id"),
-    limitAmountMinor: bigint("limit_amount_minor", {
-      mode: "number",
-    }).notNull(),
+    limitAmountMinor: safeMinor("limit_amount_minor").notNull(),
     currency: text("currency").notNull().default("USD"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
@@ -357,3 +364,42 @@ export const moneyBudget = pgTable(
       .where(sql`${t.scopeType} <> 'workspace'`),
   ],
 );
+
+export const moneyBalanceAdjustment = pgTable("money_balance_adjustment", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspace.id, { onDelete: "cascade" }),
+  accountId: uuid("account_id").notNull(),
+  beforeMinor: safeMinor("before_minor").notNull(),
+  deltaMinor: safeMinor("delta_minor").notNull(),
+  afterMinor: safeMinor("after_minor").notNull(),
+  createdBySub: text("created_by_sub").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  source: text("source").$type<"manual" | "import">().notNull(),
+}, (t) => [
+  foreignKey({
+    name: "money_balance_adjustment_account_fk",
+    columns: [t.workspaceId, t.accountId],
+    foreignColumns: [moneyAccount.workspaceId, moneyAccount.id],
+  }).onDelete("restrict"),
+  index("money_balance_adjustment_account_idx").on(t.workspaceId, t.accountId, t.createdAt),
+  check("money_balance_adjustment_source_ck", sql`${t.source} IN ('manual', 'import')`),
+  check("money_balance_adjustment_amounts_ck", sql`
+    ${t.beforeMinor} BETWEEN -9007199254740991 AND 9007199254740991 AND
+    ${t.deltaMinor} BETWEEN -9007199254740991 AND 9007199254740991 AND
+    ${t.afterMinor} BETWEEN -9007199254740991 AND 9007199254740991 AND
+    ${t.deltaMinor} <> 0 AND ${t.afterMinor}::numeric = ${t.beforeMinor}::numeric + ${t.deltaMinor}::numeric
+  `),
+]).enableRLS();
+
+export const moneyCreateRequest = pgTable("money_create_request", {
+  workspaceId: uuid("workspace_id").notNull().references(() => workspace.id, { onDelete: "cascade" }),
+  userSub: text("user_sub").notNull(),
+  clientRequestId: text("client_request_id").notNull(),
+  requestHash: text("request_hash").notNull(),
+  transactionId: uuid("transaction_id").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  primaryKey({ name: "money_create_request_pkey", columns: [t.workspaceId, t.userSub, t.clientRequestId] }),
+  check("money_create_request_key_ck", sql`${t.clientRequestId} = btrim(${t.clientRequestId}) AND length(${t.clientRequestId}) BETWEEN 1 AND 128`),
+  check("money_create_request_hash_ck", sql`${t.requestHash} ~ '^[a-f0-9]{64}$'`),
+]).enableRLS();

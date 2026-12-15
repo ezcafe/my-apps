@@ -1,11 +1,26 @@
-import { and, asc, desc, eq, getTableColumns, gte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, gte, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { moneyAccount, moneyTransaction } from "@/db/schema/money";
-import { getWorkspaceDefaultCurrency } from "@/lib/workspace";
-import { accountCreateSchema } from "@/lib/validators/money";
+import { moneyAccount, moneyBalanceAdjustment, moneyTransaction } from "@/db/schema/money";
+import { accountCreateSchema, accountUpdateSchema } from "@/lib/validators/money";
+import { withMoneyLedger } from "@/lib/money-ledger";
+import { checkedMinor } from "@/lib/money-minor";
+import { MoneyServiceError } from "@/lib/money-service-error";
+import { assertWorkspaceAppAccess } from "@/lib/workspace-app-access";
 import type { MoneyWorkspaceCtx } from "@/lib/money-services/types";
 
 const USAGE_WINDOW_MS = 90 * 24 * 60 * 60 * 1000;
+
+export const moneyAccountHasActivity = sql`
+  (${moneyAccount.balanceMinor} <> 0 OR ${moneyAccount.openingBalanceMinor} <> 0 OR EXISTS (
+    SELECT 1 FROM ${moneyTransaction}
+    WHERE ${moneyTransaction.workspaceId} = ${moneyAccount.workspaceId}
+      AND ${moneyTransaction.accountId} = ${moneyAccount.id}
+  ) OR EXISTS (
+    SELECT 1 FROM ${moneyBalanceAdjustment}
+    WHERE ${moneyBalanceAdjustment.workspaceId} = ${moneyAccount.workspaceId}
+      AND ${moneyBalanceAdjustment.accountId} = ${moneyAccount.id}
+  ))
+`;
 
 export const SYSTEM_ACCOUNT_PROTECTED =
   "System accounts cannot be removed";
@@ -50,136 +65,88 @@ export async function listMoneyAccounts(workspaceId: string) {
     .groupBy(moneyAccount.id)
     .orderBy(desc(sql`usage_count`), asc(moneyAccount.name));
 
-  const workspaceCurrency =
-    (await getWorkspaceDefaultCurrency(workspaceId)) ?? "USD";
-
   return rows.map((r) => ({
     ...r,
-    currency: workspaceCurrency,
     createdAt: r.createdAt.toISOString(),
   }));
 }
 
+function serializeAccount(row: typeof moneyAccount.$inferSelect) {
+  return { ...row, createdAt: row.createdAt.toISOString() };
+}
+
+async function assertAccountAccess(ctx: MoneyWorkspaceCtx) {
+  if (!await assertWorkspaceAppAccess(ctx.userSub, ctx.workspaceId, "money")) {
+    throw new MoneyServiceError("FORBIDDEN", "FORBIDDEN");
+  }
+}
+
 export async function createMoneyAccount(ctx: MoneyWorkspaceCtx, body: unknown) {
   const parsed = accountCreateSchema.safeParse(body);
-  if (!parsed.success) {
-    throw new Error(
-      parsed.error.issues.map((i) => i.message).join("; ") || "Validation failed",
-    );
-  }
-  const workspaceCurrency =
-    (await getWorkspaceDefaultCurrency(ctx.workspaceId)) ?? "USD";
-  const [created] = await db
-    .insert(moneyAccount)
-    .values({
-      workspaceId: ctx.workspaceId,
-      name: parsed.data.name,
-      type: parsed.data.type ?? "checking",
-      currency: workspaceCurrency,
-      institution: parsed.data.institution ?? null,
-      balanceMinor: parsed.data.balanceMinor,
-      sortOrder: parsed.data.sortOrder ?? 0,
-    })
-    .returning();
-
-  return {
-    ...created,
-    currency: workspaceCurrency,
-    createdAt: created.createdAt.toISOString(),
-  };
+  if (!parsed.success) throw new MoneyServiceError("BAD_REQUEST", "INVALID_INPUT");
+  const balanceMinor = checkedMinor(parsed.data.balanceMinor);
+  await assertAccountAccess(ctx);
+  return withMoneyLedger(ctx.workspaceId, async (scope) => {
+    await assertAccountAccess(ctx);
+    const { id, defaultCurrency } = scope.workspaces.get(ctx.workspaceId.toLowerCase())!;
+    const currency = defaultCurrency ?? "USD";
+    if (defaultCurrency === null) {
+      const [conflict] = await db.select({ id: moneyAccount.id }).from(moneyAccount)
+        .where(and(eq(moneyAccount.workspaceId, id), ne(moneyAccount.currency, currency), moneyAccountHasActivity))
+        .limit(1);
+      if (conflict) throw new MoneyServiceError("CONFLICT", "MIXED_CURRENCY");
+    }
+    const [created] = await db.insert(moneyAccount).values({
+      ...parsed.data,
+      workspaceId: id,
+      currency,
+      openingBalanceMinor: balanceMinor,
+      balanceMinor,
+    }).returning();
+    return serializeAccount(created);
+  });
 }
 
-export async function updateMoneyAccount(
-  ctx: MoneyWorkspaceCtx,
-  id: string,
-  body: unknown,
-) {
-  const parsed = accountCreateSchema.partial().safeParse(body);
-  if (!parsed.success) {
-    throw new Error(
-      parsed.error.issues.map((i) => i.message).join("; ") || "Validation failed",
-    );
-  }
-
-  const [existing] = await db
-    .select({
-      id: moneyAccount.id,
-      systemKey: moneyAccount.systemKey,
-      type: moneyAccount.type,
-    })
-    .from(moneyAccount)
-    .where(
-      and(
-        eq(moneyAccount.id, id),
-        eq(moneyAccount.workspaceId, ctx.workspaceId),
-      ),
-    )
-    .limit(1);
-  if (!existing) throw new Error("NOT_FOUND");
-
-  assertCanChangeAccountType(
-    existing.systemKey,
-    existing.type,
-    parsed.data.type,
-  );
-
-  const updates = Object.fromEntries(
-    Object.entries(parsed.data).filter(([, v]) => v !== undefined),
-  );
-  delete (updates as { currency?: string }).currency;
-
-  const [updated] = await db
-    .update(moneyAccount)
-    .set(updates)
-    .where(
-      and(
-        eq(moneyAccount.id, id),
-        eq(moneyAccount.workspaceId, ctx.workspaceId),
-      ),
-    )
-    .returning();
-
-  if (!updated) throw new Error("NOT_FOUND");
-  const workspaceCurrency =
-    (await getWorkspaceDefaultCurrency(ctx.workspaceId)) ?? "USD";
-
-  return {
-    ...updated,
-    currency: workspaceCurrency,
-    createdAt: updated.createdAt.toISOString(),
-  };
+export async function updateMoneyAccount(ctx: MoneyWorkspaceCtx, id: string, body: unknown) {
+  const parsed = accountUpdateSchema.safeParse(body);
+  if (!parsed.success) throw new MoneyServiceError("BAD_REQUEST", "INVALID_INPUT");
+  const { balanceMinor, expectedBalanceMinor, ...metadata } = parsed.data;
+  await assertAccountAccess(ctx);
+  return withMoneyLedger(ctx.workspaceId, async () => {
+    await assertAccountAccess(ctx);
+    const where = and(eq(moneyAccount.id, id), eq(moneyAccount.workspaceId, ctx.workspaceId));
+    const [existing] = await db.select().from(moneyAccount).where(where).for("update");
+    if (!existing) throw new MoneyServiceError("NOT_FOUND", "NOT_FOUND");
+    assertCanChangeAccountType(existing.systemKey, existing.type, metadata.type);
+    if (metadata.archived === true && !existing.archived) assertCanArchiveAccount(existing.systemKey);
+    if (expectedBalanceMinor !== undefined && expectedBalanceMinor !== existing.balanceMinor) {
+      throw new MoneyServiceError("CONFLICT", "STALE_BALANCE");
+    }
+    if (balanceMinor !== undefined && balanceMinor !== existing.balanceMinor) {
+      await db.insert(moneyBalanceAdjustment).values({
+        workspaceId: ctx.workspaceId,
+        accountId: id,
+        beforeMinor: existing.balanceMinor,
+        deltaMinor: checkedMinor(BigInt(balanceMinor) - BigInt(existing.balanceMinor)),
+        afterMinor: balanceMinor,
+        createdBySub: ctx.userSub,
+        source: "manual",
+      });
+    }
+    if (Object.values(metadata).every((value) => value === undefined) &&
+        (balanceMinor === undefined || balanceMinor === existing.balanceMinor)) return serializeAccount(existing);
+    const [updated] = await db.update(moneyAccount).set({ ...metadata, balanceMinor }).where(where).returning();
+    if (!updated) throw new MoneyServiceError("NOT_FOUND", "NOT_FOUND");
+    return serializeAccount(updated);
+  });
 }
 
-export async function archiveMoneyAccount(
-  ctx: MoneyWorkspaceCtx,
-  id: string,
-): Promise<boolean> {
-  const [existing] = await db
-    .select({
-      id: moneyAccount.id,
-      systemKey: moneyAccount.systemKey,
-    })
-    .from(moneyAccount)
-    .where(
-      and(
-        eq(moneyAccount.id, id),
-        eq(moneyAccount.workspaceId, ctx.workspaceId),
-      ),
-    )
-    .limit(1);
-  if (!existing) return false;
-  assertCanArchiveAccount(existing.systemKey);
-
-  const [row] = await db
-    .update(moneyAccount)
-    .set({ archived: true })
-    .where(
-      and(
-        eq(moneyAccount.id, id),
-        eq(moneyAccount.workspaceId, ctx.workspaceId),
-      ),
-    )
-    .returning();
-
-  return !!row;
+export async function archiveMoneyAccount(ctx: MoneyWorkspaceCtx, id: string): Promise<boolean> {
+  try {
+    await updateMoneyAccount(ctx, id, { archived: true });
+    return true;
+  } catch (error) {
+    if (error instanceof MoneyServiceError && error.code === "NOT_FOUND") return false;
+    throw error;
+  }
 }

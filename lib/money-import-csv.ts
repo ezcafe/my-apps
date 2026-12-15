@@ -9,6 +9,8 @@ import {
 import { allowedKeysForImportType } from "@/lib/money-import-column-map";
 import {
   categoryImportRowSchema,
+  importTransferGroups,
+  type TransactionImportRow,
   moneyImportTypeSchema,
   transactionImportRowSchema,
   type ImportPreviewPayload,
@@ -91,9 +93,8 @@ function coerceRequiredString(v: unknown): string | undefined {
 
 function coerceInt(v: unknown): number | undefined {
   if (v == null || v === "") return undefined;
-  const n = Number(String(v).trim().replace(/,/g, ""));
-  if (!Number.isFinite(n)) return undefined;
-  return Math.trunc(n);
+  const raw = String(v).trim().replace(/,/g, "");
+  return /^-?\d+$/.test(raw) ? Number(raw) : NaN;
 }
 
 function coerceBool(v: unknown): boolean | undefined {
@@ -241,8 +242,10 @@ function mapAccountRow(row: Record<string, unknown>): unknown {
   if (currency !== undefined) out.currency = currency;
   const institution = coerceOptionalString(row.institution);
   if (institution !== undefined) out.institution = institution;
-  const balanceMinor = coerceInt(row.balanceMinor);
-  if (balanceMinor !== undefined) out.balanceMinor = balanceMinor;
+  for (const key of ["balanceMinor", "openingBalanceMinor", "balanceAdjustmentMinor"] as const) {
+    const value = coerceInt(row[key]);
+    if (value !== undefined) out[key] = value;
+  }
   const sortOrder = coerceInt(row.sortOrder);
   if (sortOrder !== undefined) out.sortOrder = sortOrder;
   const archived = coerceBool(row.archived);
@@ -330,6 +333,10 @@ function mapTransactionRow(row: Record<string, unknown>): unknown {
   }
   const transferGroupId = coerceOptionalString(row.transferGroupId);
   if (transferGroupId !== undefined) out.transferGroupId = transferGroupId;
+  const transferDirection = coerceOptionalString(row.transferDirection);
+  if (transferDirection !== undefined) out.transferDirection = transferDirection.toLowerCase();
+  const exclude = coerceBool(row.excludeFromAnalyticsAndBudget);
+  if (exclude !== undefined) out.excludeFromAnalyticsAndBudget = exclude;
   return out;
 }
 
@@ -627,6 +634,15 @@ export function parseMoneyImportCsv(
     }
   }
 
+  if (importType === "transactions") {
+    try {
+      importTransferGroups(validRows as TransactionImportRow[]);
+    } catch (error) {
+      errors.push({ rowNumber: 2, message: error instanceof Error ? error.message : "Invalid transfer group" });
+      validRows.length = 0;
+    }
+  }
+
   const total = records.length;
 
   return {
@@ -683,7 +699,7 @@ export function mapFlatRecordsForMoneyImportKind(
     const ref = validateCategoryParentRefs(refs);
     if (!ref.ok) return { ok: false, message: ref.message };
   }
-  return { ok: true, rows: out };
+  return importType === "transactions" ? validateRowsForCommit(importType, out) : { ok: true, rows: out };
 }
 
 /** Re-validate rows for commit (same shapes as preview output). */
@@ -711,6 +727,14 @@ export function validateRowsForCommit(
     const ref = validateCategoryParentRefs(refs);
     if (!ref.ok) {
       return { ok: false, message: ref.message };
+    }
+  }
+
+  if (type === "transactions") {
+    try {
+      importTransferGroups(out as TransactionImportRow[]);
+    } catch (error) {
+      return { ok: false, message: error instanceof Error ? error.message : "Invalid transfer group" };
     }
   }
 

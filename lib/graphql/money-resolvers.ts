@@ -1,5 +1,8 @@
 import { GraphQLError } from "graphql";
 import { GraphQLJSONObject, BigIntResolver } from "graphql-scalars";
+import { GraphQLScalarType, Kind, type ValueNode } from "graphql";
+import { checkedMinor } from "@/lib/money-minor";
+import { MoneyServiceError } from "@/lib/money-service-error";
 import { runInWorkspace } from "@/db";
 import { analyticsFiltersSchema } from "@/lib/validators/money";
 import {
@@ -149,7 +152,11 @@ function withMutationGuard(
     Object.entries(handlers).map(([key, handler]) => [
       key,
       withWorkspaceRlsHandler(async (parent, args, ctx) => {
-        before(ctx);
+        try {
+          before(ctx);
+        } catch (error) {
+          mapServiceError(error, ctx);
+        }
         return handler(parent, args, ctx);
       }),
     ]),
@@ -196,6 +203,11 @@ const moneyMutations = withMutationGuard(
     ) => {
       try {
         const userSub = requireAuth(ctx);
+        requireWriteScope(ctx);
+        if (ctx.authMethod === "api_key" &&
+            (!ctx.workspaceMembershipVerified || ctx.workspaceId !== args.workspaceId.toLowerCase())) {
+          throw new MoneyServiceError("FORBIDDEN", "FORBIDDEN");
+        }
         return await patchWorkspaceCurrency(userSub, {
           workspaceId: args.workspaceId,
           defaultCurrency: args.defaultCurrency,
@@ -673,8 +685,29 @@ function resolveReportSection(
     resolve(null, parent, ctx);
 }
 
+function parseMoneyBigInt(value: unknown) {
+  try {
+    if (typeof value !== "number" && typeof value !== "string") throw new MoneyServiceError("BAD_REQUEST", "INVALID_MINOR");
+    return checkedMinor(value);
+  } catch (error) {
+    return mapServiceError(error);
+  }
+}
+
+function parseMoneyBigIntLiteral(node: ValueNode) {
+  return parseMoneyBigInt(node.kind === Kind.INT || node.kind === Kind.STRING ? node.value : null);
+}
+
+const moneyBigInt = new GraphQLScalarType({
+  ...BigIntResolver.toConfig(),
+  parseValue: parseMoneyBigInt,
+  parseLiteral: parseMoneyBigIntLiteral,
+  coerceInputValue: parseMoneyBigInt,
+  coerceInputLiteral: parseMoneyBigIntLiteral,
+});
+
 export const moneyResolvers = {
-  BigInt: BigIntResolver,
+  BigInt: moneyBigInt,
   JSONObject: GraphQLJSONObject,
 
   Query: {

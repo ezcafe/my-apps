@@ -1,7 +1,11 @@
 import { eq } from "drizzle-orm";
-import { db } from "@/db";
+import { investmentTradeJournal } from "@/db/schema/investment";
+import { withMoneyLedger } from "@/lib/money-ledger";
+import { MoneyServiceError } from "@/lib/money-service-error";
 import {
   moneyAccount,
+  moneyBalanceAdjustment,
+  moneyCreateRequest,
   moneyBudget,
   moneyCategory,
   moneyMerchant,
@@ -9,12 +13,19 @@ import {
   moneyRule,
   moneyTag,
   moneyTransaction,
+  moneyTransactionInvestment,
 } from "@/db/schema/money";
 import { workspace } from "@/db/schema/workspace";
 
 /** Deletes all Money ledger rows for a workspace and clears its default currency. */
 export async function resetMoneyWorkspaceData(workspaceId: string) {
-  await db.transaction(async (tx) => {
+  await withMoneyLedger(workspaceId, async ({ tx }) => {
+    const journals = await tx.select({ id: investmentTradeJournal.id }).from(investmentTradeJournal)
+      .where(eq(investmentTradeJournal.workspaceId, workspaceId)).limit(1);
+    const linked = await tx.select({ id: moneyTransaction.id }).from(moneyTransaction)
+      .innerJoin(moneyTransactionInvestment, eq(moneyTransactionInvestment.transactionId, moneyTransaction.id))
+      .where(eq(moneyTransaction.workspaceId, workspaceId)).limit(1);
+    if (journals.length || linked.length) throw new MoneyServiceError("CONFLICT", "UNKNOWN_INVESTMENT_EFFECT");
     await tx
       .delete(moneyTransaction)
       .where(eq(moneyTransaction.workspaceId, workspaceId));
@@ -30,6 +41,8 @@ export async function resetMoneyWorkspaceData(workspaceId: string) {
     await tx
       .delete(moneyCategory)
       .where(eq(moneyCategory.workspaceId, workspaceId));
+    await tx.delete(moneyBalanceAdjustment).where(eq(moneyBalanceAdjustment.workspaceId, workspaceId));
+    await tx.delete(moneyCreateRequest).where(eq(moneyCreateRequest.workspaceId, workspaceId));
     await tx
       .delete(moneyAccount)
       .where(eq(moneyAccount.workspaceId, workspaceId));

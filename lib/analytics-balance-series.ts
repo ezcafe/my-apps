@@ -1,11 +1,13 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { moneyAccount, moneyTransaction } from "@/db/schema/money";
 import {
   effectOnAccount,
-  sortTransferPairRows,
   type TxRowForBalance,
 } from "@/lib/money-account-balance";
+
+import { checkedMinor } from "@/lib/money-minor";
+import { MoneyServiceError } from "@/lib/money-service-error";
 
 export type BalanceSeriesPoint = { date: string; totalMinor: number };
 
@@ -44,42 +46,18 @@ function monthEndDatesBetween(fromDate: string, toDate: string): string[] {
   return [...byMonth.values()].sort();
 }
 
-type TxWithEffect = { occurredAt: Date; effect: number };
+type BalanceEntry = {
+  id: string;
+  accountId: string;
+  kind: TxRowForBalance["kind"];
+  amountMinor: string;
+  occurredAt: string;
+  createdAt: string;
+  transferPairId: string | null;
+  transferDirection: TxRowForBalance["transferDirection"];
+  unknownInvestment: boolean;
+};
 
-function buildTransferPairMap(
-  rows: TxRowForBalance[],
-): Map<string, TxRowForBalance[]> {
-  const byPair = new Map<string, TxRowForBalance[]>();
-  for (const row of rows) {
-    if (row.kind !== "transfer" || !row.transferPairId) continue;
-    const arr = byPair.get(row.transferPairId) ?? [];
-    arr.push(row);
-    byPair.set(row.transferPairId, arr);
-  }
-  const ordered = new Map<string, TxRowForBalance[]>();
-  for (const [pairId, pairRows] of byPair) {
-    if (pairRows.length === 2) {
-      ordered.set(pairId, sortTransferPairRows(pairRows));
-    }
-  }
-  return ordered;
-}
-
-function effectForRow(
-  row: TxRowForBalance,
-  pairMap: Map<string, TxRowForBalance[]>,
-): number {
-  const pair =
-    row.transferPairId && pairMap.has(row.transferPairId)
-      ? pairMap.get(row.transferPairId)!
-      : null;
-  return effectOnAccount(row, pair);
-}
-
-/**
- * Workspace total balance at end of each day (or month-end when range > 90 days).
- * balanceAt(d) = sum(current account balances) - sum(effects of txs after end of d).
- */
 export async function buildWorkspaceBalanceSeries(
   workspaceId: string,
   fromISO: string,
@@ -88,91 +66,78 @@ export async function buildWorkspaceBalanceSeries(
 ): Promise<BalanceSeriesPoint[]> {
   const fromDate = formatUtcDate(new Date(fromISO));
   const toDate = formatUtcDate(new Date(toISO));
-
-  const accountConditions = [eq(moneyAccount.workspaceId, workspaceId)];
-  if (accountIds && accountIds.length > 0) {
-    accountConditions.push(inArray(moneyAccount.id, accountIds));
+  const accountScope = and(
+    eq(moneyAccount.workspaceId, workspaceId),
+    accountIds?.length ? inArray(moneyAccount.id, accountIds) : undefined,
+  );
+  const [snapshot] = await db.execute<{
+    accounts: Array<{ id: string; balance: string; currency: string }>;
+    entries: BalanceEntry[];
+    adjustments: Array<{ delta: string; occurredAt: string }>;
+  }>(sql`
+    WITH selected_accounts AS MATERIALIZED (
+      SELECT id, balance_minor, currency FROM money_account WHERE ${accountScope}
+    ),
+    used_pairs AS (
+      SELECT DISTINCT transfer_pair_id FROM money_transaction
+      WHERE workspace_id = ${workspaceId} AND account_id IN (SELECT id FROM selected_accounts)
+        AND transfer_pair_id IS NOT NULL
+    )
+    SELECT
+      coalesce((SELECT jsonb_agg(jsonb_build_object('id', id, 'balance', balance_minor::text, 'currency', currency))
+        FROM selected_accounts), '[]'::jsonb) AS accounts,
+      coalesce((SELECT jsonb_agg(jsonb_build_object(
+        'id', t.id, 'accountId', t.account_id, 'kind', t.kind, 'amountMinor', t.amount_minor::text,
+        'occurredAt', t.occurred_at, 'createdAt', t.created_at, 'transferPairId', t.transfer_pair_id,
+        'transferDirection', t.transfer_direction, 'unknownInvestment', t.balance_applied IS NULL AND EXISTS (
+          SELECT 1 FROM money_transaction_investment i WHERE i.transaction_id = t.id
+        )
+      )) FROM money_transaction t WHERE t.workspace_id = ${workspaceId}
+        AND (t.account_id IN (SELECT id FROM selected_accounts) OR t.transfer_pair_id IN (SELECT transfer_pair_id FROM used_pairs))
+      ), '[]'::jsonb) AS entries,
+      coalesce((SELECT jsonb_agg(jsonb_build_object('delta', delta_minor::text, 'occurredAt', created_at))
+        FROM money_balance_adjustment WHERE workspace_id = ${workspaceId}
+          AND account_id IN (SELECT id FROM selected_accounts)), '[]'::jsonb) AS adjustments
+  `);
+  if (!snapshot.accounts.length) return [];
+  if (new Set(snapshot.accounts.map((account) => account.currency)).size > 1) {
+    throw new MoneyServiceError("CONFLICT", "MIXED_CURRENCY");
   }
-
-  const accounts = await db
-    .select({
-      id: moneyAccount.id,
-      balanceMinor: moneyAccount.balanceMinor,
-    })
-    .from(moneyAccount)
-    .where(and(...accountConditions));
-
-  if (accounts.length === 0) return [];
-
-  const accountIdSet = new Set(accounts.map((a) => a.id));
-  const currentTotal = accounts.reduce((s, a) => s + a.balanceMinor, 0);
-
-  const txRows = await db
-    .select({
-      id: moneyTransaction.id,
-      accountId: moneyTransaction.accountId,
-      kind: moneyTransaction.kind,
-      amountMinor: moneyTransaction.amountMinor,
-      occurredAt: moneyTransaction.occurredAt,
-      createdAt: moneyTransaction.createdAt,
-      transferPairId: moneyTransaction.transferPairId,
-    })
-    .from(moneyTransaction)
-    .where(
-      and(
-        eq(moneyTransaction.workspaceId, workspaceId),
-        inArray(moneyTransaction.accountId, [...accountIdSet]),
-      ),
-    );
-
-  const balanceRows: TxRowForBalance[] = txRows.map((r) => ({
-    id: r.id,
-    accountId: r.accountId,
-    kind: r.kind as TxRowForBalance["kind"],
-    amountMinor: r.amountMinor,
-    occurredAt: r.occurredAt,
-    createdAt: r.createdAt,
-    transferPairId: r.transferPairId,
+  const accounts = new Set(snapshot.accounts.map((account) => account.id));
+  const currentTotal = snapshot.accounts.reduce((total, account) => total + BigInt(checkedMinor(account.balance, "stored")), BigInt(0));
+  const entries = snapshot.entries.map((entry) => ({
+    ...entry, amountMinor: checkedMinor(entry.amountMinor, "stored"),
+    occurredAt: new Date(entry.occurredAt), createdAt: new Date(entry.createdAt),
   }));
-
-  const pairMap = buildTransferPairMap(balanceRows);
-  const txsWithEffect: TxWithEffect[] = balanceRows.map((row) => ({
-    occurredAt: row.occurredAt,
-    effect: effectForRow(row, pairMap),
+  const pairs = new Map<string, TxRowForBalance[]>();
+  for (const entry of entries) {
+    if (!entry.transferPairId) continue;
+    const pair = pairs.get(entry.transferPairId) ?? [];
+    pair.push(entry);
+    pairs.set(entry.transferPairId, pair);
+  }
+  let latestUnclear = 0;
+  const events = snapshot.adjustments.map((adjustment) => ({
+    occurredAt: new Date(adjustment.occurredAt), effect: checkedMinor(adjustment.delta, "stored"),
   }));
-
-  txsWithEffect.sort((a, b) => {
-    const t = a.occurredAt.getTime() - b.occurredAt.getTime();
-    if (t !== 0) return t;
-    return 0;
-  });
-
-  const dayCount = daysBetweenInclusive(fromDate, toDate).length;
-  const bucketDates =
-    dayCount > 90
-      ? monthEndDatesBetween(fromDate, toDate)
-      : daysBetweenInclusive(fromDate, toDate);
-
-  if (bucketDates.length === 0) return [];
-
-  const points: BalanceSeriesPoint[] = [];
-  let futureSum = 0;
-  let idx = txsWithEffect.length - 1;
-
-  for (let i = bucketDates.length - 1; i >= 0; i--) {
-    const d = bucketDates[i]!;
-    const cutoff = endOfUtcDay(d);
-    while (idx >= 0 && txsWithEffect[idx]!.occurredAt.getTime() > cutoff.getTime()) {
-      futureSum += txsWithEffect[idx]!.effect;
-      idx--;
+  for (const row of entries) {
+    if (!accounts.has(row.accountId)) continue;
+    try {
+      if (row.unknownInvestment) throw new MoneyServiceError("CONFLICT", "UNKNOWN_INVESTMENT_EFFECT");
+      events.push({ occurredAt: row.occurredAt, effect: effectOnAccount(row, pairs.get(row.transferPairId ?? "") ?? null) });
+    } catch (error) {
+      if (!(error instanceof MoneyServiceError) || error.reason === "UNSAFE_STORED_MINOR") throw error;
+      latestUnclear = Math.max(latestUnclear, row.occurredAt.getTime());
     }
-    points.unshift({
-      date: d,
-      totalMinor: currentTotal - futureSum,
-    });
   }
 
-  return points;
+  const days = daysBetweenInclusive(fromDate, toDate);
+  const bucketDates = days.length > 90 ? monthEndDatesBetween(fromDate, toDate) : days;
+  return computeBalanceSeriesFromTxs(
+    checkedMinor(currentTotal, "stored"),
+    events,
+    bucketDates.filter((date) => endOfUtcDay(date).getTime() >= latestUnclear),
+  );
 }
 
 /** Exported for unit tests. */
@@ -185,17 +150,17 @@ export function computeBalanceSeriesFromTxs(
     (a, b) => a.occurredAt.getTime() - b.occurredAt.getTime(),
   );
   const points: BalanceSeriesPoint[] = [];
-  let futureSum = 0;
+  let futureSum = BigInt(0);
   let idx = sorted.length - 1;
 
   for (let i = bucketDates.length - 1; i >= 0; i--) {
     const d = bucketDates[i]!;
     const cutoff = endOfUtcDay(d);
     while (idx >= 0 && sorted[idx]!.occurredAt.getTime() > cutoff.getTime()) {
-      futureSum += sorted[idx]!.effect;
+      futureSum += BigInt(checkedMinor(sorted[idx]!.effect, "stored"));
       idx--;
     }
-    points.unshift({ date: d, totalMinor: currentTotal - futureSum });
+    points.unshift({ date: d, totalMinor: checkedMinor(BigInt(currentTotal) - futureSum, "stored") });
   }
 
   return points;

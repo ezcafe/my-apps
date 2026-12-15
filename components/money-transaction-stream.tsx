@@ -47,6 +47,8 @@ import type { MoneyLedgerEmptyState } from "@/lib/money-ledger-presets";
 import {
   invalidateMoneyTransactionQueries,
   moneyTransactionsQueryOptions,
+  distinctSelectedTransactions,
+  type MoneyTransactionListRow,
   moneyTransactionQueryOptions,
 } from "@/lib/money-query-options";
 import { moneyCompactChipCls, moneyQuickPickChipCls } from "@/lib/money-quick-pick-chip-cls";
@@ -207,7 +209,13 @@ export function MoneyTransactionStream({
 
   const [actionsOpen, setActionsOpen] = useState(false);
   const [selectionMode, setSelectionMode] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [selected, setSelected] = useState(() => new Map<string, MoneyTransactionListRow>());
+  const selectedRows = useMemo(() => distinctSelectedTransactions(selected.values()), [selected]);
+  const [selectionWorkspaceId, setSelectionWorkspaceId] = useState(activeWorkspaceId);
+  if (selectionWorkspaceId !== activeWorkspaceId) {
+    setSelectionWorkspaceId(activeWorkspaceId);
+    setSelected(new Map());
+  }
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState>(null);
@@ -289,20 +297,15 @@ export function MoneyTransactionStream({
     [filteredRows, todayKey],
   );
 
-  const selectedRows = useMemo(
-    () => enrichedRows.filter((row) => selectedIds.has(row.id)),
-    [enrichedRows, selectedIds],
-  );
-
   const clearSelection = useCallback(() => {
-    setSelectedIds(new Set());
+    setSelected(new Map());
   }, []);
 
-  const toggleRowSelection = useCallback((rowId: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(rowId)) next.delete(rowId);
-      else next.add(rowId);
+  const toggleRowSelection = useCallback((row: MoneyTransactionListRow) => {
+    setSelected((prev) => {
+      const next = new Map(prev);
+      if (next.has(row.id)) next.delete(row.id);
+      else next.set(row.id, row);
       return next;
     });
   }, []);
@@ -318,9 +321,9 @@ export function MoneyTransactionStream({
         });
         if (rowId === editId) closeEdit(true);
         await invalidateMoneyTransactionQueries(queryClient, { includeInvestmentJournal: true });
-        setSelectedIds((prev) => {
+        setSelected((prev) => {
           if (!prev.has(rowId)) return prev;
-          const next = new Set(prev);
+          const next = new Map(prev);
           next.delete(rowId);
           return next;
         });
@@ -367,15 +370,15 @@ export function MoneyTransactionStream({
   };
 
   const handleBulkEditTrigger = useCallback(() => {
-    if (selectedIds.size === 1) {
-      const id = [...selectedIds][0];
+    if (selectedRows.length === 1) {
+      const id = selectedRows[0].id;
       if (id) router.push(moneyTransactionEditUrl(id));
       return;
     }
-    if (selectedIds.size > 1) {
+    if (selectedRows.length > 1) {
       setBulkEditOpen(true);
     }
-  }, [router, selectedIds]);
+  }, [router, selectedRows]);
 
   const loadErr = queryErrorMessage(transactionsQuery.error);
   const disclosureBadgeCount =
@@ -504,13 +507,13 @@ export function MoneyTransactionStream({
                       >
                         {selectionMode ? "Done" : "Select"}
                       </button>
-                      {selectionMode && selectedIds.size > 0 ? (
+                      {selectionMode && selectedRows.length > 0 ? (
                         <button
                           type="button"
                           onClick={clearSelection}
                           className="fx-press inline-flex min-h-9 items-center rounded-[var(--radius-sm)] px-2.5 text-sm font-medium text-muted transition-colors hover:text-foreground"
                         >
-                          Clear ({selectedIds.size})
+                          Clear ({selectedRows.length})
                         </button>
                       ) : null}
                       {onExportCsv ? (
@@ -645,7 +648,7 @@ export function MoneyTransactionStream({
                   const title = row.notes?.trim() || catLabel;
                   const rowCurrency = accountById.get(row.accountId)?.currency ?? currency;
                   const isEditing = editId === row.id;
-                  const isSelected = selectedIds.has(row.id);
+                  const isSelected = selected.has(row.id);
 
                   const rowClassName = "flex min-w-0 flex-1 items-center justify-between gap-3 text-left transition-[color,opacity] duration-150 hover:opacity-90 focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring";
                   const rowContent = (
@@ -690,7 +693,8 @@ export function MoneyTransactionStream({
                         {selectionMode ? (
                           <Checkbox
                             checked={isSelected}
-                            onChange={() => toggleRowSelection(row.id)}
+                            onChange={() => toggleRowSelection(row)}
+                            disabled={row.needsReview}
                             ariaLabel={`Select ${title}`}
                           />
                         ) : null}
@@ -767,11 +771,11 @@ export function MoneyTransactionStream({
 
       {showFiltersDisclosure ? (
         <TransactionSelectionBar
-          selectedCount={selectedIds.size}
+          selectedCount={selectedRows.length}
           busy={bulkBusy}
           onEdit={handleBulkEditTrigger}
           onDelete={() =>
-            setDeleteConfirm({ mode: "bulk", ids: [...selectedIds] })
+            setDeleteConfirm({ mode: "bulk", ids: selectedRows.map((row) => row.id) })
           }
           onClear={clearSelection}
         />

@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import {
   rateLimited,
   requireMoneyContext,
-  withMoneyWorkspaceRls,
 } from "@/lib/api-money";
+import { MoneyServiceError } from "@/lib/money-service-error";
+import { moneyServiceErrorResponse } from "@/lib/api-http";
 import { exportMoneyAllZip } from "@/lib/money-export";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
@@ -23,10 +24,9 @@ export async function GET(req: Request) {
   if (!allowed) return rateLimited();
 
   try {
-    return await withMoneyWorkspaceRls(ctx, () =>
-      exportMoneyAllZip(ctx.workspaceId),
-    );
+    return await exportMoneyAllZip(ctx.workspaceId);
   } catch (e: unknown) {
+    if (e instanceof MoneyServiceError) return moneyServiceErrorResponse(e);
     console.error("[money export all]", e);
     return NextResponse.json(
       { error: "Export failed", code: "bad_request" },

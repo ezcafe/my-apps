@@ -1,5 +1,6 @@
+import { MoneyServiceError } from "@/lib/money-service-error";
 import { NextResponse } from "next/server";
-import { clientSafeErrorMessage } from "@/lib/api-http";
+import { clientSafeErrorMessage, moneyServiceErrorResponse } from "@/lib/api-http";
 import {
   badRequest,
   notFound,
@@ -133,6 +134,7 @@ export async function POST(req: Request) {
     });
   } catch (e) {
     await abortIdempotencyClaim(actor, claimId);
+    if (e instanceof MoneyServiceError) return moneyServiceErrorResponse(e);
     console.error("[investment activities POST]", e);
     if (e instanceof Error && e.message === "NOT_FOUND") return notFound();
     return badRequest(clientSafeErrorMessage(e, "Request failed"));

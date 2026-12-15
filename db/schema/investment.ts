@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
-  bigint,
+  check,
   doublePrecision,
   index,
   integer,
@@ -14,6 +14,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { workspace } from "./workspace";
+import { safeMinor } from "./safe-minor";
 
 export const investmentInstrumentKindEnum = pgEnum("investment_instrument_kind", [
   "stocks",
@@ -64,7 +65,7 @@ export const investmentQuote = pgTable(
     instrumentId: uuid("instrument_id")
       .primaryKey()
       .references(() => investmentInstrument.id, { onDelete: "cascade" }),
-    priceMinor: bigint("price_minor", { mode: "number" }).notNull(),
+    priceMinor: safeMinor("price_minor").notNull(),
     asOf: timestamp("as_of", { withTimezone: true }).notNull(),
     source: text("source").notNull().default("yahoo"),
   },
@@ -78,7 +79,7 @@ export const investmentQuoteDaily = pgTable(
       .notNull()
       .references(() => investmentInstrument.id, { onDelete: "cascade" }),
     date: text("date").notNull(),
-    closePriceMinor: bigint("close_price_minor", { mode: "number" }).notNull(),
+    closePriceMinor: safeMinor("close_price_minor").notNull(),
   },
   (t) => [
     uniqueIndex("investment_quote_daily_instrument_date_uq").on(
@@ -127,16 +128,16 @@ export const investmentTradeJournal = pgTable(
     openPrice: numeric("open_price", { precision: 24, scale: 8 }).notNull(),
     stopLoss: numeric("stop_loss", { precision: 24, scale: 8 }),
     takeProfit: numeric("take_profit", { precision: 24, scale: 8 }),
-    commissionMinor: bigint("commission_minor", { mode: "number" })
+    commissionMinor: safeMinor("commission_minor")
       .notNull()
       .default(0),
     activityDate: text("activity_date").notNull(),
     notes: text("notes"),
     status: investmentTradeJournalStatusEnum("status").notNull().default("open"),
     closePrice: numeric("close_price", { precision: 24, scale: 8 }),
-    closeFeeMinor: bigint("close_fee_minor", { mode: "number" }),
+    closeFeeMinor: safeMinor("close_fee_minor"),
     closedAt: timestamp("closed_at", { withTimezone: true }),
-    realizedPnlMinor: bigint("realized_pnl_minor", { mode: "number" }),
+    realizedPnlMinor: safeMinor("realized_pnl_minor"),
     closedTransactionId: uuid("closed_transaction_id"),
     createdBySub: text("created_by_sub").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -154,3 +155,18 @@ export const investmentTradeJournal = pgTable(
     index("investment_trade_journal_instrument_idx").on(t.instrumentId),
   ],
 );
+
+export const investmentStatementSource = pgTable("investment_statement_source", {
+  workspaceId: uuid("workspace_id").notNull().references(() => workspace.id, { onDelete: "cascade" }),
+  platform: text("platform").$type<"ctrader">().notNull(),
+  sourceHash: text("source_hash").notNull(),
+  rowType: text("row_type").$type<"trade" | "position" | "cash">().notNull(),
+  externalId: text("external_id").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ name: "investment_statement_source_pkey", columns: [t.workspaceId, t.platform, t.sourceHash, t.rowType, t.externalId] }),
+  check("investment_statement_source_platform_ck", sql`${t.platform} = 'ctrader'`),
+  check("investment_statement_source_hash_ck", sql`${t.sourceHash} ~ '^[a-f0-9]{64}$'`),
+  check("investment_statement_source_type_ck", sql`${t.rowType} IN ('trade', 'position', 'cash')`),
+  check("investment_statement_source_external_id_ck", sql`${t.externalId} = btrim(${t.externalId}) AND length(${t.externalId}) BETWEEN 1 AND 256`),
+]).enableRLS();

@@ -85,7 +85,7 @@ describe("money import commit atomicity", () => {
     assert.match(route, /pruneExpiredImportPreviews/);
     assert.match(route, /skipPrune:\s*true/);
     assert.match(route, /withMoneyWorkspaceRls/);
-    assert.match(moneyImport, /isDbTransactionBound/);
+    assert.match(moneyImport, /withMoneyLedger\(ctx\.workspaceId/);
     assert.doesNotMatch(moneyImport, /return db\.transaction\(/);
 
     // Fail-closed: commit + delete (+ complete) share one outer RLS callback.

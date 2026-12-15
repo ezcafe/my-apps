@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it } from "node:test";
+import { buildSchema, printSchema, validateSchema } from "graphql";
+import { moneyTypeDefs } from "@/lib/graphql/money-typeDefs";
 
 function readAppFile(relativePath: string): string {
   return readFileSync(resolve(process.cwd(), relativePath), "utf8");
@@ -31,5 +33,11 @@ describe("money GraphQL input typing", () => {
       docsSchema,
       /money(?:Account|Category|Merchant|Tag|Budget|Rule|Recurrence|Transaction)(?:Create|Update)\([^)]*input:\s*JSONObject!\)/,
     );
+  });
+
+  it("exports the full runtime schema as valid GraphQL SDL", () => {
+    const docsSchema = buildSchema(readAppFile("docs/money.graphql"));
+    assert.deepEqual(validateSchema(docsSchema), []);
+    assert.equal(printSchema(docsSchema), printSchema(buildSchema(moneyTypeDefs)));
   });
 });

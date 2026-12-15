@@ -5,8 +5,8 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { moneyAccount } from "@/db/schema/money";
 import { workspace } from "@/db/schema/workspace";
+import { ensureDefaultSystemAccountsForWorkspace } from "./money-services/bootstrap";
 import {
-  ensureDefaultSystemAccountsForWorkspace,
   findSeedBillsCategoryId,
   findSeedFinancialFreedomCategoryId,
   findSeedLoansCategoryId,
@@ -178,7 +178,7 @@ describe("ensureDefaultSystemAccounts concurrent", () => {
       try {
         const results = await Promise.allSettled(
           Array.from({ length: 12 }, () =>
-            ensureDefaultSystemAccountsForWorkspace(db, workspaceId, "USD"),
+            ensureDefaultSystemAccountsForWorkspace(workspaceId, "USD"),
           ),
         );
         const rejected = results.filter((r) => r.status === "rejected");

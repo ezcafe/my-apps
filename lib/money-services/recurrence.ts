@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, lte } from "drizzle-orm";
-import { db, runInWorkspace, withBypassRls } from "@/db";
+import { db, withBypassRls } from "@/db";
 import {
   moneyAccount,
   moneyRecurrentTemplate,
@@ -8,8 +8,8 @@ import {
   moneyTransactionTag,
 } from "@/db/schema/money";
 import {
-  applyTransactionBalanceEffect,
-  type TxRowForBalance,
+  applyBalanceDeltaAfterLock,
+  lockAccountsSorted,
 } from "@/lib/money-account-balance";
 import { assertCategoryKindMatches } from "@/lib/money-category-kind-check";
 import {
@@ -22,6 +22,10 @@ import {
   recurrentTemplateBodySchema,
   categoryKindForTransactionKind,
 } from "@/lib/validators/money";
+import { withMoneyLedger } from "@/lib/money-ledger";
+import { MoneyServiceError } from "@/lib/money-service-error";
+import { getMoneyTransaction } from "@/lib/money-services/transactions";
+import { assertWorkspaceAppAccess } from "@/lib/workspace-app-access";
 import type { MoneyWorkspaceCtx } from "@/lib/money-services/types";
 
 export async function listMoneyRecurrenceTemplates(workspaceId: string) {
@@ -55,10 +59,8 @@ export async function createMoneyRecurrenceTemplate(
 
   const tplKind = parsed.data.template.kind;
   const tplCategoryId = parsed.data.template.categoryId ?? null;
-  if (tplKind === "transfer" && tplCategoryId) {
-    throw new Error("Transfer templates cannot reference a category");
-  }
-  if (tplKind !== "transfer" && tplCategoryId) {
+  if (tplKind === "transfer") throw new MoneyServiceError("BAD_REQUEST", "INVALID_INPUT");
+  if (tplCategoryId) {
     const expected = categoryKindForTransactionKind(tplKind);
     if (expected) {
       await assertCategoryKindMatches(ctx.workspaceId, tplCategoryId, expected);
@@ -106,10 +108,8 @@ export async function updateMoneyRecurrenceTemplate(
   if (parsed.data.template) {
     const tplKind = parsed.data.template.kind;
     const tplCategoryId = parsed.data.template.categoryId ?? null;
-    if (tplKind === "transfer" && tplCategoryId) {
-      throw new Error("Transfer templates cannot reference a category");
-    }
-    if (tplKind !== "transfer" && tplCategoryId) {
+    if (tplKind === "transfer") throw new MoneyServiceError("BAD_REQUEST", "INVALID_INPUT");
+    if (tplCategoryId) {
       const expected = categoryKindForTransactionKind(tplKind);
       if (expected) {
         await assertCategoryKindMatches(ctx.workspaceId, tplCategoryId, expected);
@@ -167,9 +167,6 @@ export async function deleteMoneyRecurrenceTemplate(
   return deleted.length > 0;
 }
 
-const RECURRENCE_SLOT_CONFLICT =
-  "CONFLICT: The schedule changed. Refresh recurring transactions and try again.";
-
 export async function generateMoneyRecurrenceOccurrence(
   ctx: MoneyWorkspaceCtx,
   id: string,
@@ -177,7 +174,10 @@ export async function generateMoneyRecurrenceOccurrence(
 ) {
   const slot = new Date(expectedNextRunAt ?? NaN);
   if (!Number.isFinite(slot.getTime()) || slot.toISOString() !== expectedNextRunAt) {
-    throw new Error("BAD_REQUEST: Refresh recurring transactions before generating a transaction.");
+    throw new MoneyServiceError("BAD_REQUEST", "MISSING_SLOT");
+  }
+  if (!await assertWorkspaceAppAccess(ctx.userSub, ctx.workspaceId, "money")) {
+    throw new MoneyServiceError("FORBIDDEN", "FORBIDDEN");
   }
   return postRecurrenceOccurrence(ctx, id, slot);
 }
@@ -188,7 +188,10 @@ async function postRecurrenceOccurrence(
   expectedNextRunAt: Date,
   through?: Date,
 ) {
-  return runInWorkspace(ctx.workspaceId, async (tx) => {
+  return withMoneyLedger(ctx.workspaceId, async ({ tx, workspaces }) => {
+    if (through === undefined && !await assertWorkspaceAppAccess(ctx.userSub, ctx.workspaceId, "money")) {
+      throw new MoneyServiceError("FORBIDDEN", "FORBIDDEN");
+    }
     const row = await tx
       .select()
       .from(moneyRecurrentTemplate)
@@ -202,9 +205,9 @@ async function postRecurrenceOccurrence(
       .for("update");
 
     const tplRow = row[0];
-    if (!tplRow) throw new Error("NOT_FOUND");
+    if (!tplRow) throw new MoneyServiceError("NOT_FOUND", "NOT_FOUND");
     if (!tplRow.active || tplRow.nextRunAt.getTime() !== expectedNextRunAt.getTime()) {
-      throw new Error(RECURRENCE_SLOT_CONFLICT);
+      throw new MoneyServiceError("CONFLICT", "SLOT_CHANGED");
     }
 
     const parsedTpl = recurrentTemplateBodySchema.safeParse(tplRow.template);
@@ -213,9 +216,11 @@ async function postRecurrenceOccurrence(
     }
 
     const t = parsedTpl.data;
+    if (t.kind === "transfer") throw new MoneyServiceError("CONFLICT", "MISSING_DIRECTION");
+    await lockAccountsSorted(tx, ctx.workspaceId, [t.accountId]);
 
     const accountOk = await tx
-      .select({ id: moneyAccount.id })
+      .select({ id: moneyAccount.id, currency: moneyAccount.currency })
       .from(moneyAccount)
       .where(
         and(
@@ -225,7 +230,9 @@ async function postRecurrenceOccurrence(
       )
       .limit(1);
 
-    if (!accountOk.length) throw new Error("Invalid template account");
+    if (!accountOk.length) throw new MoneyServiceError("NOT_FOUND", "NOT_FOUND");
+    const currency = workspaces.get(ctx.workspaceId.toLowerCase())!.defaultCurrency;
+    if (currency && accountOk[0].currency !== currency) throw new MoneyServiceError("CONFLICT", "MIXED_CURRENCY");
 
     const tagIds = [...new Set(t.tagIds ?? [])];
     if (tagIds.length) {
@@ -265,25 +272,14 @@ async function postRecurrenceOccurrence(
         createdBySub: ctx.userSub,
         recurrenceSourceId: tplRow.id,
         recurrenceScheduledAt: occurredAt,
+        balanceApplied: true,
         excludeFromAnalyticsAndBudget: t.excludeFromAnalyticsAndBudget ?? false,
       })
       .onConflictDoNothing()
       .returning();
 
-    if (!inserted) {
-      throw new Error(RECURRENCE_SLOT_CONFLICT);
-    }
-
-    const balanceRow: TxRowForBalance = {
-      id: inserted.id,
-      accountId: inserted.accountId,
-      kind: inserted.kind,
-      amountMinor: inserted.amountMinor,
-      occurredAt: inserted.occurredAt,
-      createdAt: inserted.createdAt,
-      transferPairId: inserted.transferPairId,
-    };
-    await applyTransactionBalanceEffect(tx, ctx.workspaceId, balanceRow, 1);
+    if (!inserted) throw new MoneyServiceError("CONFLICT", "SLOT_CHANGED");
+    await applyBalanceDeltaAfterLock(tx, ctx.workspaceId, inserted.accountId, t.kind === "expense" ? -t.amountMinor : t.amountMinor);
 
     if (tagIds.length) {
       await tx.insert(moneyTransactionTag).values(
@@ -304,16 +300,9 @@ async function postRecurrenceOccurrence(
         ),
       );
 
-    return {
-      transaction: {
-        ...inserted,
-        occurredAt: inserted.occurredAt.toISOString(),
-        createdAt: inserted.createdAt.toISOString(),
-        updatedAt: inserted.updatedAt.toISOString(),
-        tagIds,
-      },
-      nextRunAt: next.toISOString(),
-    };
+    const transaction = await getMoneyTransaction(ctx.workspaceId, inserted.id);
+    if (!transaction) throw new MoneyServiceError("NOT_FOUND", "NOT_FOUND");
+    return { transaction, nextRunAt: next.toISOString() };
   });
 }
 
@@ -364,7 +353,7 @@ export async function processDueMoneyRecurrenceTemplates(): Promise<ProcessDueRe
       );
       result.generated += 1;
     } catch (e: unknown) {
-      if (e instanceof Error && (e.message === RECURRENCE_SLOT_CONFLICT || e.message === "NOT_FOUND")) {
+      if (e instanceof MoneyServiceError && (e.reason === "SLOT_CHANGED" || e.reason === "NOT_FOUND")) {
         continue;
       }
       result.errors.push({

@@ -1,3 +1,5 @@
+import { parseMajorToMinor } from "@/lib/format-money";
+import { MoneyServiceError } from "@/lib/money-service-error";
 import type { InferredInstrumentKind } from "./types";
 
 const COMMODITY_SYMBOLS = new Set([
@@ -71,13 +73,14 @@ export function defaultContractSizeForSymbol(
  */
 export function parseMajorAmountToMinor(
   value: string | number | null | undefined,
-  _currency = "USD",
+  currency = "USD",
 ): number {
   if (value == null) return 0;
   const str = String(value).trim().replace(/,/g, "");
-  const num = Number.parseFloat(str);
-  if (!Number.isFinite(num)) return 0;
-  return Math.round(num * 100);
+  if (!str) return 0;
+  const converted = parseMajorToMinor(str, currency);
+  if (converted === null) throw new MoneyServiceError("BAD_REQUEST", "INVALID_MINOR");
+  return converted;
 }
 
 /**

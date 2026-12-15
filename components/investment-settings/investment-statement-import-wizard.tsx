@@ -4,7 +4,7 @@ import { FINANCE_FORM_LAYOUT, FINANCE_FORM_SECTION, FINANCE_ROW_LIST } from "@/c
 import { Textarea } from "@/components/ui/textarea";
 import { MONEY_FILE_INPUT } from "@/lib/money-record-styles";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNotify } from "@/components/notification-provider";
 import { Alert } from "@/components/ui/alert";
@@ -32,7 +32,7 @@ import { MoneyStatusEmphasis, MoneyStatusStrip } from "@/lib/money-status-strip"
 import { ImportWizardStepProgress } from "@/components/import-wizard-step-progress";
 import type { StatementPlatform } from "@/lib/investment-statement-parsers";
 import type { StatementImportPreviewResponse } from "@/lib/investment-services/import-statement";
-import { jsonWithIdempotencyHeaders } from "@/lib/idempotency-client";
+import { jsonWithIdempotencyHeaders, mintIdempotencyKey } from "@/lib/idempotency-client";
 import { invalidateInvestmentWorkspaceQueries } from "@/lib/investment-query-options";
 import { toUserFacingMessage } from "@/lib/user-facing-error";
 
@@ -135,16 +135,20 @@ export function InvestmentStatementImportWizard() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const pendingCommit = useRef<{ key: string; body: string } | null>(null);
+  const committing = useRef(false);
   const [importResult, setImportResult] = useState<{
     importedTradesCount: number;
     importedPositionsCount: number;
     importedCashMovesCount: number;
     createdInstrumentsCount: number;
+    skippedDuplicates?: { trade: number; position: number; cash: number };
   } | null>(null);
 
   const handleFileChange = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     const file = files[0]!;
+    pendingCommit.current = null;
     setFileName(file.name);
     setError(null);
 
@@ -204,22 +208,27 @@ export function InvestmentStatementImportWizard() {
   };
 
   const handleCommit = async () => {
-    if (!previewData) return;
+    if (!previewData || committing.current) return;
+    committing.current = true;
     setLoading(true);
     setError(null);
 
     try {
+      const parsed = previewData.parseResult;
+      const { brokerOrPlatform, accountNumber, reportedBroker } = parsed.account;
+      const body = JSON.stringify({
+        moneyAccountId: targetAccountId || undefined,
+        autoCreateMissingInstruments: autoCreateInstruments,
+        skipDuplicates,
+        content: fileContent,
+        platform: parsed.platform,
+        source: reportedBroker && accountNumber ? { brokerOrPlatform, accountNumber } : undefined,
+      });
+      if (pendingCommit.current?.body !== body) pendingCommit.current = { key: mintIdempotencyKey(), body };
       const res = await fetch("/api/investment/import/commit", {
         method: "POST",
-        headers: jsonWithIdempotencyHeaders(),
-        body: JSON.stringify({
-          moneyAccountId: targetAccountId || undefined,
-          autoCreateMissingInstruments: autoCreateInstruments,
-          skipDuplicates,
-          trades: previewData.parseResult.closedTrades,
-          positions: previewData.parseResult.openPositions,
-          cashMoves: previewData.parseResult.cashMoves,
-        }),
+        headers: jsonWithIdempotencyHeaders(undefined, pendingCommit.current.key),
+        body: pendingCommit.current.body,
       });
 
       const json = await res.json();
@@ -227,6 +236,7 @@ export function InvestmentStatementImportWizard() {
         throw new Error(json.error || "Failed to import statement");
       }
 
+      pendingCommit.current = null;
       setImportResult(json.data);
       setStep("success");
       await invalidateInvestmentWorkspaceQueries(queryClient);
@@ -238,11 +248,13 @@ export function InvestmentStatementImportWizard() {
     } catch (e: unknown) {
       setError(toUserFacingMessage(e, "Error importing statement"));
     } finally {
+      committing.current = false;
       setLoading(false);
     }
   };
 
   const resetImport = () => {
+    pendingCommit.current = null;
     setStep("platform");
     setSelectedPlatform("auto");
     setFileContent("");
@@ -262,6 +274,8 @@ export function InvestmentStatementImportWizard() {
     }
   };
 
+  const isCTrader = previewData?.parseResult.platform === "ctrader";
+  const duplicatedCash = previewData?.duplicateCashMoveIds ?? [];
   const selectedPlatformObj = PLATFORMS.find((p) => p.id === selectedPlatform);
 
   return (
@@ -456,6 +470,12 @@ export function InvestmentStatementImportWizard() {
                     Auto-create missing instruments & contract sizes
                   </span>
                 </div>
+                {isCTrader ? (
+                  <p className="text-xs text-muted">
+                    {previewData.duplicateTradeIds.length} trades, {previewData.duplicatePositionIds.length} positions, and{" "}
+                    {duplicatedCash.length} cash {duplicatedCash.length === 1 ? "move already imported" : "moves already imported"}
+                  </p>
+                ) : (
                 <div className="flex items-center gap-2">
                   <Checkbox
                     checked={skipDuplicates}
@@ -466,8 +486,15 @@ export function InvestmentStatementImportWizard() {
                     Skip existing duplicates ({previewData.duplicateTradeIds.length + previewData.duplicatePositionIds.length} detected)
                   </span>
                 </div>
+                )}
               </div>
             </div>
+            {previewData.missingExternalIdCount > 0 ? (
+              <p className="mt-2 text-sm text-muted">{previewData.missingExternalIdCount} rows have no source ID and will be imported separately.</p>
+            ) : null}
+            {isCTrader ? previewData.parseResult.warnings.map((warning) => (
+              <p key={warning} className="mt-2 text-sm text-muted">{warning}</p>
+            )) : null}
           </div>
 
           {/* Subtabs for preview details */}
@@ -536,10 +563,10 @@ export function InvestmentStatementImportWizard() {
                         </TableCell>
                       </TableRow>
                     ) : (
-                      previewData.parseResult.closedTrades.map((trade) => {
-                        const isDup = previewData.duplicateTradeIds.includes(trade.externalId);
+                      previewData.parseResult.closedTrades.map((trade, index) => {
+                        const isDup = !!trade.externalId && previewData.duplicateTradeIds.includes(trade.externalId);
                         return (
-                          <TableRow key={trade.externalId} className={isDup ? "opacity-60" : ""}>
+                          <TableRow key={index} className={isDup ? "opacity-60" : ""}>
                             <TableCell className="font-mono text-xs">
                               {trade.externalId}
                               {isDup ? (
@@ -617,10 +644,10 @@ export function InvestmentStatementImportWizard() {
                         </TableCell>
                       </TableRow>
                     ) : (
-                      previewData.parseResult.openPositions.map((pos) => {
-                        const isDup = previewData.duplicatePositionIds.includes(pos.externalId);
+                      previewData.parseResult.openPositions.map((pos, index) => {
+                        const isDup = !!pos.externalId && previewData.duplicatePositionIds.includes(pos.externalId);
                         return (
-                          <TableRow key={pos.externalId} className={isDup ? "opacity-60" : ""}>
+                          <TableRow key={index} className={isDup ? "opacity-60" : ""}>
                             <TableCell className="font-mono text-xs">
                               {pos.externalId}
                               {isDup ? (
@@ -805,6 +832,12 @@ export function InvestmentStatementImportWizard() {
             </div>
           </div>
 
+          {importResult.skippedDuplicates && Object.values(importResult.skippedDuplicates).some(Boolean) ? (
+            <p className="text-sm text-muted" role="status">
+              Already imported and skipped {importResult.skippedDuplicates.trade} trades, {importResult.skippedDuplicates.position} positions, and{" "}
+              {importResult.skippedDuplicates.cash} cash {importResult.skippedDuplicates.cash === 1 ? "move" : "moves"}.
+            </p>
+          ) : null}
           <div className="flex items-center justify-center gap-3 pt-4">
             <Button type="button" variant="secondary" onClick={resetImport}>
               Import another file

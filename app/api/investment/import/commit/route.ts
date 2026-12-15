@@ -1,25 +1,28 @@
 import { NextResponse } from "next/server";
-import { clientSafeErrorMessage } from "@/lib/api-http";
+import { clientSafeErrorMessage, conflict, moneyServiceErrorResponse } from "@/lib/api-http";
 import {
   badRequest,
   rateLimited,
   requireInvestmentContext,
-  withInvestmentWorkspaceRls,
 } from "@/lib/api-investment";
 import {
   abortIdempotencyClaim,
   beginIdempotencyRequest,
   completeIdempotencyClaim,
+  lockActiveIdempotencyClaim,
+  parseIdempotencyKeyHeader,
 } from "@/lib/http-idempotency";
 import {
   commitInvestmentStatement,
-  type CommitInvestmentStatementInput,
+  prepareInvestmentCommitInput,
 } from "@/lib/investment-services/import-statement";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   assertSameOriginStrict,
   readJsonBoundedWithRaw,
 } from "@/lib/request-guards";
+import { withMoneyLedger } from "@/lib/money-ledger";
+import { MoneyServiceError } from "@/lib/money-service-error";
 import { investmentImportCommitBodySchema } from "@/lib/validators/investment";
 
 export const dynamic = "force-dynamic";
@@ -67,6 +70,19 @@ export async function POST(req: Request) {
     );
   }
 
+  const browser = ctx.auth?.method === "session";
+  const keyHeader = req.headers.get("Idempotency-Key");
+  if (browser && !parseIdempotencyKeyHeader(keyHeader).present) {
+    return badRequest("Idempotency-Key is required for statement imports");
+  }
+  let payload;
+  try {
+    payload = prepareInvestmentCommitInput(parsed.data, browser);
+  } catch (error) {
+    if (error instanceof MoneyServiceError) return moneyServiceErrorResponse(error);
+    return badRequest("Invalid statement data");
+  }
+
   const actor = {
     workspaceId: ctx.workspaceId,
     userSub: ctx.userSub,
@@ -75,16 +91,15 @@ export async function POST(req: Request) {
 
   const began = await beginIdempotencyRequest({
     actor,
-    keyHeader: req.headers.get("Idempotency-Key"),
+    keyHeader,
     rawBody: rawText,
   });
   if (began.kind === "response") return began.response;
   const claimId = began.claimId;
 
-  const payload = parsed.data as CommitInvestmentStatementInput;
-
   try {
-    const body = await withInvestmentWorkspaceRls(ctx, async () => {
+    const body = await withMoneyLedger(ctx.workspaceId, async () => {
+      if (claimId && !await lockActiveIdempotencyClaim(actor, claimId)) return null;
       const result = await commitInvestmentStatement(
         ctx.workspaceId,
         ctx.userSub,
@@ -97,9 +112,14 @@ export async function POST(req: Request) {
       }
       return responseBody;
     });
+    if (body === null) {
+      await abortIdempotencyClaim(actor, claimId);
+      return conflict("The statement import request expired. Start a new import.", "idempotency_in_progress");
+    }
     return NextResponse.json(body);
   } catch (err: unknown) {
     await abortIdempotencyClaim(actor, claimId);
+    if (err instanceof MoneyServiceError) return moneyServiceErrorResponse(err);
     console.error("[investment import commit]", err);
     return badRequest(clientSafeErrorMessage(err, "Import failed"));
   }

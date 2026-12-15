@@ -1,3 +1,5 @@
+import { checkedMinor } from "@/lib/money-minor";
+import { sumStoredMinors } from "@/lib/money-minor-sql";
 import { moneyAnalyticsSqlTimezone } from "@/lib/money-analytics-timezone";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -345,7 +347,7 @@ export function buildNetCashflowSankeyData(
 
   for (const row of rolledRows) {
     const categoryKey = String(row.categoryId ?? "uncategorized");
-    const value = Number(row.valueMinor ?? 0);
+    const value = checkedMinor(row.valueMinor ?? 0, "stored");
     if (value <= 0) continue;
     const bucket = totalsByCategory.get(categoryKey) ?? {
       incomeMinor: 0,
@@ -530,15 +532,17 @@ async function fetchCumulativeLine(
         SELECT
           (occurred_at AT TIME ZONE ${timezone})::date AS d,
           SUM(CASE WHEN kind = 'expense' THEN amount_minor ELSE 0 END) AS day_exp,
-          SUM(CASE WHEN kind = 'income' THEN amount_minor ELSE 0 END) AS day_inc
+          SUM(CASE WHEN kind = 'income' THEN amount_minor ELSE 0 END) AS day_inc,
+          bool_or(amount_minor NOT BETWEEN -9007199254740991 AND 9007199254740991) AS unsafe
         FROM ${moneyTransaction}
         WHERE ${whereClause}
         GROUP BY 1
       )
       SELECT
         to_char(d, 'YYYY-MM-DD') AS date,
-        SUM(day_exp) OVER (ORDER BY d ASC) AS cumulative_expense,
-        SUM(day_inc) OVER (ORDER BY d ASC) AS cumulative_income
+        (SUM(day_exp) OVER (ORDER BY d ASC))::text AS cumulative_expense,
+        (SUM(day_inc) OVER (ORDER BY d ASC))::text AS cumulative_income,
+        unsafe
       FROM daily
       ORDER BY d ASC
     `);
@@ -547,12 +551,13 @@ async function fetchCumulativeLine(
     date: string;
     cumulative_expense: string | bigint | null;
     cumulative_income: string | bigint | null;
+    unsafe: boolean;
   }>;
 
   return Array.from(lineRaw).map((row) => ({
     date: String(row.date),
-    cumulativeExpense: Number(row.cumulative_expense ?? 0),
-    cumulativeIncome: Number(row.cumulative_income ?? 0),
+    cumulativeExpense: checkedMinor(row.unsafe ? "unsafe" : row.cumulative_expense ?? 0, "stored"),
+    cumulativeIncome: checkedMinor(row.cumulative_income ?? 0, "stored"),
   }));
 }
 
@@ -725,16 +730,16 @@ export async function computeMoneyAnalyticsSummary(
   const statRows = await db
     .select({
       transactionCount: sql<number>`count(*)::int`,
-      expenseMinor: sql<string>`coalesce(sum(case when ${moneyTransaction.kind} = 'expense' then ${moneyTransaction.amountMinor} else 0 end), 0)`,
-      incomeMinor: sql<string>`coalesce(sum(case when ${moneyTransaction.kind} = 'income' then ${moneyTransaction.amountMinor} else 0 end), 0)`,
+      expenseMinor: sumStoredMinors(sql`case when ${moneyTransaction.kind} = 'expense' then ${moneyTransaction.amountMinor} else 0 end`),
+      incomeMinor: sumStoredMinors(sql`case when ${moneyTransaction.kind} = 'income' then ${moneyTransaction.amountMinor} else 0 end`),
     })
     .from(moneyTransaction)
     .where(whereClause);
 
   const stat = statRows[0];
-  const expenseMinorTotal = Number(stat?.expenseMinor ?? 0);
-  const incomeMinorTotal = Number(stat?.incomeMinor ?? 0);
-  const netMinorTotal = incomeMinorTotal - expenseMinorTotal;
+  const expenseMinorTotal = checkedMinor(stat?.expenseMinor ?? 0, "stored");
+  const incomeMinorTotal = checkedMinor(stat?.incomeMinor ?? 0, "stored");
+  const netMinorTotal = checkedMinor(BigInt(incomeMinorTotal) - BigInt(expenseMinorTotal), "stored");
   const transactionCount = Number(stat?.transactionCount ?? 0);
   const savingsRatePct =
     incomeMinorTotal > 0
@@ -778,8 +783,8 @@ export async function computeMoneyAnalyticsOverview(
     db
       .select({
         month: monthExpr,
-        expenseMinor: sql<string>`coalesce(sum(case when ${moneyTransaction.kind} = 'expense' then ${moneyTransaction.amountMinor} else 0 end), 0)`,
-        incomeMinor: sql<string>`coalesce(sum(case when ${moneyTransaction.kind} = 'income' then ${moneyTransaction.amountMinor} else 0 end), 0)`,
+        expenseMinor: sumStoredMinors(sql`case when ${moneyTransaction.kind} = 'expense' then ${moneyTransaction.amountMinor} else 0 end`),
+        incomeMinor: sumStoredMinors(sql`case when ${moneyTransaction.kind} = 'income' then ${moneyTransaction.amountMinor} else 0 end`),
       })
       .from(moneyTransaction)
       .where(whereClause)
@@ -791,8 +796,8 @@ export async function computeMoneyAnalyticsOverview(
   return {
     column: columnRows.map((row) => ({
       month: String(row.month),
-      expenseMinor: Number(row.expenseMinor),
-      incomeMinor: Number(row.incomeMinor),
+      expenseMinor: checkedMinor(row.expenseMinor, "stored"),
+      incomeMinor: checkedMinor(row.incomeMinor, "stored"),
     })),
     line: lineResult.line,
     lineCompare: lineResult.lineCompare,
@@ -809,7 +814,7 @@ function pieRowsFromAggregates(
 ): PieRow[] {
   return rollupPieRows(
     rows.map((row) => {
-      const valueMinor = Number(row.valueMinor);
+      const valueMinor = checkedMinor(row.valueMinor, "stored");
       if (row.categoryId == null) {
         return {
           categoryId: null,
@@ -834,7 +839,7 @@ async function fetchCategoryPieRows(
     .select({
       categoryId: moneyTransaction.categoryId,
       categoryName: sql<string | null>`max(${moneyCategory.name})`,
-      valueMinor: sql<string>`coalesce(sum(${moneyTransaction.amountMinor}), 0)`,
+      valueMinor: sumStoredMinors(moneyTransaction.amountMinor),
     })
     .from(moneyTransaction)
     .leftJoin(moneyCategory, eq(moneyCategory.id, moneyTransaction.categoryId))
@@ -913,7 +918,7 @@ export async function computeMoneyAnalyticsDistribution(
         month: monthExpr,
         categoryId: moneyTransaction.categoryId,
         categoryName: sql<string | null>`max(${moneyCategory.name})`,
-        valueMinor: sql<string>`coalesce(sum(${moneyTransaction.amountMinor}), 0)`,
+        valueMinor: sumStoredMinors(moneyTransaction.amountMinor),
       })
       .from(moneyTransaction)
       .leftJoin(moneyCategory, eq(moneyCategory.id, moneyTransaction.categoryId))
@@ -924,7 +929,7 @@ export async function computeMoneyAnalyticsDistribution(
 
   const categoryByMonthRaw = categoryByMonthRows.map((row) => {
     const categoryId = row.categoryId;
-    const valueMinor = Number(row.valueMinor);
+    const valueMinor = checkedMinor(row.valueMinor, "stored");
     if (categoryId == null) {
       return {
         month: String(row.month),
@@ -980,7 +985,7 @@ export async function computeMoneyAnalyticsSankey(
       SELECT
         ${moneyTransaction.kind} as kind,
         ${moneyTransaction.categoryId} as category_id,
-        coalesce(sum(${moneyTransaction.amountMinor}), 0) as value_minor
+        ${sumStoredMinors(moneyTransaction.amountMinor)} as value_minor
       FROM ${moneyTransaction}
       LEFT JOIN ${moneyCategory} ON ${moneyTransaction.categoryId} = ${moneyCategory.id}
       WHERE ${whereClause}
@@ -1010,7 +1015,7 @@ export async function computeMoneyAnalyticsSankey(
     sankeyRows.map((row) => ({
       kind: row.kind === "income" ? "income" : "expense",
       categoryId: row.category_id,
-      valueMinor: Number(row.value_minor ?? 0),
+      valueMinor: checkedMinor(row.value_minor ?? 0, "stored"),
     })),
   );
 }
@@ -1037,7 +1042,7 @@ export async function computeMoneyAnalyticsLeaders(
       db
         .select({
           merchantId: moneyTransaction.merchantId,
-          valueMinor: sql<string>`coalesce(sum(${moneyTransaction.amountMinor}), 0)`,
+          valueMinor: sumStoredMinors(moneyTransaction.amountMinor),
         })
         .from(moneyTransaction)
         .where(expenseWhere)
@@ -1047,7 +1052,7 @@ export async function computeMoneyAnalyticsLeaders(
       db
         .select({
           tagId: moneyTransactionTag.tagId,
-          valueMinor: sql<string>`coalesce(sum(${moneyTransaction.amountMinor}), 0)`,
+          valueMinor: sumStoredMinors(moneyTransaction.amountMinor),
         })
         .from(moneyTransaction)
         .innerJoin(
@@ -1061,7 +1066,7 @@ export async function computeMoneyAnalyticsLeaders(
       db
         .select({
           templateId: moneyTransaction.recurrenceSourceId,
-          valueMinor: sql<string>`coalesce(sum(${moneyTransaction.amountMinor}), 0)`,
+          valueMinor: sumStoredMinors(moneyTransaction.amountMinor),
         })
         .from(moneyTransaction)
         .where(
@@ -1131,7 +1136,7 @@ export async function computeMoneyAnalyticsLeaders(
   );
 
   const merchantsSpend: LabelValueRow[] = merchantSpendRows.flatMap((row) => {
-    const valueMinor = Number(row.valueMinor);
+    const valueMinor = checkedMinor(row.valueMinor, "stored");
     if (valueMinor <= 0) return [];
     const label =
       row.merchantId == null
@@ -1141,7 +1146,7 @@ export async function computeMoneyAnalyticsLeaders(
   });
 
   const tagsSpend: LabelValueRow[] = tagSpendRows.flatMap((row) => {
-    const valueMinor = Number(row.valueMinor);
+    const valueMinor = checkedMinor(row.valueMinor, "stored");
     if (valueMinor <= 0) return [];
     const label =
       row.tagId == null
@@ -1151,12 +1156,11 @@ export async function computeMoneyAnalyticsLeaders(
   });
 
   const recurringSpend: RecurringSpendRow[] = recurringSpendRows
-    .filter((row) => row.templateId != null && Number(row.valueMinor) > 0)
-    .map((row) => ({
-      label: templateNameById.get(row.templateId!) ?? "Recurring",
-      valueMinor: Number(row.valueMinor),
-      templateId: row.templateId,
-    }));
+    .flatMap((row) => {
+      const valueMinor = checkedMinor(row.valueMinor, "stored");
+      if (!row.templateId || valueMinor <= 0) return [];
+      return [{ label: templateNameById.get(row.templateId) ?? "Recurring", valueMinor, templateId: row.templateId }];
+    });
 
   return {
     merchantsSpend,

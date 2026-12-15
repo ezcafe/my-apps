@@ -43,6 +43,12 @@ describe("idempotency route smokes (stubbed handlers)", () => {
     const apiInv = await import("@/lib/api-investment");
     const apiMoney = await import("@/lib/api-money");
     const idem = await import("@/lib/http-idempotency");
+    const investments = await import("@/lib/investment-services/import-statement");
+    mock.module("@/lib/money-ledger", {
+      namedExports: {
+        withMoneyLedger: async (_workspaceId: string, run: () => Promise<unknown>) => run(),
+      },
+    });
 
     mock.module("@/lib/api-investment", {
       namedExports: {
@@ -113,6 +119,7 @@ describe("idempotency route smokes (stubbed handlers)", () => {
           }
           return { kind: "proceed" as const, claimId: "claim-1" };
         },
+        lockActiveIdempotencyClaim: async () => true,
         completeIdempotencyClaim: async () => {},
         abortIdempotencyClaim: async () => {},
         deleteIdempotencyClaim: async () => {},
@@ -120,6 +127,7 @@ describe("idempotency route smokes (stubbed handlers)", () => {
     });
     mock.module("@/lib/investment-services/import-statement", {
       namedExports: {
+        ...investments,
         commitInvestmentStatement: async () => {
           sideEffectCalls += 1;
           return { imported: 1 };
@@ -254,11 +262,56 @@ describe("idempotency route smokes (stubbed handlers)", () => {
     params: Promise.resolve({ kind: "accounts" }),
   };
 
+  it("statement session rejects missing keys and client-made rows before claiming", async () => {
+    claimCalls = 0;
+    const validRow = {
+      time: "2026-12-14T10:00:00Z", activityDate: "2026-12-14",
+      amountMinor: 10, type: "deposit", currency: "USD",
+    };
+    const request = (body: unknown, key?: string) => new Request("http://localhost/api/investment/import/commit", {
+      method: "POST",
+      headers: {
+        origin: "http://localhost", "content-type": "application/json",
+        ...(key ? { "Idempotency-Key": key } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+    assert.equal((await POST_INV(request({ content: "x", platform: "ctrader" }))).status, 400);
+    assert.equal((await POST_INV(request({ platform: "ctrader", cashMoves: [validRow] }, "invalid-browser-rows"))).status, 400);
+    assert.equal((await POST_INV(request({
+      platform: "ctrader", cashMoves: [{ ...validRow, amountMinor: 9_007_199_254_740_992 }],
+    }, "invalid-browser-amount"))).status, 400);
+    const statement = `<!doctype html><html><div class="company-name-style">Fixture</div>
+      <table><tr><td>Account : <strong>001</strong></td><td>Currency : <strong>USD</strong></td></tr></table>
+      <table class="dataTable"><tr><td class="title-style">Transactions</td></tr>
+      <tr><td>ID</td><td>Time (UTC+0)</td><td>Type</td><td>Amount USD</td></tr>
+      <tr><td>X1</td><td>14/12/2026 10:00:00</td><td>Deposit</td><td>1.00</td></tr></table></html>`;
+    for (const invalid of [
+      { platform: "fabricated" },
+      { platform: undefined },
+      { source: { brokerOrPlatform: "Forged", accountNumber: "002" } },
+      { excludedRows: [{ type: "other", externalId: "X1" }] },
+      { excludedRows: [{ type: "cash", externalId: "X1", extra: true }] },
+      { excludedRows: Array.from({ length: 10001 }, () => ({ type: "cash", externalId: "X1" })) },
+      { excludedExternalIds: ["absent-row"] },
+    ]) {
+      assert.equal((await POST_INV(request({ content: statement, platform: "ctrader", ...invalid }, "invalid-statement-matrix"))).status, 400);
+    }
+    assert.equal(claimCalls, 0);
+  });
+
   it("investmentImportCommit_idempotencyReplay: same key → one side effect + Idempotency-Replayed", async () => {
     claimCalls = 0;
     sideEffectCalls = 0;
     claimMode = "claimed";
-    const body = JSON.stringify({ content: "x", platform: "generic" });
+    const body = JSON.stringify({
+      content: `<!doctype html><html><div class="caption-style">cTrader Account Statement</div>
+      <div class="company-name-style">Fixture Broker</div><table><tr><td>Account : <strong>001</strong></td>
+      <td>Currency : <strong>USD</strong></td></tr></table><table class="dataTable">
+      <tr><td class="title-style">Transactions</td></tr><tr><td>ID</td><td>Time (UTC+0)</td><td>Type</td><td>Amount USD</td></tr>
+      <tr><td>DID3001</td><td>14/12/2026 10:00:00</td><td>Deposit</td><td>25.00</td></tr></table></html>`,
+      platform: "ctrader",
+    });
     const headers = {
       authorization: "Bearer inv_test",
       "content-type": "application/json",

@@ -1,7 +1,8 @@
-import { eq } from "drizzle-orm";
-import { db } from "@/db";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { db, isDbTransactionBound, runInWorkspace } from "@/db";
 import {
   moneyAccount,
+  moneyBalanceAdjustment,
   moneyBudget,
   moneyCategory,
   moneyMerchant,
@@ -9,6 +10,7 @@ import {
   moneyRule,
   moneyTag,
   moneyTransaction,
+  moneyTransactionTag,
 } from "@/db/schema/money";
 import {
   isMoneyImportKind,
@@ -23,6 +25,7 @@ import {
   exportTooLargeResponse,
   rowsToCsv,
 } from "@/lib/export-csv";
+import { checkedMinor } from "@/lib/money-minor";
 import { buildZip, zipResponse } from "@/lib/export-zip";
 
 export const MONEY_EXPORT_MAX_ROWS = exportMaxRows(
@@ -120,6 +123,11 @@ export async function loadMoneyExportRows(
           currency: moneyAccount.currency,
           institution: moneyAccount.institution,
           balanceMinor: moneyAccount.balanceMinor,
+          openingBalanceMinor: moneyAccount.openingBalanceMinor,
+          balanceAdjustmentMinor: sql<string>`(SELECT coalesce(sum(${moneyBalanceAdjustment.deltaMinor}), 0)::text
+            FROM ${moneyBalanceAdjustment}
+            WHERE ${moneyBalanceAdjustment.workspaceId} = ${workspaceId}
+              AND ${moneyBalanceAdjustment.accountId} = "money_account"."id")`,
           sortOrder: moneyAccount.sortOrder,
           archived: moneyAccount.archived,
           systemKey: moneyAccount.systemKey,
@@ -133,6 +141,8 @@ export async function loadMoneyExportRows(
         currency: r.currency,
         institution: r.institution ?? "",
         balanceMinor: r.balanceMinor,
+        openingBalanceMinor: r.openingBalanceMinor ?? "",
+        balanceAdjustmentMinor: checkedMinor(r.balanceAdjustmentMinor, "stored"),
         sortOrder: r.sortOrder,
         archived: Boolean(r.archived),
         // Round-trip after reset: merge onto seeded system accounts by key.
@@ -215,6 +225,7 @@ export async function loadMoneyExportRows(
     case "transactions": {
       const rows = await db
         .select({
+          id: moneyTransaction.id,
           accountId: moneyTransaction.accountId,
           kind: moneyTransaction.kind,
           amountMinor: moneyTransaction.amountMinor,
@@ -222,10 +233,24 @@ export async function loadMoneyExportRows(
           categoryId: moneyTransaction.categoryId,
           merchantId: moneyTransaction.merchantId,
           notes: moneyTransaction.notes,
+          transferGroupId: moneyTransaction.transferPairId,
+          transferDirection: moneyTransaction.transferDirection,
+          excludeFromAnalyticsAndBudget: moneyTransaction.excludeFromAnalyticsAndBudget,
         })
         .from(moneyTransaction)
         .where(eq(moneyTransaction.workspaceId, workspaceId))
         .limit(limit);
+      const tags = new Map<string, string[]>();
+      if (rows.length && rows.length <= MONEY_EXPORT_MAX_ROWS) {
+        const linked = await db.select({ transactionId: moneyTransactionTag.transactionId, tagId: moneyTransactionTag.tagId })
+          .from(moneyTransactionTag).innerJoin(moneyTag, eq(moneyTag.id, moneyTransactionTag.tagId))
+          .where(and(eq(moneyTag.workspaceId, workspaceId), inArray(moneyTransactionTag.transactionId, rows.map((row) => row.id))));
+        for (const link of linked) {
+          const ids = tags.get(link.transactionId) ?? [];
+          ids.push(link.tagId);
+          tags.set(link.transactionId, ids);
+        }
+      }
       return rows.map((r) => ({
         accountId: r.accountId,
         kind: r.kind,
@@ -238,7 +263,10 @@ export async function loadMoneyExportRows(
         merchantId: r.merchantId ?? "",
         notes: r.notes ?? "",
         tagNames: "",
-        tagIds: "",
+        tagIds: tags.get(r.id)?.join(",") ?? "",
+        transferGroupId: r.transferGroupId ?? "",
+        transferDirection: r.transferDirection ?? "",
+        excludeFromAnalyticsAndBudget: r.excludeFromAnalyticsAndBudget,
       }));
     }
     case "rules": {
@@ -323,6 +351,12 @@ export async function exportMoneyKindCsv(
 export async function exportMoneyAllZip(
   workspaceId: string,
 ): Promise<Response> {
+  if (!isDbTransactionBound()) {
+    return runInWorkspace(workspaceId, () => exportMoneyAllZip(workspaceId), {
+      isolationLevel: "repeatable read",
+      accessMode: "read only",
+    });
+  }
   const encoder = new TextEncoder();
   const zipEntries: { name: string; data: Uint8Array }[] = [];
   for (const kind of MONEY_IMPORT_ALL_ORDER) {

@@ -1,3 +1,5 @@
+import { checkedMinor } from "./money-minor";
+
 const VND_SYMBOL = "\u20AB"; // ₫
 
 /** Symbol for amount input leading add-on (not full formatted money). */
@@ -35,36 +37,23 @@ export function getCurrencyFractionDigits(currency: string): number {
 
 export function formatMinor(minor: number, currency = "USD") {
   const code = currency.toUpperCase();
-  const fractionDigits = getCurrencyFractionDigits(currency);
-  const scale = 10 ** fractionDigits;
-  const major = minor / scale;
-  let output: string;
-
-  if (code === "VND") {
-    try {
-      const num = new Intl.NumberFormat("vi-VN", {
-        minimumFractionDigits: fractionDigits,
-        maximumFractionDigits: fractionDigits,
-      }).format(major);
-      output = `${num}${VND_SYMBOL}`;
-    } catch {
-      output = `${major.toFixed(fractionDigits)}${VND_SYMBOL}`;
-    }
-  } else {
-    try {
-      output = new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: code,
-        minimumFractionDigits: fractionDigits,
-        maximumFractionDigits: fractionDigits,
-      }).format(major);
-    } catch {
-      const num = major.toFixed(fractionDigits);
-      output = `${code} ${num}`;
-    }
+  const fractionDigits = getCurrencyFractionDigits(code);
+  const exact = minorToMajorInput(minor, code);
+  const [integer, fraction] = exact.split(".");
+  const whole = integer === "-0" ? -0 : BigInt(integer);
+  try {
+    const formatter = new Intl.NumberFormat(code === "VND" ? "vi-VN" : "en-US", {
+      ...(code !== "VND" ? { style: "currency", currency: code } : {}),
+      minimumFractionDigits: fractionDigits,
+      maximumFractionDigits: fractionDigits,
+    });
+    const formatted = formatter.formatToParts(whole)
+      .map((part) => part.type === "fraction" ? fraction : part.value)
+      .join("");
+    return code === "VND" ? `${formatted}${VND_SYMBOL}` : formatted;
+  } catch {
+    return code === "VND" ? `${exact}${VND_SYMBOL}` : `${code} ${exact}`;
   }
-
-  return output;
 }
 
 /** Shared k/M/B/T ladder for compact currency and percent display. */
@@ -98,7 +87,7 @@ export function formatCompactMinor(minor: number, currency = "USD"): string {
   const code = currency.toUpperCase();
   const fractionDigits = getCurrencyFractionDigits(currency);
   const scale = 10 ** fractionDigits;
-  const major = minor / scale;
+  const major = checkedMinor(minor, "stored") / scale;
   const abs = Math.abs(major);
 
   if (abs < 1000) {
@@ -155,17 +144,31 @@ export function formatPnlMajorInput(major: number, currency = "USD"): string {
 }
 
 export function parseMajorToMinor(value: string, currency = "USD"): number | null {
-  const fractionDigits = getCurrencyFractionDigits(currency);
-  const scale = 10 ** fractionDigits;
-  const n = Number.parseFloat(value.replace(/,/g, ""));
-  if (Number.isNaN(n)) return null;
-  const minor = Math.round(n * scale);
-  return minor;
+  const input = value.trim().replace(/,/g, "");
+  const decimal = /^([+-]?)(?:(\d+)(?:\.(\d*))?|\.(\d+))(?:[eE]([+-]?\d+))?$/.exec(input);
+  if (!decimal) return null;
+  const [, sign, integer = "", fraction, fractionOnly = "", exponent = "0"] = decimal;
+  const digits = `${integer}${fraction ?? fractionOnly}`;
+  const significant = digits.replace(/^0+/, "");
+  if (!significant) return 0;
+  const point = integer.length + Number(exponent) + getCurrencyFractionDigits(currency)
+    - (digits.length - significant.length);
+  if (point > 16) return null;
+  if (point < 0) return 0;
+  const whole = BigInt(significant.slice(0, point).padEnd(point, "0") || "0");
+  const firstDropped = significant[point] ?? "0";
+  const roundUp = firstDropped > "5" || (firstDropped === "5" && (sign !== "-" || /[1-9]/.test(significant.slice(point + 1))));
+  const magnitude = whole + BigInt(Number(roundUp));
+  if (magnitude > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+  return (sign === "-" ? -1 : 1) * Number(magnitude);
 }
 
 export function minorToMajorInput(minor: number, currency = "USD"): string {
-  const fractionDigits = getCurrencyFractionDigits(currency);
-  const scale = 10 ** fractionDigits;
-  const output = (minor / scale).toFixed(fractionDigits);
-  return output;
+  const digits = getCurrencyFractionDigits(currency);
+  const exact = BigInt(checkedMinor(minor, "stored"));
+  if (digits === 0) return exact.toString();
+  const scale = BigInt(10 ** digits);
+  const negative = exact < BigInt(0);
+  const magnitude = negative ? -exact : exact;
+  return `${negative ? "-" : ""}${magnitude / scale}.${String(magnitude % scale).padStart(digits, "0")}`;
 }

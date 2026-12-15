@@ -254,3 +254,10 @@ describe("detectStatementPlatformAndFormat", () => {
     assert.equal(res.platform, "metatrader");
   });
 });
+
+it("rejects invalid cTrader row dates without replacing them with the current date", () => {
+  const invalidDay = SAMPLE_CTRADER_HTML.replace("03/05/2026 21:01:01.399", "31/02/2026 21:01:01.399");
+  const invalidText = SAMPLE_CTRADER_HTML.replace("03/05/2026 21:01:01.399", "invalid date");
+  assert.throws(() => parseCTraderHtmlStatement(invalidDay), { reason: "INVALID_INPUT" });
+  assert.throws(() => parseCTraderHtmlStatement(invalidText), { reason: "INVALID_INPUT" });
+});

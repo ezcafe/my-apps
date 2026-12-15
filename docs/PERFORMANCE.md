@@ -75,9 +75,25 @@ SSR page seeds call [`lib/money-ssr-seed.ts`](../lib/money-ssr-seed.ts) (Postgre
 | Query guards | max depth 10, max tokens 1000, max aliases 15 (`graphql-armor`) |
 | CSRF | POST-only; cookie sessions require matching `Origin` |
 | DB pool | `PG_POOL_MAX` (default 10), `statement_timeout` 5 s |
-| Balances | Incremental updates in app code; full-recompute trigger removed (use `npm run db:recompute-balances` if needed) |
+| Balances | Incremental updates in app code. Check one workspace with the [read-only balance report](#balance-report). |
 
 Money Command Reports reads its five sections in one GraphQL operation per workspace and filter set. A section error leaves successful sections visible. Filter changes cancel obsolete browser requests. Use the operation name `MoneyCommandReports` to compare request counts and timings in DevTools.
+
+### Balance report
+
+Set `DATABASE_URL` to the `money_app` login for the intended database. Pass the UUID of one workspace you are authorized to review.
+
+```bash
+pnpm db:recompute-balances <workspace-uuid>
+```
+
+The command reads one consistent snapshot on schema 0056 or 0057. It compares each stored balance with the opening balance, posted activity, and adjustments when those amounts are known. It reports unclear legacy history as `needs_review`. The JSON includes internal IDs and exact amounts as decimal strings. Treat it as financial data.
+
+| Exit code | Meaning |
+| --- | --- |
+| `0` | All reviewed balances match. |
+| `2` | A balance differs or history needs review. |
+| `1` | The report could not run. Check the workspace UUID, database login, or migration status. |
 
 ### Server-Timing
 

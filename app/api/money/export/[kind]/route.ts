@@ -1,3 +1,5 @@
+import { moneyServiceErrorResponse } from "@/lib/api-http";
+import { MoneyServiceError } from "@/lib/money-service-error";
 import { NextResponse } from "next/server";
 import {
   badRequest,
@@ -38,6 +40,7 @@ export async function GET(req: Request, context: RouteCtx) {
       exportMoneyKindCsv(ctx.workspaceId, kindParam),
     );
   } catch (e: unknown) {
+    if (e instanceof MoneyServiceError) return moneyServiceErrorResponse(e);
     console.error("[money export]", e);
     return NextResponse.json(
       { error: "Export failed", code: "bad_request" },

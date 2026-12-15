@@ -1,9 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
-import {
-  db,
-  setWorkspaceRlsConfig,
-  withDbTransaction,
-} from "@/db";
+import { db } from "@/db";
+import { withMoneyLedger } from "@/lib/money-ledger";
+import { checkedMinor } from "@/lib/money-minor";
 import {
   loan,
   loanInstallmentStatus,
@@ -25,7 +23,6 @@ async function lockPendingInstallment(
   loanName: string;
   paymentMinor: number;
 }> {
-  await setWorkspaceRlsConfig(loanWorkspaceId);
   const locked = await db.execute(sql`
     SELECT
       l.id::text AS loan_id,
@@ -53,7 +50,7 @@ async function lockPendingInstallment(
   return {
     loanId: row.loan_id,
     loanName: row.loan_name,
-    paymentMinor: Number(row.payment_minor),
+    paymentMinor: checkedMinor(row.payment_minor, "stored"),
   };
 }
 
@@ -64,7 +61,6 @@ async function markInstallmentPaidInTx(
   moneyTransactionId: string | null,
   paidWithoutTransaction: boolean,
 ): Promise<void> {
-  await setWorkspaceRlsConfig(loanWorkspaceId);
   await db
     .update(loanInstallmentStatus)
     .set({
@@ -99,7 +95,7 @@ async function markInstallmentPaidInTx(
     await db
       .update(loan)
       .set({ status: "paid_off", updatedAt: new Date() })
-      .where(eq(loan.id, loanId));
+      .where(and(eq(loan.id, loanId), eq(loan.workspaceId, loanWorkspaceId)));
   }
 }
 
@@ -114,7 +110,7 @@ export async function markLoanInstallmentPaid(
     );
   }
 
-  await withDbTransaction(async () => {
+  await withMoneyLedger(ctx.workspaceId, async () => {
     const installment = await lockPendingInstallment(
       ctx.workspaceId,
       parsed.data.scheduleInstallmentId,
@@ -148,7 +144,9 @@ export async function payLoanInstallmentWithTransaction(
   const member = await assertWorkspaceAppAccess(ctx.userSub, moneyWorkspaceId, "money");
   if (!member) throw new Error("FORBIDDEN");
 
-  return withDbTransaction(async () => {
+  return withMoneyLedger(ctx.workspaceId, async () => {
+    if (!await assertWorkspaceAppAccess(ctx.userSub, moneyWorkspaceId, "money") ||
+        !await assertWorkspaceAppAccess(ctx.userSub, ctx.workspaceId, "money")) throw new Error("FORBIDDEN");
     const installment = await lockPendingInstallment(
       ctx.workspaceId,
       parsed.data.scheduleInstallmentId,
@@ -158,7 +156,6 @@ export async function payLoanInstallmentWithTransaction(
       parsed.data.notes?.trim() || `Loan: ${installment.loanName}`;
     const amountMinor = parsed.data.amountMinor ?? installment.paymentMinor;
 
-    await setWorkspaceRlsConfig(moneyWorkspaceId);
     const tx = await createMoneyTransaction(
       { userSub: ctx.userSub, workspaceId: moneyWorkspaceId },
       {
@@ -180,7 +177,7 @@ export async function payLoanInstallmentWithTransaction(
     );
 
     return { ok: true as const, moneyTransactionId: tx.id };
-  });
+  }, [moneyWorkspaceId]);
 }
 
 /** Used by createLoan past-due auto-pay — one atomic money+status unit. */
@@ -199,13 +196,14 @@ export async function payInstallmentMoneyAtomic(
   const member = await assertWorkspaceAppAccess(ctx.userSub, args.moneyWorkspaceId, "money");
   if (!member) throw new Error("FORBIDDEN");
 
-  return withDbTransaction(async () => {
+  return withMoneyLedger(ctx.workspaceId, async () => {
+    if (!await assertWorkspaceAppAccess(ctx.userSub, args.moneyWorkspaceId, "money") ||
+        !await assertWorkspaceAppAccess(ctx.userSub, ctx.workspaceId, "money")) throw new Error("FORBIDDEN");
     const installment = await lockPendingInstallment(
       ctx.workspaceId,
       args.scheduleInstallmentId,
     );
 
-    await setWorkspaceRlsConfig(args.moneyWorkspaceId);
     const tx = await createMoneyTransaction(
       { userSub: ctx.userSub, workspaceId: args.moneyWorkspaceId },
       {
@@ -227,5 +225,5 @@ export async function payInstallmentMoneyAtomic(
     );
 
     return { moneyTransactionId: tx.id };
-  });
+  }, [args.moneyWorkspaceId]);
 }

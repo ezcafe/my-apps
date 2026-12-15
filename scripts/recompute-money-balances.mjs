@@ -1,96 +1,97 @@
 #!/usr/bin/env node
-/**
- * Reconciles each money_account.balance_minor to the sum of transaction effects only
- * (see lib/money-account-balance.ts for rules). The runtime trigger should already
- * keep balances correct; this script is a maintenance backstop for drift detection.
- *
- * Usage: DATABASE_URL=... node scripts/recompute-money-balances.mjs
- */
-import "dotenv/config";
 import postgres from "postgres";
+import { reconcileMoneyBalances } from "./audit-money-balances.mjs";
 
+const [workspaceId, ...extra] = process.argv.slice(2);
 const url = process.env.DATABASE_URL;
-if (!url) {
-  console.error("DATABASE_URL is not set");
+if (!url || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(workspaceId ?? "") || extra.length) {
+  console.error("Set DATABASE_URL for money_app and pass one authorized workspace UUID.");
   process.exit(1);
 }
 
-/** Keep in sync with sortTransferPairRows in lib/money-account-balance.ts */
-function sortTransferPairRows(rows) {
-  return [...rows].sort((a, b) => {
-    const ta = new Date(a.occurred_at).getTime() - new Date(b.occurred_at).getTime();
-    if (ta !== 0) return ta;
-    const ca = new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
-    if (ca !== 0) return ca;
-    return String(a.id).localeCompare(String(b.id));
-  });
-}
+class AuditError extends Error {}
 
-/** Keep in sync with effectOnAccount in lib/money-account-balance.ts */
-function effectOnAccount(row, orderedPair) {
-  const amt = Number(row.amount_minor);
-  if (row.kind === "expense") return -amt;
-  if (row.kind === "income") return amt;
-  if (!row.transfer_pair_id || !orderedPair || orderedPair.length !== 2) {
-    return -amt;
-  }
-  const idx = orderedPair.findIndex((r) => r.id === row.id);
-  if (idx === 0) return -amt;
-  if (idx === 1) return amt;
-  return -amt;
-}
-
-const sql = postgres(url, { max: 1 });
+let sql;
 try {
-  const txs = await sql`
-    SELECT id, workspace_id, account_id, kind, amount_minor, occurred_at, created_at, transfer_pair_id
-    FROM money_transaction
-  `;
-
-  const byPair = new Map();
-  for (const t of txs) {
-    if (t.kind === "transfer" && t.transfer_pair_id) {
-      const k = `${t.workspace_id}::${t.transfer_pair_id}`;
-      if (!byPair.has(k)) byPair.set(k, []);
-      byPair.get(k).push(t);
-    }
-  }
-
-  const pairOrder = new Map();
-  for (const [k, rows] of byPair) {
-    pairOrder.set(k, rows.length === 2 ? sortTransferPairRows(rows) : null);
-  }
-
-  const totals = new Map();
-  function add(workspaceId, accountId, delta) {
-    const key = `${workspaceId}::${accountId}`;
-    totals.set(key, (totals.get(key) ?? 0) + delta);
-  }
-
-  for (const t of txs) {
-    let ordered = null;
-    if (t.kind === "transfer" && t.transfer_pair_id) {
-      ordered = pairOrder.get(`${t.workspace_id}::${t.transfer_pair_id}`) ?? null;
-    }
-    const e = effectOnAccount(t, ordered);
-    add(t.workspace_id, t.account_id, e);
-  }
-
-  const accounts = await sql`
-    SELECT id, workspace_id FROM money_account
-  `;
-
-  for (const a of accounts) {
-    const key = `${a.workspace_id}::${a.id}`;
-    const sum = totals.get(key) ?? 0;
-    await sql`
-      UPDATE money_account
-      SET balance_minor = ${sum}
-      WHERE id = ${a.id} AND workspace_id = ${a.workspace_id}
+  sql = postgres(url, { max: 1, prepare: false, connect_timeout: 5 });
+  const report = await sql.begin("isolation level repeatable read read only", async (tx) => {
+    const [identity] = await tx`
+      SELECT current_user = 'money_app' AND session_user = 'money_app'
+        AND NOT rolsuper AND NOT rolbypassrls
+        AND NOT pg_has_role(rolname, 'money_cron', 'MEMBER') AS allowed
+      FROM pg_roles WHERE rolname = current_user
     `;
-  }
+    if (!identity?.allowed) throw new AuditError("The audit requires the money_app login with RLS.");
 
-  console.log(`Updated ${accounts.length} account(s) from ${txs.length} transaction(s).`);
+    const [schema] = await tx`
+      SELECT to_regclass('public.investment_fx_quote') IS NOT NULL AS baseline,
+        row_security_active('public.money_account') AND row_security_active('public.money_transaction')
+          AND row_security_active('public.money_transaction_investment')
+          AND row_security_active('public.investment_trade_journal') AS base_rls,
+        (
+          SELECT COUNT(*)::int FROM pg_attribute WHERE NOT attisdropped AND (
+            (attrelid = 'public.money_account'::regclass AND attname = 'opening_balance_minor') OR
+            (attrelid = 'public.money_transaction'::regclass AND attname IN ('balance_applied','transfer_direction'))
+          )
+        ) AS ledger_columns,
+        to_regclass('public.money_balance_adjustment') AS adjustment_table,
+        to_regclass('public.money_create_request') AS requests_table,
+        to_regclass('public.investment_statement_source') AS source_table
+    `;
+    const upgraded = schema.ledger_columns === 3 && schema.adjustment_table && schema.requests_table && schema.source_table;
+    const legacy = schema.ledger_columns === 0 && !schema.adjustment_table && !schema.requests_table && !schema.source_table;
+    if (!schema.baseline || !schema.base_rls || (!upgraded && !legacy)) {
+      throw new AuditError("The ledger schema or RLS setup is incomplete or unsupported.");
+    }
+    if (upgraded) {
+      const [rls] = await tx`
+        SELECT row_security_active('public.money_balance_adjustment')
+          AND row_security_active('public.money_create_request')
+          AND row_security_active('public.investment_statement_source') AS active
+      `;
+      if (!rls.active) throw new AuditError("Ledger RLS is incomplete.");
+    }
+
+    await tx`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
+    const [workspace] = await tx`
+      SELECT id, default_currency FROM public.workspace
+      WHERE id = ${workspaceId} AND id = public.app_current_workspace_id()
+    `;
+    if (!workspace) throw new AuditError("The requested workspace is unavailable.");
+    const accounts = await tx`
+      SELECT id, currency, balance_minor::text,
+        ${upgraded ? tx`opening_balance_minor::text` : tx`NULL::text`} AS opening_balance_minor
+      FROM public.money_account WHERE workspace_id = ${workspace.id} ORDER BY id
+    `;
+    const transactions = await tx`
+      SELECT t.id, t.account_id, t.kind, t.amount_minor::text, t.occurred_at::text, t.transfer_pair_id,
+        ${upgraded ? tx`t.transfer_direction` : tx`NULL::text`} AS transfer_direction,
+        ${upgraded ? tx`t.balance_applied` : tx`NULL::boolean`} AS balance_applied,
+        (link.transaction_id IS NOT NULL OR EXISTS (
+          SELECT 1 FROM public.investment_trade_journal j
+          WHERE j.closed_transaction_id = t.id AND j.workspace_id = t.workspace_id
+        )) AS investment_linked,
+        (link.transaction_id IS NOT NULL AND instrument.id IS NULL) AS investment_link_missing
+      FROM public.money_transaction t
+      LEFT JOIN public.money_transaction_investment link ON link.transaction_id = t.id
+      LEFT JOIN public.investment_instrument instrument
+        ON instrument.id = link.instrument_id AND instrument.workspace_id = t.workspace_id
+      WHERE t.workspace_id = ${workspace.id} ORDER BY t.id
+    `;
+    const adjustments = upgraded ? await tx`
+      SELECT id, account_id, before_minor::text, delta_minor::text, after_minor::text
+      FROM public.money_balance_adjustment WHERE workspace_id = ${workspace.id} ORDER BY id
+    ` : [];
+    return {
+      workspaceId: workspace.id,
+      ...reconcileMoneyBalances({ workspaceCurrency: workspace.default_currency, accounts, transactions, adjustments }),
+    };
+  });
+  console.log(JSON.stringify(report, null, 2));
+  process.exitCode = report.counts.mismatch || report.counts.needs_review || report.findings.length ? 2 : 0;
+} catch (error) {
+  console.error(error instanceof AuditError ? error.message : "Could not audit the workspace. Check database access and migration status.");
+  process.exitCode = 1;
 } finally {
-  await sql.end({ timeout: 10 });
+  await sql?.end({ timeout: 5 });
 }

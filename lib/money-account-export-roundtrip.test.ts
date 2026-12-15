@@ -20,6 +20,8 @@ describe("money account export round-trip systemKey", () => {
         currency: "USD",
         institution: "",
         balanceMinor: 0,
+        openingBalanceMinor: 0,
+        balanceAdjustmentMinor: 0,
         sortOrder: 0,
         archived: false,
         systemKey: "credit",
@@ -39,7 +41,7 @@ describe("money account export round-trip systemKey", () => {
     ]);
     assert.match(csv, /systemKey/);
     assert.match(csv, /sourceId/);
-    assert.match(csv, new RegExp(`Credit Card,credit,USD,,0,0,false,credit,${sourceId}`));
+    assert.match(csv, new RegExp(`Credit Card,credit,USD,,0,0,0,0,false,credit,${sourceId}`));
 
     const parsed = parseMoneyImportCsv(csv, "accounts");
     assert.equal(parsed.ok, true);

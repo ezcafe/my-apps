@@ -3,7 +3,9 @@
 import { MONEY_RECORD_SURFACE, MONEY_RECORD_LIST, MONEY_RECORD_ROW, MONEY_RECORD_HOVER } from "@/lib/money-record-styles";
 
 import { presentClientError, toUserFacingMessage } from "@/lib/user-facing-error";
+import { MoneyAccountsSkeleton } from "@/components/money-settings/money-settings-page-skeleton";
 import { MoneySettingsTransferActions } from "@/components/money-settings/money-settings-transfer-actions";
+import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNotify } from "@/components/notification-provider";
 import { useWorkspaceCurrency } from "@/components/money-workspace-provider";
@@ -28,6 +30,7 @@ import {
   SettingsSection,
 } from "@/components/settings/settings-section";
 import { MONEY_CONTENT_PAGE } from "@/lib/money-content-layout";
+import { moneyBootstrapQueryOptions } from "@/lib/money-query-options";
 
 const ACCOUNT_TYPES = [
   "checking",
@@ -51,32 +54,39 @@ type Account = {
 
 export function MoneySettingsAccountsSection() {
   const notify = useNotify();
-  const { defaultCurrency } = useWorkspaceCurrency();
-  const [accounts, setAccounts] = useState<Account[]>([]);
+  const { workspaceId, defaultCurrency, workspaceReady, needsCurrencySetup } = useWorkspaceCurrency();
+  const { data: bootstrap } = useQuery(moneyBootstrapQueryOptions());
+  const [accountRefresh, setAccountRefresh] = useState<{ workspaceId: string; rows: Account[] }>();
   const [newAccount, setNewAccount] = useState("");
   const [newAccountType, setNewAccountType] =
     useState<(typeof ACCOUNT_TYPES)[number]>("checking");
   const [newAccountBalanceMajor, setNewAccountBalanceMajor] = useState("");
+  const [newBalanceError, setNewBalanceError] = useState<string | undefined>();
   const [bootstrapErr, setBootstrapErr] = useState<string | null>(null);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editType, setEditType] = useState<(typeof ACCOUNT_TYPES)[number]>("checking");
   const [editBalanceMajor, setEditBalanceMajor] = useState("");
+  const [editOpeningBalance, setEditOpeningBalance] = useState<{ minor: number; currency: string } | null>(null);
+  const [editBalanceError, setEditBalanceError] = useState<string | undefined>();
 
   const loadAccounts = useCallback(async () => {
-    const res = await moneyGraphQLRequest<{ moneyAccounts: Account[] }>(
+    if (!workspaceId) return;
+    const { moneyAccounts } = await moneyGraphQLRequest<{ moneyAccounts: Account[] }>(
       MONEY_LIST_ACCOUNTS_QUERY,
     );
-    setAccounts(res.moneyAccounts as Account[]);
-  }, []);
+    setAccountRefresh({ workspaceId, rows: moneyAccounts });
+  }, [workspaceId]);
 
+  const accounts = accountRefresh?.workspaceId === workspaceId ? accountRefresh.rows : bootstrap?.accounts;
   const visibleAccounts = useMemo(
-    () => accounts.filter((a) => !a.archived),
+    () => accounts?.filter((a) => !a.archived) ?? [],
     [accounts],
   );
 
   useEffect(() => {
+    if (!workspaceReady) return;
     let cancelled = false;
     queueMicrotask(() => {
       void (async () => {
@@ -92,13 +102,15 @@ export function MoneySettingsAccountsSection() {
     return () => {
       cancelled = true;
     };
-  }, [loadAccounts]);
+  }, [loadAccounts, workspaceReady]);
 
   function startEdit(a: Account) {
     setEditingId(a.id);
     setEditName(a.name);
     setEditType(a.type as (typeof ACCOUNT_TYPES)[number]);
-    setEditBalanceMajor(minorToMajorInput(a.balanceMinor, defaultCurrency));
+    setEditBalanceMajor(minorToMajorInput(a.balanceMinor, a.currency));
+    setEditOpeningBalance({ minor: a.balanceMinor, currency: a.currency });
+    setEditBalanceError(undefined);
   }
 
   function cancelEdit() {
@@ -107,16 +119,21 @@ export function MoneySettingsAccountsSection() {
 
   async function saveEdit(e: React.FormEvent) {
     e.preventDefault();
-    if (!editingId || !editName.trim()) return;
+    if (!editingId || !editName.trim() || !editOpeningBalance) return;
+    const balanceMinor = parseMajorToMinor(editBalanceMajor, editOpeningBalance.currency);
+    if (balanceMinor === null) {
+      setEditBalanceError("Enter a valid balance.");
+      return;
+    }
     try {
-      const parsedBal = parseMajorToMinor(editBalanceMajor.trim(), defaultCurrency);
-      const balanceMinor = parsedBal ?? 0;
       await moneyGraphQLRequest(MONEY_ACCOUNT_UPDATE_MUTATION, {
         id: editingId,
         input: {
           name: editName.trim(),
           type: editType,
-          balanceMinor,
+          ...(balanceMinor === editOpeningBalance.minor ? {} : {
+            balanceMinor, expectedBalanceMinor: editOpeningBalance.minor,
+          }),
         },
       });
       setEditingId(null);
@@ -153,13 +170,13 @@ export function MoneySettingsAccountsSection() {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!newAccount.trim()) return;
+    if (!workspaceReady || needsCurrencySetup || !newAccount.trim()) return;
+    const balanceMinor = newAccountBalanceMajor.trim() === "" ? 0 : parseMajorToMinor(newAccountBalanceMajor, defaultCurrency);
+    if (balanceMinor === null) {
+      setNewBalanceError("Enter a valid balance.");
+      return;
+    }
     try {
-      const parsedBal = parseMajorToMinor(
-        newAccountBalanceMajor.trim(),
-        defaultCurrency,
-      );
-      const balanceMinor = parsedBal ?? 0;
       await moneyGraphQLRequest(MONEY_ACCOUNT_CREATE_MUTATION, {
         input: {
           name: newAccount.trim(),
@@ -179,6 +196,8 @@ export function MoneySettingsAccountsSection() {
       );
     }
   }
+
+  if (!workspaceReady) return <MoneyAccountsSkeleton />;
 
   return (
     <div className={`${MONEY_CONTENT_PAGE} fx-fade-in`}>
@@ -228,11 +247,15 @@ export function MoneySettingsAccountsSection() {
                           ]}
                         />
                       </Field>
-                      <Field label="Balance">
+                      <Field label="Balance" hint="Change this amount to record an adjustment." error={editBalanceError}>
                         <Input
                           inputMode="decimal"
                           value={editBalanceMajor}
-                          onChange={(e) => setEditBalanceMajor(e.target.value)}
+                          aria-invalid={Boolean(editBalanceError)}
+                          onChange={(e) => {
+                            setEditBalanceMajor(e.target.value);
+                            setEditBalanceError(undefined);
+                          }}
                         />
                       </Field>
                       <div className="flex flex-wrap gap-2">
@@ -251,7 +274,7 @@ export function MoneySettingsAccountsSection() {
                         <p className="mt-0.5 text-sm text-muted">
                           {a.type} · {a.currency} ·{" "}
                           <span className="tabular-nums">
-                            {formatMinor(a.balanceMinor, defaultCurrency)}
+                            {formatMinor(a.balanceMinor, a.currency)}
                           </span>
                         </p>
                       </div>
@@ -303,12 +326,16 @@ export function MoneySettingsAccountsSection() {
                     ]}
                   />
                 </Field>
-                <Field label="Balance" hint="Leave empty for 0.">
+                <Field label="Opening balance" hint="Leave empty for 0." error={newBalanceError}>
                   <Input
                     inputMode="decimal"
                     placeholder={defaultCurrency === "VND" ? "0" : "0.00"}
                     value={newAccountBalanceMajor}
-                    onChange={(e) => setNewAccountBalanceMajor(e.target.value)}
+                    aria-invalid={Boolean(newBalanceError)}
+                    onChange={(e) => {
+                      setNewAccountBalanceMajor(e.target.value);
+                      setNewBalanceError(undefined);
+                    }}
                   />
                 </Field>
                 <Button type="submit" variant="primary" className="self-start">
@@ -339,12 +366,16 @@ export function MoneySettingsAccountsSection() {
                 ]}
               />
             </Field>
-            <Field label="Balance" hint="Leave empty for 0.">
+            <Field label="Opening balance" hint="Leave empty for 0." error={newBalanceError}>
               <Input
                 inputMode="decimal"
                 placeholder={defaultCurrency === "VND" ? "0" : "0.00"}
                 value={newAccountBalanceMajor}
-                onChange={(e) => setNewAccountBalanceMajor(e.target.value)}
+                aria-invalid={Boolean(newBalanceError)}
+                    onChange={(e) => {
+                      setNewAccountBalanceMajor(e.target.value);
+                      setNewBalanceError(undefined);
+                    }}
               />
             </Field>
             <Button type="submit" variant="primary" className="self-start">

@@ -1,5 +1,7 @@
 "use client";
 
+import { moneyCreateInput } from "@/lib/money-create-request-client";
+
 import { cn } from "@/lib/cn";
 import { MONEY_COLD_FORM_EMPTY } from "@/lib/money-cold-path-copy";
 import { presentClientError, queryErrorMessage, toUserFacingMessage } from "@/lib/user-facing-error";
@@ -279,6 +281,7 @@ export function MoneyTransactionForm({
   initialKind,
   initialInstrumentId,
 }: MoneyTransactionFormProps) {
+  const pendingCreate = useRef<{ id: string; bodyKey: string } | null>(null);
   const isRecurrenceMode = mode === "recurrence";
   const { data: session, status } = useSession();
   const userSub = session?.user?.id;
@@ -976,8 +979,9 @@ export function MoneyTransactionForm({
       const created = await moneyGraphQLRequest<{
         moneyTransactionCreate: { id: string };
       }>(MONEY_TRANSACTION_CREATE_MUTATION, {
-        input: body,
+        input: moneyCreateInput(pendingCreate, body, activeWorkspaceId),
       });
+      pendingCreate.current = null;
       const createdId = created.moneyTransactionCreate?.id;
       const viewAction = createdId
         ? {

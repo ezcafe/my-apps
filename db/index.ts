@@ -99,11 +99,12 @@ export const db = new Proxy({} as AppDatabase, {
 export async function withWorkspaceRls<T>(
   workspaceId: string,
   run: (tx: Parameters<Parameters<AppDatabase["transaction"]>[0]>[0]) => Promise<T>,
+  config?: Parameters<AppDatabase["transaction"]>[1],
 ): Promise<T> {
   return getDbInstance().transaction(async (tx) => {
     await tx.execute(sql`SELECT set_config('app.workspace_id', ${workspaceId}, true)`);
     return workspaceDbStorage.run(tx as AppDatabase, () => run(tx));
-  });
+  }, config);
 }
 
 export const runInWorkspace = withWorkspaceRls;
@@ -144,4 +145,16 @@ export async function withDbTransaction<T>(
   return getDbInstance().transaction(async (tx) => {
     return workspaceDbStorage.run(tx as AppDatabase, () => run());
   });
+}
+
+/** Roll back one unit of work inside the current transaction while keeping its RLS scope. */
+export async function withDbSavepoint<T>(run: () => Promise<T>): Promise<T> {
+  const tx = workspaceDbStorage.getStore();
+  if (!tx) throw new Error("A transaction is required for a savepoint");
+  return tx.transaction((savepoint) => workspaceDbStorage.run(savepoint as AppDatabase, run));
+}
+
+/** Clear or restore a scope using the current transaction. */
+export async function restoreWorkspaceRlsConfig(workspaceId: string | null): Promise<void> {
+  await setWorkspaceRlsConfig(workspaceId ?? "");
 }

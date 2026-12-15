@@ -36,6 +36,11 @@ import {
   realizeNetPnl,
   signedPnlToLedger,
 } from "@/lib/investment-realized-pnl";
+import { applyBalanceAfterTransactionDelete, applyBalanceDeltaAfterLock, lockAccountsSorted } from "@/lib/money-account-balance";
+import { withMoneyLedger } from "@/lib/money-ledger";
+import { checkedMinor } from "@/lib/money-minor";
+import { MoneyServiceError } from "@/lib/money-service-error";
+import { deleteJournalLotsForLedgerTransaction } from "@/lib/investment-services/journal-ledger-sync";
 import type { MoneyWorkspaceCtx } from "@/lib/money-services/types";
 
 export type InvestmentActivityRow = {
@@ -502,38 +507,54 @@ async function insertClosedLedger(opts: {
   quantity: string | null;
   signedPnlMinor: number;
   currency: string;
+  ledgerCurrency?: string;
   stopLoss?: string | null;
   takeProfit?: string | null;
 }) {
-  const ledger = signedPnlToLedger(opts.signedPnlMinor);
-  const [tx] = await db
-    .insert(moneyTransaction)
-    .values({
-      workspaceId: opts.workspaceId,
-      accountId: opts.accountId,
-      kind: ledger.kind,
-      amountMinor: ledger.amountMinor,
-      occurredAt: activityDateToOccurredAt(opts.activityDate),
-      notes: opts.notes,
-      categoryId: opts.categoryId,
-      createdBySub: opts.userSub,
-    })
-    .returning();
+  return withMoneyLedger(opts.workspaceId, async ({ tx: ledgerTx, workspaces }) => {
+    const ledger = signedPnlToLedger(checkedMinor(opts.signedPnlMinor));
+    await lockAccountsSorted(ledgerTx, opts.workspaceId, [opts.accountId]);
+    const [account] = await ledgerTx.select({ currency: moneyAccount.currency }).from(moneyAccount).where(and(
+      eq(moneyAccount.workspaceId, opts.workspaceId), eq(moneyAccount.id, opts.accountId),
+    ));
+    const expectedCurrency = opts.ledgerCurrency ?? opts.currency;
+    const defaultCurrency = workspaces.get(opts.workspaceId.toLowerCase())!.defaultCurrency;
+    if (account.currency !== expectedCurrency || (defaultCurrency && account.currency !== defaultCurrency)) {
+      throw new MoneyServiceError("CONFLICT", "MIXED_CURRENCY");
+    }
+    const instrument = await getInvestmentInstrument(opts.workspaceId, opts.instrumentId);
+    if (!instrument) throw new MoneyServiceError("NOT_FOUND", "NOT_FOUND");
+    const [tx] = await db
+      .insert(moneyTransaction)
+      .values({
+        workspaceId: opts.workspaceId,
+        accountId: opts.accountId,
+        kind: ledger.kind,
+        amountMinor: ledger.amountMinor,
+        occurredAt: activityDateToOccurredAt(opts.activityDate),
+        notes: opts.notes,
+        categoryId: opts.categoryId,
+        createdBySub: opts.userSub,
+        balanceApplied: true,
+      })
+      .returning();
 
-  await db.insert(moneyTransactionInvestment).values({
-    transactionId: tx!.id,
-    instrumentId: opts.instrumentId,
-    activityType: opts.activityType,
-    quantity: "0",
-    unitPriceMinor: opts.openPrice
-      ? parseMajorToMinor(opts.openPrice, opts.currency)
-      : null,
-    openPrice: opts.openPrice,
-    stopLoss: opts.stopLoss ?? null,
-    takeProfit: opts.takeProfit ?? null,
+    await db.insert(moneyTransactionInvestment).values({
+      transactionId: tx!.id,
+      instrumentId: opts.instrumentId,
+      activityType: opts.activityType,
+      quantity: "0",
+      unitPriceMinor: opts.openPrice
+        ? parseMajorToMinor(opts.openPrice, opts.currency)
+        : null,
+      openPrice: opts.openPrice,
+      stopLoss: opts.stopLoss ?? null,
+      takeProfit: opts.takeProfit ?? null,
+    });
+
+    await applyBalanceDeltaAfterLock(ledgerTx, opts.workspaceId, opts.accountId, opts.signedPnlMinor);
+    return tx!.id;
   });
-
-  return tx!.id;
 }
 
 async function workspaceDefaultCurrency(workspaceId: string): Promise<string> {
@@ -596,66 +617,80 @@ export async function closeInvestmentActivity(
     workspaceCurrency,
     input.fxRate,
   );
-  const { netMinor: net } = realizeNetPnl({
-    side: row.activityType,
-    lots,
-    contractSize: instrument.contractSize,
-    openPrice: open,
-    closePrice: close,
-    closeFeeMinor: feeMinor,
-    openCommissionMinor: row.commissionMinor,
-    priceCurrency,
-    workspaceCurrency,
-    fxRate,
-  });
-  const activityDate = input.activityDate ?? occurredAtToActivityDate(new Date());
-  const ledgerPrefill = instrumentLedgerPrefill(
-    {
-      moneyAccountId: instrument.moneyAccountId,
-      incomeCategoryId: instrument.incomeCategoryId,
-      expenseCategoryId: instrument.expenseCategoryId,
-    },
-    net,
-  );
-  const accountId =
-    input.moneyAccountId ?? ledgerPrefill.accountId ?? row.moneyAccountId;
-  const categoryId =
-    input.categoryId ?? ledgerPrefill.categoryId ?? row.categoryId ?? null;
-
-  const txId = await insertClosedLedger({
-    workspaceId,
-    userSub,
-    accountId,
-    categoryId,
-    notes: input.notes !== undefined ? input.notes : row.notes,
-    activityDate,
-    instrumentId: row.instrumentId,
-    activityType: row.activityType,
-    openPrice: row.openPrice,
-    quantity: "0",
-    signedPnlMinor: net,
-    stopLoss: row.stopLoss,
-    takeProfit: row.takeProfit,
-    currency: instrument.currency,
-  });
-
-  await db
-    .update(investmentTradeJournal)
-    .set({
-      status: "closed",
-      closePrice: input.closePrice.trim(),
+  return withMoneyLedger(workspaceId, async ({ tx }) => {
+    const [locked] = await tx.select().from(investmentTradeJournal)
+      .where(and(eq(investmentTradeJournal.workspaceId, workspaceId), eq(investmentTradeJournal.id, input.id))).for("update");
+    if (!locked) throw new MoneyServiceError("NOT_FOUND", "NOT_FOUND");
+    if (locked.status !== "open" || locked.updatedAt.getTime() !== row.updatedAt.getTime()) {
+      throw new Error("CONFLICT: Activity changed. Reload before closing.");
+    }
+    const freshInstrument = await getInvestmentInstrument(workspaceId, row.instrumentId);
+    if (!freshInstrument || freshInstrument.currency !== instrument.currency ||
+        freshInstrument.contractSize !== instrument.contractSize || workspaceCurrency !== await workspaceDefaultCurrency(workspaceId)) {
+      throw new MoneyServiceError("CONFLICT", "MIXED_CURRENCY");
+    }
+    const { netMinor: net } = realizeNetPnl({
+      side: row.activityType,
+      lots,
+      contractSize: instrument.contractSize,
+      openPrice: open,
+      closePrice: close,
       closeFeeMinor: feeMinor,
-      closedAt: activityDateToOccurredAt(activityDate),
-      realizedPnlMinor: net,
-      closedTransactionId: txId,
-      notes: input.notes !== undefined ? input.notes : row.notes,
-      updatedAt: new Date(),
-    })
-    .where(eq(investmentTradeJournal.id, row.id));
+      openCommissionMinor: row.commissionMinor,
+      priceCurrency,
+      workspaceCurrency,
+      fxRate,
+    });
+    const activityDate = input.activityDate ?? occurredAtToActivityDate(new Date());
+    const ledgerPrefill = instrumentLedgerPrefill(
+      {
+        moneyAccountId: instrument.moneyAccountId,
+        incomeCategoryId: instrument.incomeCategoryId,
+        expenseCategoryId: instrument.expenseCategoryId,
+      },
+      net,
+    );
+    const accountId =
+      input.moneyAccountId ?? ledgerPrefill.accountId ?? row.moneyAccountId;
+    const categoryId =
+      input.categoryId ?? ledgerPrefill.categoryId ?? row.categoryId ?? null;
 
-  const updated = await getInvestmentActivity(workspaceId, row.id);
-  if (!updated) throw new Error("NOT_FOUND");
-  return updated;
+    const txId = await insertClosedLedger({
+      workspaceId,
+      userSub,
+      accountId,
+      categoryId,
+      notes: input.notes !== undefined ? input.notes : row.notes,
+      activityDate,
+      instrumentId: row.instrumentId,
+      activityType: row.activityType,
+      openPrice: row.openPrice,
+      quantity: "0",
+      signedPnlMinor: net,
+      stopLoss: row.stopLoss,
+      takeProfit: row.takeProfit,
+      currency: instrument.currency,
+      ledgerCurrency: workspaceCurrency,
+    });
+
+    await db
+      .update(investmentTradeJournal)
+      .set({
+        status: "closed",
+        closePrice: input.closePrice.trim(),
+        closeFeeMinor: feeMinor,
+        closedAt: activityDateToOccurredAt(activityDate),
+        realizedPnlMinor: net,
+        closedTransactionId: txId,
+        notes: input.notes !== undefined ? input.notes : row.notes,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(investmentTradeJournal.id, row.id), eq(investmentTradeJournal.workspaceId, workspaceId)));
+
+    const updated = await getInvestmentActivity(workspaceId, row.id);
+    if (!updated) throw new Error("NOT_FOUND");
+    return updated;
+  });
 }
 
 export async function createRealizedInvestmentActivity(
@@ -663,81 +698,84 @@ export async function createRealizedInvestmentActivity(
   userSub: string,
   input: z.infer<typeof investmentActivityRealizeSchema>,
 ) {
-  const instrument = await getInvestmentInstrument(
-    workspaceId,
-    input.instrumentId,
-  );
-  if (!instrument) throw new Error("NOT_FOUND");
-
-  const accountId = await resolveInvestmentCashAccountId(
-    workspaceId,
-    input.instrumentId,
-    input.moneyAccountId,
-  );
-
-  const side = input.type;
-  const lots = parseQuantity(input.quantity);
-  const open = parsePriceMajor(input.openPrice);
-  const close = parsePriceMajor(input.closePrice);
-  if (open == null || close == null) throw new Error("Invalid prices");
-
-  const feeMinor = input.feeMinor ?? 0;
-  const priceCurrency = input.priceCurrency;
-  const workspaceCurrency = await workspaceDefaultCurrency(workspaceId);
-  const { netMinor: net } = realizeNetPnl({
-    side,
-    lots,
-    contractSize: instrument.contractSize,
-    openPrice: open,
-    closePrice: close,
-    closeFeeMinor: feeMinor,
-    openCommissionMinor: 0,
-    priceCurrency,
-    workspaceCurrency,
-    fxRate: input.fxRate,
-  });
-
-  const txId = await insertClosedLedger({
-    workspaceId,
-    userSub,
-    accountId,
-    categoryId: input.categoryId ?? null,
-    notes: input.notes ?? null,
-    activityDate: input.activityDate,
-    instrumentId: input.instrumentId,
-    activityType: side,
-    openPrice: input.openPrice.trim(),
-    quantity: "0",
-    signedPnlMinor: net,
-    currency: priceCurrency,
-  });
-
-  const [row] = await db
-    .insert(investmentTradeJournal)
-    .values({
+  return withMoneyLedger(workspaceId, async () => {
+    const instrument = await getInvestmentInstrument(
       workspaceId,
-      instrumentId: input.instrumentId,
-      moneyAccountId: accountId,
-      categoryId: input.categoryId ?? null,
-      activityType: side,
-      quantity: input.quantity.trim(),
-      openPrice: input.openPrice.trim(),
-      closePrice: input.closePrice.trim(),
-      commissionMinor: 0,
-      closeFeeMinor: feeMinor,
-      activityDate: input.activityDate,
-      notes: input.notes ?? null,
-      status: "closed",
-      closedAt: activityDateToOccurredAt(input.activityDate),
-      realizedPnlMinor: net,
-      closedTransactionId: txId,
-      createdBySub: userSub,
-    })
-    .returning({ id: investmentTradeJournal.id });
+      input.instrumentId,
+    );
+    if (!instrument) throw new Error("NOT_FOUND");
 
-  const created = await getInvestmentActivity(workspaceId, row!.id);
-  if (!created) throw new Error("NOT_FOUND");
-  return created;
+    const accountId = await resolveInvestmentCashAccountId(
+      workspaceId,
+      input.instrumentId,
+      input.moneyAccountId,
+    );
+
+    const side = input.type;
+    const lots = parseQuantity(input.quantity);
+    const open = parsePriceMajor(input.openPrice);
+    const close = parsePriceMajor(input.closePrice);
+    if (open == null || close == null) throw new Error("Invalid prices");
+
+    const feeMinor = input.feeMinor ?? 0;
+    const priceCurrency = input.priceCurrency;
+    const workspaceCurrency = await workspaceDefaultCurrency(workspaceId);
+    const { netMinor: net } = realizeNetPnl({
+      side,
+      lots,
+      contractSize: instrument.contractSize,
+      openPrice: open,
+      closePrice: close,
+      closeFeeMinor: feeMinor,
+      openCommissionMinor: 0,
+      priceCurrency,
+      workspaceCurrency,
+      fxRate: input.fxRate,
+    });
+
+    const txId = await insertClosedLedger({
+      workspaceId,
+      userSub,
+      accountId,
+      categoryId: input.categoryId ?? null,
+      notes: input.notes ?? null,
+      activityDate: input.activityDate,
+      instrumentId: input.instrumentId,
+      activityType: side,
+      openPrice: input.openPrice.trim(),
+      quantity: "0",
+      signedPnlMinor: net,
+      currency: priceCurrency,
+      ledgerCurrency: workspaceCurrency,
+    });
+
+    const [row] = await db
+      .insert(investmentTradeJournal)
+      .values({
+        workspaceId,
+        instrumentId: input.instrumentId,
+        moneyAccountId: accountId,
+        categoryId: input.categoryId ?? null,
+        activityType: side,
+        quantity: input.quantity.trim(),
+        openPrice: input.openPrice.trim(),
+        closePrice: input.closePrice.trim(),
+        commissionMinor: 0,
+        closeFeeMinor: feeMinor,
+        activityDate: input.activityDate,
+        notes: input.notes ?? null,
+        status: "closed",
+        closedAt: activityDateToOccurredAt(input.activityDate),
+        realizedPnlMinor: net,
+        closedTransactionId: txId,
+        createdBySub: userSub,
+      })
+      .returning({ id: investmentTradeJournal.id });
+
+    const created = await getInvestmentActivity(workspaceId, row!.id);
+    if (!created) throw new Error("NOT_FOUND");
+    return created;
+  });
 }
 
 export async function createInvestmentCashMove(
@@ -745,41 +783,43 @@ export async function createInvestmentCashMove(
   userSub: string,
   input: z.infer<typeof investmentActivityCashMoveSchema>,
 ) {
-  const instrument = await getInvestmentInstrument(
-    workspaceId,
-    input.instrumentId,
-  );
-  if (!instrument) throw new Error("NOT_FOUND");
+  return withMoneyLedger(workspaceId, async () => {
+    const instrument = await getInvestmentInstrument(
+      workspaceId,
+      input.instrumentId,
+    );
+    if (!instrument) throw new Error("NOT_FOUND");
 
-  const accountId = await resolveInvestmentCashAccountId(
-    workspaceId,
-    input.instrumentId,
-    input.moneyAccountId,
-  );
+    const accountId = await resolveInvestmentCashAccountId(
+      workspaceId,
+      input.instrumentId,
+      input.moneyAccountId,
+    );
 
-  const signed = cashMoveSignedMinor(
-    input.type,
-    input.amountMinor,
-    input.feeMinor ?? 0,
-  );
-  const txId = await insertClosedLedger({
-    workspaceId,
-    userSub,
-    accountId,
-    categoryId: input.categoryId ?? null,
-    notes: input.notes ?? null,
-    activityDate: input.activityDate,
-    instrumentId: input.instrumentId,
-    activityType: input.type,
-    openPrice: null,
-    quantity: "0",
-    signedPnlMinor: signed,
-    currency: instrument.currency,
+    const signed = cashMoveSignedMinor(
+      input.type,
+      input.amountMinor,
+      input.feeMinor ?? 0,
+    );
+    const txId = await insertClosedLedger({
+      workspaceId,
+      userSub,
+      accountId,
+      categoryId: input.categoryId ?? null,
+      notes: input.notes ?? null,
+      activityDate: input.activityDate,
+      instrumentId: input.instrumentId,
+      activityType: input.type,
+      openPrice: null,
+      quantity: "0",
+      signedPnlMinor: signed,
+      currency: instrument.currency,
+    });
+
+    const row = await getInvestmentActivity(workspaceId, txId);
+    if (!row) throw new Error("NOT_FOUND");
+    return row;
   });
-
-  const row = await getInvestmentActivity(workspaceId, txId);
-  if (!row) throw new Error("NOT_FOUND");
-  return row;
 }
 
 export async function updateInvestmentActivity(
@@ -787,84 +827,86 @@ export async function updateInvestmentActivity(
   id: string,
   input: z.infer<typeof investmentActivityUpdateSchema>,
 ) {
-  const existing = await getInvestmentActivity(workspaceId, id);
-  if (!existing) throw new Error("NOT_FOUND");
-  if (existing.status !== "open") {
-    throw new Error("Only open activities can be updated");
-  }
+  return withMoneyLedger(workspaceId, async () => {
+    const existing = await getInvestmentActivity(workspaceId, id);
+    if (!existing) throw new Error("NOT_FOUND");
+    if (existing.status !== "open") {
+      throw new Error("Only open activities can be updated");
+    }
 
-  if (input.instrumentId) {
-    const instrument = await getInvestmentInstrument(
-      workspaceId,
-      input.instrumentId,
-    );
-    if (!instrument) throw new Error("NOT_FOUND");
-  }
+    if (input.instrumentId) {
+      const instrument = await getInvestmentInstrument(
+        workspaceId,
+        input.instrumentId,
+      );
+      if (!instrument) throw new Error("NOT_FOUND");
+    }
 
-  await db
-    .update(investmentTradeJournal)
-    .set({
-      ...(input.instrumentId !== undefined
-        ? { instrumentId: input.instrumentId }
-        : {}),
-      ...(input.type !== undefined ? { activityType: input.type } : {}),
-      ...(input.quantity !== undefined && input.quantity
-        ? { quantity: input.quantity }
-        : {}),
-      ...(input.openPrice !== undefined && input.openPrice
-        ? { openPrice: input.openPrice.trim() }
-        : {}),
-      ...(input.stopLoss !== undefined
-        ? { stopLoss: input.stopLoss?.trim() || null }
-        : {}),
-      ...(input.takeProfit !== undefined
-        ? { takeProfit: input.takeProfit?.trim() || null }
-        : {}),
-      ...(input.amountMinor != null ? { commissionMinor: input.amountMinor } : {}),
-      ...(input.notes !== undefined ? { notes: input.notes ?? null } : {}),
-      ...(input.activityDate !== undefined
-        ? { activityDate: input.activityDate }
-        : {}),
-      ...(input.moneyAccountId !== undefined && input.moneyAccountId
-        ? { moneyAccountId: input.moneyAccountId }
-        : {}),
-      updatedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(investmentTradeJournal.id, id),
-        eq(investmentTradeJournal.workspaceId, workspaceId),
-      ),
-    );
+    await db
+      .update(investmentTradeJournal)
+      .set({
+        ...(input.instrumentId !== undefined
+          ? { instrumentId: input.instrumentId }
+          : {}),
+        ...(input.type !== undefined ? { activityType: input.type } : {}),
+        ...(input.quantity !== undefined && input.quantity
+          ? { quantity: input.quantity }
+          : {}),
+        ...(input.openPrice !== undefined && input.openPrice
+          ? { openPrice: input.openPrice.trim() }
+          : {}),
+        ...(input.stopLoss !== undefined
+          ? { stopLoss: input.stopLoss?.trim() || null }
+          : {}),
+        ...(input.takeProfit !== undefined
+          ? { takeProfit: input.takeProfit?.trim() || null }
+          : {}),
+        ...(input.amountMinor != null ? { commissionMinor: input.amountMinor } : {}),
+        ...(input.notes !== undefined ? { notes: input.notes ?? null } : {}),
+        ...(input.activityDate !== undefined
+          ? { activityDate: input.activityDate }
+          : {}),
+        ...(input.moneyAccountId !== undefined && input.moneyAccountId
+          ? { moneyAccountId: input.moneyAccountId }
+          : {}),
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(investmentTradeJournal.id, id),
+          eq(investmentTradeJournal.workspaceId, workspaceId),
+        ),
+      );
 
-  const updated = await getInvestmentActivity(workspaceId, id);
-  if (!updated) throw new Error("NOT_FOUND");
-  return updated;
+    const updated = await getInvestmentActivity(workspaceId, id);
+    if (!updated) throw new Error("NOT_FOUND");
+    return updated;
+  });
 }
 
 export async function deleteInvestmentActivity(
   workspaceId: string,
   id: string,
 ): Promise<void> {
-  const journalDeleted = await db
-    .delete(investmentTradeJournal)
-    .where(
-      and(
-        eq(investmentTradeJournal.id, id),
-        eq(investmentTradeJournal.workspaceId, workspaceId),
-        eq(investmentTradeJournal.status, "open"),
-      ),
-    )
-    .returning({ id: investmentTradeJournal.id });
-  if (journalDeleted.length) return;
-
-  const deleted = await db
-    .delete(moneyTransaction)
-    .where(
-      and(eq(moneyTransaction.id, id), eq(moneyTransaction.workspaceId, workspaceId)),
-    )
-    .returning({ id: moneyTransaction.id });
-  if (!deleted.length) throw new Error("NOT_FOUND");
+  await withMoneyLedger(workspaceId, async ({ tx }) => {
+    const journalWhere = and(eq(investmentTradeJournal.id, id), eq(investmentTradeJournal.workspaceId, workspaceId));
+    const [journal] = await tx.select().from(investmentTradeJournal).where(journalWhere).for("update");
+    if (journal?.status === "open") {
+      await tx.delete(investmentTradeJournal).where(journalWhere);
+      return;
+    }
+    const [entry] = await tx.select({ money: moneyTransaction }).from(moneyTransaction)
+      .innerJoin(moneyTransactionInvestment, eq(moneyTransaction.id, moneyTransactionInvestment.transactionId))
+      .innerJoin(investmentInstrument, and(
+        eq(investmentInstrument.id, moneyTransactionInvestment.instrumentId),
+        eq(investmentInstrument.workspaceId, workspaceId),
+      )).where(and(eq(moneyTransaction.id, journal?.closedTransactionId ?? id), eq(moneyTransaction.workspaceId, workspaceId)))
+      .for("update", { of: moneyTransaction });
+    if (!entry) throw new MoneyServiceError("NOT_FOUND", "NOT_FOUND");
+    if (entry.money.balanceApplied !== true) throw new MoneyServiceError("CONFLICT", "UNKNOWN_INVESTMENT_EFFECT");
+    await deleteJournalLotsForLedgerTransaction(tx, workspaceId, entry.money.id);
+    await applyBalanceAfterTransactionDelete(tx, workspaceId, entry.money);
+  });
 }
 
 /** Open journal lots for portfolio math, plus a flattening close on the close date. */

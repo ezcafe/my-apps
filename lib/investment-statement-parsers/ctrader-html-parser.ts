@@ -1,3 +1,5 @@
+import { checkedMinor } from "@/lib/money-minor";
+import { MoneyServiceError } from "@/lib/money-service-error";
 import type {
   NormalizedCashMoveRow,
   NormalizedPositionRow,
@@ -24,6 +26,18 @@ function extractTagContents(html: string, tag: string): string[] {
   return matches;
 }
 
+function parseRowTime(raw: string) {
+  if (!/^(?:\d{1,2}\/\d{1,2}\/\d{4}|\d{4}-\d{2}-\d{2})(?:[T ]\d{1,2}:\d{2}:\d{2}(?:\.\d+)?Z?)?$/.test(raw)) {
+    throw new MoneyServiceError("BAD_REQUEST", "INVALID_INPUT");
+  }
+  const parsed = parseStatementDateTime(raw);
+  const instant = new Date(parsed.iso);
+  if (!Number.isFinite(instant.getTime()) || instant.toISOString().slice(0, 10) !== parsed.activityDate) {
+    throw new MoneyServiceError("BAD_REQUEST", "INVALID_INPUT");
+  }
+  return parsed;
+}
+
 export function parseCTraderHtmlStatement(html: string): StatementParseResult {
   const warnings: string[] = [];
   const errors: string[] = [];
@@ -48,7 +62,11 @@ export function parseCTraderHtmlStatement(html: string): StatementParseResult {
     /<div class="company-name-style"[^>]*>([\s\S]*?)<\/div>/i,
   );
   if (companyMatch) {
-    accountInfo.brokerOrPlatform = cleanText(companyMatch[1] ?? "cTrader");
+    const name = cleanText(companyMatch[1] ?? "");
+    if (name) {
+      accountInfo.brokerOrPlatform = name;
+      accountInfo.reportedBroker = true;
+    }
   }
 
   const dateRangeMatch = html.match(
@@ -127,15 +145,15 @@ export function parseCTraderHtmlStatement(html: string): StatementParseResult {
         const grossPnl = rowMap["gross usd"] ?? rowMap[`gross ${currency.toLowerCase()}`] ?? "0";
         const netPnl = rowMap["net usd"] ?? rowMap[`net ${currency.toLowerCase()}`] ?? "0";
 
-        if (!symbol || !id) continue;
+        if (!symbol) continue;
 
-        const openParsed = parseStatementDateTime(openTimeRaw);
-        const closeParsed = parseStatementDateTime(closeTimeRaw);
+        const openParsed = parseRowTime(openTimeRaw);
+        const closeParsed = parseRowTime(closeTimeRaw);
         const kind = inferInstrumentKind(symbol);
         const side: "buy" | "sell" = openDirection.includes("SELL") ? "sell" : "buy";
 
         closedTrades.push({
-          externalId: id,
+          externalId: id || undefined,
           symbol,
           kind,
           side,
@@ -190,14 +208,14 @@ export function parseCTraderHtmlStatement(html: string): StatementParseResult {
         const swap = rowMap["swap"] ?? "0";
         const commissions = rowMap["commissions"] ?? "0";
 
-        if (!symbol || !id || cellTexts.join(" ").includes("- No Positions -")) continue;
+        if (!symbol || cellTexts.join(" ").includes("- No Positions -")) continue;
 
-        const createdParsed = parseStatementDateTime(createdRaw);
+        const createdParsed = parseRowTime(createdRaw);
         const kind = inferInstrumentKind(symbol);
         const side: "buy" | "sell" = direction.includes("SELL") ? "sell" : "buy";
 
         openPositions.push({
-          externalId: id,
+          externalId: id || undefined,
           symbol,
           kind,
           side,
@@ -248,7 +266,7 @@ export function parseCTraderHtmlStatement(html: string): StatementParseResult {
 
         if (!id && !timeRaw) continue;
 
-        const timeParsed = parseStatementDateTime(timeRaw);
+        const timeParsed = parseRowTime(timeRaw);
         let moveType: "deposit" | "withdraw" | "fee" | "interest" | "other" = "other";
         if (typeRaw.includes("deposit")) moveType = "deposit";
         else if (typeRaw.includes("withdraw")) moveType = "withdraw";
@@ -268,14 +286,14 @@ export function parseCTraderHtmlStatement(html: string): StatementParseResult {
     }
   }
 
-  let totalNetPnlMinor = 0;
-  let totalCommissionsMinor = 0;
-  let totalSwapMinor = 0;
+  let totalNetPnlMinor = BigInt(0);
+  let totalCommissionsMinor = BigInt(0);
+  let totalSwapMinor = BigInt(0);
 
   for (const t of closedTrades) {
-    totalNetPnlMinor += t.netPnlMinor;
-    totalCommissionsMinor += t.commissionMinor;
-    totalSwapMinor += t.swapMinor;
+    totalNetPnlMinor += BigInt(t.netPnlMinor);
+    totalCommissionsMinor += BigInt(t.commissionMinor);
+    totalSwapMinor += BigInt(t.swapMinor);
   }
 
   return {
@@ -291,9 +309,9 @@ export function parseCTraderHtmlStatement(html: string): StatementParseResult {
       totalTrades: closedTrades.length,
       totalPositions: openPositions.length,
       totalCashMoves: cashMoves.length,
-      totalNetPnlMinor,
-      totalCommissionsMinor,
-      totalSwapMinor,
+      totalNetPnlMinor: checkedMinor(totalNetPnlMinor),
+      totalCommissionsMinor: checkedMinor(totalCommissionsMinor),
+      totalSwapMinor: checkedMinor(totalSwapMinor),
       currency,
     },
   };

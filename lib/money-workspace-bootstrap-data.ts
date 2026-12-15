@@ -24,10 +24,7 @@ export type MoneyWorkspaceCoreData = {
 };
 
 /** Accounts / categories / merchants / tags matching individual money API GET shapes. */
-export async function fetchMoneyLookups(
-  workspaceId: string,
-  workspaceCurrency: string,
-) {
+export async function fetchMoneyLookups(workspaceId: string) {
   const since = new Date(Date.now() - USAGE_WINDOW_MS);
 
   const [accountRows, categoryRows, tagRows] = await Promise.all([
@@ -79,7 +76,6 @@ export async function fetchMoneyLookups(
   return {
     accounts: accountRows.map((r) => ({
       ...r,
-      currency: workspaceCurrency,
       createdAt: r.createdAt.toISOString(),
     })),
     categories: categoryRows.map((r) => ({

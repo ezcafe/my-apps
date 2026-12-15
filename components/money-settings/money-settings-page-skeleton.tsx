@@ -36,10 +36,10 @@ function TransferActions() {
   );
 }
 
-function FormField({ hint = false, chipWidths }: { hint?: boolean; chipWidths?: string[] }) {
+function FormField({ hint = false, chipWidths, wideLabel = false }: { hint?: boolean; chipWidths?: string[]; wideLabel?: boolean }) {
   return (
     <div className="grid gap-2">
-      <Skeleton className="h-5 w-24 rounded-[var(--radius-sm)]" />
+      <Skeleton className={cn("h-5 rounded-[var(--radius-sm)]", wideLabel ? "w-32" : "w-24")} />
       {chipWidths
         ? <MoneyQuickPickGroupSkeleton compact widths={chipWidths} />
         : <Skeleton className="h-[3.125rem] w-full rounded-[var(--radius-md)]" />}
@@ -60,7 +60,7 @@ export function MoneyAccountsSkeleton() {
         <div className="flex max-w-xl flex-col gap-3">
           <FormField />
           <FormField chipWidths={["w-24", "w-24", "w-24", "w-24", "w-24"]} />
-          <FormField hint />
+          <FormField hint wideLabel />
           <Submit />
         </div>
       </Section>

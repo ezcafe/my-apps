@@ -1,5 +1,7 @@
 "use client";
 
+import { useWorkspaceCurrency } from "@/components/money-workspace-provider";
+
 import { jsonWithIdempotencyHeaders } from "@/lib/idempotency-client";
 import { toUserFacingMessage } from "@/lib/user-facing-error";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -513,6 +515,7 @@ export function MoneyCsvImportWizard({
 }: {
   initialKind?: MoneyImportKind;
 }) {
+  const { defaultCurrency } = useWorkspaceCurrency();
   const notify = useNotify();
   const [kind, setKind] = useState<MoneyImportKind | null>(initialKind ?? null);
   const [step, setStep] = useState<WizardStep>(() => (initialKind ? "upload" : "type"));
@@ -786,6 +789,7 @@ export function MoneyCsvImportWizard({
       valuePicksByField,
       { accounts, merchants, categories, tags },
       {},
+      defaultCurrency,
     );
     setPreview({ rows, errors });
     setStep("review");
@@ -824,6 +828,7 @@ export function MoneyCsvImportWizard({
         valuePicksByField,
         fkCtx,
         createdMaps,
+        defaultCurrency,
       );
       if (rows.length === 0) {
         notify.error("Nothing valid to import after resolving new rows.");

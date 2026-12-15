@@ -98,6 +98,8 @@ export function moneyImportFieldDefs(kind: MoneyImportKind): MoneyImportFieldDef
           valueKind: "money_minor",
           allowMajorUnit: true,
         },
+        { key: "openingBalanceMinor", label: "Opening balance (minor units)", required: false, valueKind: "money_minor" },
+        { key: "balanceAdjustmentMinor", label: "Total balance adjustments (minor units)", required: false, valueKind: "money_minor" },
         { key: "sortOrder", label: "Sort order", required: false, valueKind: "int" },
         { key: "archived", label: "Archived", required: false, valueKind: "bool" },
         {
@@ -256,7 +258,7 @@ export function moneyImportFieldDefs(kind: MoneyImportKind): MoneyImportFieldDef
           label: "Template kind",
           required: true,
           valueKind: "enum",
-          enumValues: TX_KINDS,
+          enumValues: CATEGORY_KINDS,
         },
         {
           key: "templateAmountMinor",
@@ -304,6 +306,9 @@ export function moneyImportFieldDefs(kind: MoneyImportKind): MoneyImportFieldDef
       ];
     case "transactions":
       return [
+        { key: "transferGroupId", label: "Transfer group ID", required: false, valueKind: "text" },
+        { key: "transferDirection", label: "Transfer direction", required: false, valueKind: "enum", enumValues: ["out", "in"] },
+        { key: "excludeFromAnalyticsAndBudget", label: "Exclude from reports", required: false, valueKind: "bool" },
         {
           key: "accountId",
           label: "Account",

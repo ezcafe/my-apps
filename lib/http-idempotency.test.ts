@@ -185,9 +185,11 @@ describe("idempotency integrity always-on (mocked ALS/tx + wiring)", () => {
       /completeIdempotencyClaim/,
     );
 
-    // Investment: complete inside withInvestmentWorkspaceRls
-    const invRls = inv.indexOf("withInvestmentWorkspaceRls(ctx, async () => {");
+    // Investment: validate the active claim and complete it under the workspace lock
+    const invRls = inv.indexOf("withMoneyLedger(ctx.workspaceId, async () => {");
     assert.ok(invRls >= 0);
+    const invClaimLock = inv.indexOf("await lockActiveIdempotencyClaim", invRls);
+    assert.ok(invClaimLock > invRls && inv.indexOf("await commitInvestmentStatement", invRls) > invClaimLock);
     assert.match(
       inv.slice(invRls, invRls + 700),
       /completeIdempotencyClaim/,

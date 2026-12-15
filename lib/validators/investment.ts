@@ -192,17 +192,65 @@ export const investmentPortfolioSeriesSchema = z.object({
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 });
 
-/**
- * Investment statement import commit body.
- * Validates shape before Idempotency-Key claim (same order as money import).
- * Nested row arrays stay loosely typed; service code owns row-level rules.
- */
+export const statementPlatformSchema = z.enum(["ctrader", "metatrader", "binance", "generic"]);
+export const statementSourceSchema = z.object({
+  brokerOrPlatform: z.string().trim().min(1).max(256),
+  accountNumber: z.string().trim().min(1).max(256),
+}).strict();
+
+const statementId = z.string().trim().min(1).max(256);
+const statementTime = z.string().datetime({ offset: true });
+const statementDay = z.iso.date();
+const statementCurrency = z.string().regex(/^[A-Z]{3}$/);
+const statementDecimal = z.string().regex(/^-?[0-9]{1,16}(?:\.[0-9]{1,8})?$/);
+const statementNotes = z.string().max(2000).nullable().optional();
+const statementTradeFields = {
+  externalId: statementId.optional(),
+  symbol: z.string().trim().min(1).max(32),
+  kind: investmentInstrumentKindSchema,
+  side: z.enum(["buy", "sell"]),
+  openTime: statementTime,
+  activityDate: statementDay,
+  quantity: statementDecimal,
+  openPrice: statementDecimal,
+  stopLoss: statementDecimal.nullable().optional(),
+  takeProfit: statementDecimal.nullable().optional(),
+  commissionMinor: z.number().int(),
+  swapMinor: z.number().int(),
+  currency: statementCurrency,
+  notes: statementNotes,
+};
+export const statementTradeSchema = z.object({
+  ...statementTradeFields,
+  closeTime: statementTime,
+  closePrice: statementDecimal,
+  grossPnlMinor: z.number().int(),
+  netPnlMinor: z.number().int(),
+}).strict();
+export const statementPositionSchema = z.object(statementTradeFields).strict();
+export const statementCashMoveSchema = z.object({
+  externalId: statementId.optional(),
+  time: statementTime,
+  activityDate: statementDay,
+  type: z.enum(["deposit", "withdraw", "fee", "interest", "other"]),
+  amountMinor: z.number().int(),
+  currency: statementCurrency,
+  notes: statementNotes,
+}).strict();
+
 export const investmentImportCommitBodySchema = z.object({
+  platform: statementPlatformSchema.optional(),
+  source: statementSourceSchema.optional(),
+  content: z.string().min(1).optional(),
   moneyAccountId: z.string().uuid().optional(),
   autoCreateMissingInstruments: z.boolean().optional(),
   skipDuplicates: z.boolean().optional(),
-  trades: z.array(z.record(z.string(), z.unknown())).optional(),
-  positions: z.array(z.record(z.string(), z.unknown())).optional(),
-  cashMoves: z.array(z.record(z.string(), z.unknown())).optional(),
-  excludedExternalIds: z.array(z.string()).optional(),
-});
+  trades: z.array(statementTradeSchema).max(10000).optional(),
+  positions: z.array(statementPositionSchema).max(10000).optional(),
+  cashMoves: z.array(statementCashMoveSchema).max(10000).optional(),
+  excludedRows: z.array(z.object({
+    type: z.enum(["trade", "position", "cash"]), externalId: statementId,
+  }).strict()).max(10000).optional(),
+  excludedExternalIds: z.array(statementId).max(10000).optional(),
+}).strict().refine((input) => (input.trades?.length ?? 0) + (input.positions?.length ?? 0) + (input.cashMoves?.length ?? 0) <= 10000,
+  "Statement contains too many rows");

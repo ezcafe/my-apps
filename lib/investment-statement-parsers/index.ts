@@ -19,7 +19,9 @@ export function detectStatementPlatformAndFormat(
   const trimmed = content.trim();
   const isHtml = /<!DOCTYPE|<html|<table/i.test(trimmed);
 
-  if (preferredPlatform === "ctrader") {
+  if (isHtml && isCTraderHtml(trimmed)) return parseCTraderHtmlStatement(trimmed);
+
+  if (preferredPlatform === "ctrader" && isHtml && !isMetaTraderHtml(trimmed)) {
     return parseCTraderHtmlStatement(trimmed);
   }
 
@@ -63,7 +65,8 @@ function isCTraderHtml(html: string): boolean {
     lower.includes("ctrader") ||
     lower.includes("opening direction") ||
     lower.includes("closing direction") ||
-    (lower.includes("account statement") && lower.includes("closing quantity"))
+    (lower.includes("account statement") && (lower.includes("closing quantity") ||
+      (lower.includes("company-name-style") && lower.includes("datatable") && lower.includes("time (utc+0)"))))
   );
 }
 

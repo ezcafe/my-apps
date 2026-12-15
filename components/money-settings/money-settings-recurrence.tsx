@@ -329,7 +329,6 @@ export function MoneySettingsRecurrenceSection() {
                           items={[
                             { id: "expense", label: "expense" },
                             { id: "income", label: "income" },
-                            { id: "transfer", label: "transfer" },
                           ]}
                         />
                       </Field>
@@ -379,6 +378,7 @@ export function MoneySettingsRecurrenceSection() {
                           {accountNameById.get(r.template.accountId) ?? "Unknown account"} ·{" "}
                           {cadenceLabel(r.cadence)} · next{" "}
                           {formatDateTime(r.nextRunAt)}
+                          {r.template.kind === "transfer" ? " · Review required for this transfer schedule" : ""}
                         </p>
                       </div>
                       <div className="flex flex-wrap gap-2">
@@ -386,6 +386,7 @@ export function MoneySettingsRecurrenceSection() {
                           type="button"
                           variant="ghost"
                           size="sm"
+                          disabled={r.template.kind === "transfer"}
                           onClick={() => startEdit(r)}
                         >
                           Edit
@@ -402,6 +403,7 @@ export function MoneySettingsRecurrenceSection() {
                           type="button"
                           variant="ghost"
                           size="sm"
+                          disabled={r.template.kind === "transfer"}
                           onClick={() => void generateRec(r.id, r.nextRunAt)}
                         >
                           Generate now

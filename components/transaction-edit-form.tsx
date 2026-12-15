@@ -167,7 +167,7 @@ export function TransactionEditForm({
     setHydratedId(loaded.id);
     setMoreOpen(false);
     setErr(null);
-    setAccountId(loaded.accountId);
+    setAccountId(loaded.kind === "transfer" ? loaded.fromAccountId ?? "" : loaded.accountId);
     setKind(loaded.kind);
     setAmountMajor(minorToMajorInput(loaded.amountMinor, defaultCurrency));
     setOccurredAt(isoToDatetimeLocal(loaded.occurredAt));
@@ -176,7 +176,7 @@ export function TransactionEditForm({
     setNotes(loaded.notes ?? "");
     setExcludeFromAnalyticsAndBudget(loaded.excludeFromAnalyticsAndBudget);
     setSelectedTagIds([...loaded.tagIds]);
-    setToAccountId("");
+    setToAccountId(loaded.toAccountId ?? "");
   } else if (
     hydratedId !== null &&
     transactionId !== hydratedId &&
@@ -209,7 +209,7 @@ export function TransactionEditForm({
     ) {
       return toAccountId;
     }
-    return toAccountOptions[0]?.id ?? "";
+    return "";
   }, [kind, toAccountId, accountId, toAccountOptions]);
 
   const [prevKind, setPrevKind] = useState(kind);
@@ -238,7 +238,7 @@ export function TransactionEditForm({
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (writeLock.current || !loaded) return;
+    if (writeLock.current || !loaded || loaded.needsReview) return;
     setErr(null);
     const minor = parseMajorToMinor(amountMajor, defaultCurrency);
     if (!accountId) {
@@ -286,7 +286,7 @@ export function TransactionEditForm({
   }
 
   async function handleDelete() {
-    if (writeLock.current || !loaded) return;
+    if (writeLock.current || !loaded || loaded.needsReview) return;
     if (
       !window.confirm(
         "Delete this transaction? This cannot be undone.",
@@ -336,6 +336,16 @@ export function TransactionEditForm({
     return null;
   }
 
+  if (loaded.needsReview) {
+    return <Alert
+      variant="warning"
+      title="Transaction needs review"
+      description={loaded.kind === "transfer"
+        ? "The transfer accounts cannot be confirmed. Review the original records before editing this transfer."
+        : "The original balance change cannot be confirmed. Review the investment records before editing this transaction."}
+    />;
+  }
+
   return (
     <div
       className={
@@ -358,7 +368,7 @@ export function TransactionEditForm({
             parsed={parseTransactionNL("", { accounts: [], categories: [], currency: defaultCurrency })}
             kind={kind}
             onSelectKind={(value) => {
-              if (value !== "investment" && value !== "loan") setKind(value);
+              if (value !== "investment" && value !== "loan" && (value === "transfer") === (loaded.kind === "transfer")) setKind(value);
             }}
             amountMajor={amountMajor}
             onChangeAmount={setAmountMajor}
@@ -453,6 +463,7 @@ export function TransactionEditForm({
               <MoneyRowPicker
                 kind="account"
                 label="To account"
+                triggerLabel={`To account: ${accounts.find((account) => account.id === effectiveToAccountId)?.name ?? "Pick an account"}`}
                 appearance="filter"
                 selectedId={effectiveToAccountId}
                 onSelect={setToAccountId}

@@ -1,3 +1,5 @@
+import { moneyServiceErrorResponse } from "@/lib/api-http";
+import { MoneyServiceError } from "@/lib/money-service-error";
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { badRequest, forbidden, unauthorized } from "@/lib/api-money";
@@ -72,7 +74,7 @@ export async function POST(req: Request) {
   const claimId = began.claimId;
 
   try {
-    await resetWorkspaceData(workspaceId);
+    await resetWorkspaceData(workspaceId, userSub);
 
     await writeAuditEvent({
       action: "workspace.data.reset",
@@ -92,6 +94,7 @@ export async function POST(req: Request) {
     });
   } catch (e) {
     await abortIdempotencyClaim(actor, claimId);
+    if (e instanceof MoneyServiceError) return moneyServiceErrorResponse(e);
     throw e;
   }
 }

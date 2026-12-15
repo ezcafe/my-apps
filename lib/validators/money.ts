@@ -24,7 +24,7 @@ export function categoryKindForTransactionKind(
   return null;
 }
 
-const transactionBaseSchema = z.object({
+export const transactionBaseSchema = z.object({
   accountId: z.string().uuid(),
   toAccountId: z.string().uuid().optional().nullable(),
   kind: transactionKindSchema.optional().default("expense"),
@@ -48,7 +48,9 @@ const transactionBaseSchema = z.object({
     .optional(),
 });
 
-export const transactionCreateSchema = transactionBaseSchema.superRefine((data, ctx) => {
+export const transactionCreateSchema = transactionBaseSchema.extend({
+  clientRequestId: z.string().trim().min(1).refine((id) => [...id].length <= 128, "Request ID is too long").optional().nullable(),
+}).superRefine((data, ctx) => {
   if (data.recurrence && data.kind === "transfer") {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
@@ -85,25 +87,11 @@ export const transactionCreateSchema = transactionBaseSchema.superRefine((data, 
 });
 
 export const transactionUpdateSchema = transactionBaseSchema
+  .omit({ tagNames: true, recurrence: true, kind: true, excludeFromAnalyticsAndBudget: true })
   .partial()
-  .omit({ tagNames: true, recurrence: true })
-  .superRefine((data, ctx) => {
-    if (data.kind !== "transfer") return;
-    if (!data.toAccountId) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["toAccountId"],
-        message: "toAccountId is required for transfer",
-      });
-      return;
-    }
-    if (data.accountId && data.toAccountId === data.accountId) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["toAccountId"],
-        message: "toAccountId must be different from accountId",
-      });
-    }
+  .extend({
+    kind: transactionKindSchema.optional(),
+    excludeFromAnalyticsAndBudget: z.boolean().optional(),
   });
 
 export const accountCreateSchema = z.object({
@@ -125,8 +113,20 @@ export const accountCreateSchema = z.object({
   archived: z.boolean().optional(),
 });
 
+export const accountUpdateSchema = accountCreateSchema.omit({ balanceMinor: true }).partial().extend({
+  balanceMinor: z.number().int().optional(),
+  expectedBalanceMinor: z.number().int().optional(),
+}).refine((input) => input.expectedBalanceMinor === undefined || input.balanceMinor !== undefined, {
+  path: ["expectedBalanceMinor"],
+  message: "Expected balance requires a new balance",
+});
+
 /** CSV / ZIP import only — optional systemKey / sourceId for reset round-trip. */
-export const accountImportSchema = accountCreateSchema.extend({
+export const accountImportSchema = accountCreateSchema.omit({ balanceMinor: true }).extend({
+  balanceMinor: z.number().int().optional(),
+  openingBalanceMinor: z.number().int().optional(),
+  balanceAdjustmentMinor: z.number().int().optional(),
+  currency: z.string().length(3).optional(),
   systemKey: z.enum(["credit", "savings", "investment", "loan"]).optional(),
   sourceId: z.string().uuid().optional(),
 });

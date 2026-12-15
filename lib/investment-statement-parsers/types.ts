@@ -7,7 +7,7 @@ export type StatementPlatform =
 export type InferredInstrumentKind = "fx" | "commodities" | "coins" | "stocks";
 
 export type NormalizedTradeRow = {
-  externalId: string;
+  externalId?: string;
   symbol: string;
   kind: InferredInstrumentKind;
   side: "buy" | "sell";
@@ -28,7 +28,7 @@ export type NormalizedTradeRow = {
 };
 
 export type NormalizedPositionRow = {
-  externalId: string;
+  externalId?: string;
   symbol: string;
   kind: InferredInstrumentKind;
   side: "buy" | "sell";
@@ -57,6 +57,7 @@ export type NormalizedCashMoveRow = {
 export type StatementAccountInfo = {
   accountNumber?: string;
   brokerOrPlatform: string;
+  reportedBroker?: boolean;
   accountType?: string;
   currency?: string;
   periodStart?: string;

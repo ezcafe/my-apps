@@ -1,4 +1,5 @@
 import { GraphQLError } from "graphql";
+import { MoneyServiceError } from "@/lib/money-service-error";
 
 function gqlErr(message: string, code: string): never {
   throw new GraphQLError(message, { extensions: { code } });
@@ -25,6 +26,9 @@ const ALLOWLISTED: Record<string, { message: string; code: string }> = {
  * returned as a generic BAD_REQUEST to avoid leaking internals.
  */
 export function mapServiceError(e: unknown, requestId?: string): never {
+  if (e instanceof MoneyServiceError) {
+    throw new GraphQLError(e.message, { extensions: { code: e.code, reason: e.reason, retryable: e.retryable } });
+  }
   const msg = e instanceof Error ? e.message : String(e);
   if (msg.startsWith("CONFLICT")) {
     const cleaned = msg.replace(/^CONFLICT:\s*/i, "") || "Conflict";

@@ -97,7 +97,22 @@ export type MoneyTransactionListRow = {
   notes: string | null;
   tagIds: string[];
   excludeFromAnalyticsAndBudget: boolean;
+  transferPairId?: string | null;
+  transferDirection?: "out" | "in" | null;
+  fromAccountId?: string | null;
+  toAccountId?: string | null;
+  needsReview?: boolean;
+  reviewReason?: string | null;
 };
+
+export function distinctSelectedTransactions(rows: Iterable<MoneyTransactionListRow>) {
+  const groups = new Map<string, MoneyTransactionListRow>();
+  for (const row of rows) {
+    const key = row.transferPairId ? `pair:${row.transferPairId}` : row.id;
+    if (!row.needsReview && !groups.has(key)) groups.set(key, row);
+  }
+  return [...groups.values()];
+}
 
 export type MoneyTransactionsListResponse = {
   data: MoneyTransactionListRow[];

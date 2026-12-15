@@ -1,12 +1,9 @@
-import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { db } from "@/db";
-import { workspace, workspaceMember } from "@/db/schema/workspace";
-import { badRequest, forbidden, unauthorized } from "@/lib/api-money";
+import { badRequest, moneyServiceErrorResponse, unauthorized } from "@/lib/api-http";
+import { patchWorkspaceCurrency } from "@/lib/money-services/workspace-money";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { assertSameOriginStrict, readJsonBounded } from "@/lib/request-guards";
-import { workspaceCurrencyPatchSchema } from "@/lib/validators/workspace";
 
 export async function PATCH(req: Request) {
   const session = await auth();
@@ -29,33 +26,9 @@ export async function PATCH(req: Request) {
     return badRequest("Invalid JSON");
   }
 
-  const parsed = workspaceCurrencyPatchSchema.safeParse(body);
-  if (!parsed.success) {
-    return badRequest(
-      parsed.error.issues.map((i) => i.message).join("; ") || "Validation failed",
-    );
+  try {
+    return NextResponse.json({ data: await patchWorkspaceCurrency(userSub, body) });
+  } catch (error) {
+    return moneyServiceErrorResponse(error);
   }
-
-  const member = await db
-    .select({ workspaceId: workspaceMember.workspaceId })
-    .from(workspaceMember)
-    .where(
-      and(
-        eq(workspaceMember.userSub, userSub),
-        eq(workspaceMember.workspaceId, parsed.data.workspaceId),
-      ),
-    )
-    .limit(1);
-  if (member.length === 0) return forbidden();
-
-  const [updated] = await db
-    .update(workspace)
-    .set({ defaultCurrency: parsed.data.defaultCurrency.trim().toUpperCase() })
-    .where(eq(workspace.id, parsed.data.workspaceId))
-    .returning({
-      workspaceId: workspace.id,
-      defaultCurrency: workspace.defaultCurrency,
-    });
-
-  return NextResponse.json({ data: updated });
 }

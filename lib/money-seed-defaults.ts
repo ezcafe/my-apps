@@ -280,19 +280,11 @@ export async function ensureDefaultSystemAccounts(
         name: seed.name,
         type: seed.type,
         currency,
+        balanceMinor: 0,
+        openingBalanceMinor: 0,
         sortOrder: seed.sortOrder,
         systemKey: seed.systemKey,
       })),
     )
     .onConflictDoNothing();
-}
-
-export async function ensureDefaultSystemAccountsForWorkspace(
-  db: AppDatabase,
-  workspaceId: string,
-  currency = "USD",
-): Promise<void> {
-  await db.transaction(async (tx) => {
-    await ensureDefaultSystemAccounts(tx, workspaceId, currency);
-  });
 }

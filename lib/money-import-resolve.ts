@@ -1,4 +1,5 @@
 import type { MoneyCategoryRow } from "@/lib/money-category-ui";
+import { checkedMinor } from "@/lib/money-minor";
 import { parseMajorToMinor } from "@/lib/format-money";
 
 export function resolveUniqueByName<T extends { id: string; name: string }>(
@@ -55,15 +56,15 @@ export function parseIntCell(raw: string): number | undefined {
   return n;
 }
 
-export function parseMoneyMinor(raw: string, useMajorUnits: boolean): number | undefined {
+export function parseMoneyMinor(raw: string, useMajorUnits: boolean, currency = "USD"): number | undefined {
   const s = raw.trim();
   if (!s) return undefined;
   if (useMajorUnits) {
-    const m = parseMajorToMinor(s);
+    const m = parseMajorToMinor(s, currency);
     if (m == null) throw new Error(`Invalid amount "${raw.trim()}"`);
     return m;
   }
-  return parseIntCell(s);
+  return checkedMinor(s.replace(/,/g, ""));
 }
 
 export function normalizeIsoDateTime(raw: string): string {

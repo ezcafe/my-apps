@@ -18,6 +18,8 @@ const ACCOUNT_KEYS = new Set([
   "currency",
   "institution",
   "balanceMinor",
+  "openingBalanceMinor",
+  "balanceAdjustmentMinor",
   "sortOrder",
   "archived",
   "systemKey",
@@ -51,6 +53,8 @@ const TRANSACTION_KEYS = new Set([
   "tagIds",
   "tagNames",
   "transferGroupId",
+  "transferDirection",
+  "excludeFromAnalyticsAndBudget",
 ]);
 
 const RULE_KEYS = new Set([

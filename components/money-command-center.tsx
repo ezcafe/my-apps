@@ -1,5 +1,7 @@
 "use client";
 
+import { moneyCreateInput } from "@/lib/money-create-request-client";
+
 import { MONEY_RECORD_SURFACE, MONEY_RECORD_HEADER, MONEY_RECORD_LIST, MONEY_RECORD_ROW } from "@/lib/money-record-styles";
 
 import { MoneyWidgetFiltersButton } from "@/components/money-widget-filters-button";
@@ -144,6 +146,7 @@ export function MoneyCommandCenter({
   const [commandInput, setCommandInput] = useState("");
   const quickFormId = useId();
   const quickFormRef = useRef<HTMLFormElement>(null);
+  const pendingCreate = useRef<{ id: string; bodyKey: string } | null>(null);
   const submitLock = useRef(false);
   const [showDefaultView, setShowDefaultView] = useState(Boolean(location.view));
   const [pendingWorkspaceId, setPendingWorkspaceId] = useState<string | null>(
@@ -561,8 +564,9 @@ export function MoneyCommandCenter({
       }
       await moneyGraphQLRequest<{ moneyTransactionCreate: { id: string } }>(
         MONEY_TRANSACTION_CREATE_MUTATION,
-        { input: body },
+        { input: moneyCreateInput(pendingCreate, body, activeWorkspaceId) },
       );
+      pendingCreate.current = null;
       notify.success("Transaction added", formatMinor(minor, entryCurrency));
       handleClearCommand();
       void invalidateMoneyTransactionQueries(queryClient);

@@ -16,9 +16,9 @@ export function mintIdempotencyKey(): string {
  * JSON POST headers with a fresh Idempotency-Key.
  * Content-Type and Idempotency-Key always win over `extra`.
  */
-export function jsonWithIdempotencyHeaders(extra?: HeadersInit): Headers {
+export function jsonWithIdempotencyHeaders(extra?: HeadersInit, key = mintIdempotencyKey()): Headers {
   const headers = new Headers(extra);
   headers.set("Content-Type", "application/json");
-  headers.set("Idempotency-Key", mintIdempotencyKey());
+  headers.set("Idempotency-Key", key);
   return headers;
 }

@@ -1,3 +1,4 @@
+import { importTransferGroups, transactionImportRowSchema, type TransactionImportRow } from "./money-import-types";
 import type { MoneyCategoryRow } from "@/lib/money-category-ui";
 import {
   accountsAuxiliaryTypeColumnHeaders,
@@ -32,7 +33,6 @@ import {
   recurrentCreateSchema,
   ruleCreateSchema,
   tagCreateSchema,
-  transactionCreateSchema,
 } from "@/lib/validators/money";
 
 const BUDGET_SCOPE_ID_UUID_RE =
@@ -70,6 +70,7 @@ export function buildMoneyCsvImportRows(
   valuePicksByField: Record<string, Record<string, MoneyImportValuePick>>,
   fkCtx: MoneyCsvImportFkContext,
   createdIdByCsvByField: Record<string, Map<string, string>>,
+  workspaceCurrency = "USD",
 ): { rows: unknown[]; errors: { rowNumber: number; message: string }[] } {
   const defs = moneyImportFieldDefs(kind);
   const errors: { rowNumber: number; message: string }[] = [];
@@ -101,6 +102,7 @@ export function buildMoneyCsvImportRows(
         fkCtx,
         fkMaps,
         i,
+        workspaceCurrency,
       );
       if (built === null) {
         pushErr(i, "Row skipped (missing required fields)");
@@ -118,6 +120,14 @@ export function buildMoneyCsvImportRows(
     }
   }
 
+  if (kind === "transactions") {
+    try {
+      importTransferGroups(rows as TransactionImportRow[]);
+    } catch (error) {
+      pushErr(0, error instanceof Error ? error.message : "Invalid transfer group");
+      rows.length = 0;
+    }
+  }
   return { rows, errors };
 }
 
@@ -131,8 +141,14 @@ function buildOneRow(
   fkCtx: MoneyCsvImportFkContext,
   fkMaps: Record<string, Map<string, string>>,
   rowIndex: number,
+  workspaceCurrency: string,
 ): unknown | null {
   const g = (k: string) => cell(row, columnByField, k);
+  const readAmount = (key: string, currency = workspaceCurrency) => {
+    const header = columnByField[key]?.replace(/[^a-z]/gi, "").toLowerCase() ?? "";
+    const isMinor = header.endsWith("minor") || header.endsWith("minorunits");
+    return parseMoneyMinor(g(key), !isMinor, currency);
+  };
 
   switch (kind) {
     case "accounts": {
@@ -166,12 +182,7 @@ function buildOneRow(
         );
         type = t || undefined;
       }
-      const fBal = defs.find((d) => d.key === "balanceMinor");
-      const balRaw = g("balanceMinor");
-      const balanceMinor =
-        balRaw === ""
-          ? undefined
-          : parseMoneyMinor(balRaw, Boolean(fBal?.allowMajorUnit)) ?? 0;
+      const balanceMinor = readAmount("balanceMinor", g("currency") || workspaceCurrency);
       const sortRaw = g("sortOrder");
       const sortOrder = sortRaw === "" ? undefined : parseIntCell(sortRaw);
       const archRaw = g("archived");
@@ -273,10 +284,7 @@ function buildOneRow(
       return {
         scopeType,
         scopeId,
-        limitAmountMinor: parseMoneyMinor(
-          g("limitAmountMinor"),
-          true,
-        ) as number,
+        limitAmountMinor: readAmount("limitAmountMinor") as number,
         currency: g("currency") || undefined,
       };
     }
@@ -300,7 +308,7 @@ function buildOneRow(
           enumMapFromPicks(fKind, valuePicksByField.kind),
         );
       }
-      const amountMinor = parseMoneyMinor(g("amountMinor"), true) as number;
+      const amountMinor = readAmount("amountMinor") as number;
       const occRaw = g("occurredAt");
       const fCat = defs.find((d) => d.key === "categoryId")!;
       const catRaw = g("categoryId");
@@ -349,6 +357,9 @@ function buildOneRow(
         notes: g("notes") || null,
         tagIds: tagIdsRaw ? parseUuidList(tagIdsRaw) : undefined,
         tagNames: tagNamesRaw ? splitList(tagNamesRaw) : undefined,
+        transferGroupId: g("transferGroupId") || undefined,
+        transferDirection: g("transferDirection").toLowerCase() || undefined,
+        excludeFromAnalyticsAndBudget: resolveBoolForImportOptional(g("excludeFromAnalyticsAndBudget"), "Exclude from reports", {}),
       };
     }
     case "rules": {
@@ -443,7 +454,7 @@ function buildOneRow(
         ["expense", "income", "transfer"],
         enumMapFromPicks(fKind, valuePicksByField.templateKind),
       ) as "expense" | "income" | "transfer";
-      const amountMinor = parseMoneyMinor(g("templateAmountMinor"), true) as number;
+      const amountMinor = readAmount("templateAmountMinor") as number;
       const fCat = defs.find((d) => d.key === "templateCategoryId")!;
       const catRaw = g("templateCategoryId");
       let categoryId: string | null | undefined;
@@ -537,7 +548,7 @@ function validateBuiltRow(
       return p.success ? { ok: true, value: p.data } : { ok: false, message: p.error.message };
     }
     case "transactions": {
-      const p = transactionCreateSchema.safeParse(built);
+      const p = transactionImportRowSchema.safeParse(built);
       return p.success ? { ok: true, value: p.data } : { ok: false, message: p.error.message };
     }
     case "rules": {

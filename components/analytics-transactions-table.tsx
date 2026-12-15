@@ -41,6 +41,7 @@ import {
 import {
   invalidateMoneyTransactionQueries,
   moneyTransactionsQueryOptions,
+  distinctSelectedTransactions,
   type MoneyTransactionListRow,
 } from "@/lib/money-query-options";
 import { moneyLedgerListIncludeTotal } from "@/lib/money-ledger-list-options";
@@ -118,7 +119,8 @@ export function AnalyticsTransactionsTable({
     sort: TransactionListSortKey;
     dir: "asc" | "desc";
   }>({ sort: "occurredAt", dir: "desc" });
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [selected, setSelected] = useState(() => new Map<string, MoneyTransactionListRow>());
+  const selectedRows = useMemo(() => distinctSelectedTransactions(selected.values()), [selected]);
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
   const [editTransactionId, setEditTransactionId] = useState<string | null>(
     null,
@@ -126,25 +128,18 @@ export function AnalyticsTransactionsTable({
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const prevFilterRef = useRef(filterQuery);
+  const selectionScope = JSON.stringify([activeWorkspaceId, filterQuery]);
+  const prevFilterRef = useRef(selectionScope);
   useEffect(() => {
-    if (prevFilterRef.current !== filterQuery) {
-      prevFilterRef.current = filterQuery;
+    if (prevFilterRef.current !== selectionScope) {
+      prevFilterRef.current = selectionScope;
       setPage(1);
-      setSelectedIds(new Set());
+      setSelected(new Map());
     }
-  }, [filterQuery]);
-
-  const prevPageRef = useRef(page);
-  useEffect(() => {
-    if (prevPageRef.current !== page) {
-      prevPageRef.current = page;
-      setSelectedIds(new Set());
-    }
-  }, [page]);
+  }, [selectionScope]);
 
   const clearSelection = useCallback(() => {
-    setSelectedIds(new Set());
+    setSelected(new Map());
     setActionError(null);
   }, []);
 
@@ -191,54 +186,48 @@ export function AnalyticsTransactionsTable({
   }
 
   const pageRows = useMemo(() => payload?.data ?? [], [payload?.data]);
-  const pageIds = useMemo(() => pageRows.map((tx) => tx.id), [pageRows]);
-  const selectedRows = useMemo(
-    () => pageRows.filter((tx) => selectedIds.has(tx.id)),
-    [pageRows, selectedIds],
-  );
-  const allPageSelected =
-    pageIds.length > 0 && pageIds.every((id) => selectedIds.has(id));
-  const somePageSelected =
-    !allPageSelected && pageIds.some((id) => selectedIds.has(id));
+  const selectableRows = useMemo(() => pageRows.filter((row) => !row.needsReview), [pageRows]);
+  const allPageSelected = selectableRows.length > 0 && selectableRows.every((row) => selected.has(row.id));
+  const somePageSelected = !allPageSelected && selectableRows.some((row) => selected.has(row.id));
 
   const columnCount = selectable ? 7 : 5;
 
-  const toggleRow = useCallback((id: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+  const toggleRow = useCallback((row: MoneyTransactionListRow) => {
+    setSelected((prev) => {
+      const next = new Map(prev);
+      if (next.has(row.id)) next.delete(row.id);
+      else next.set(row.id, row);
       return next;
     });
     setActionError(null);
   }, []);
 
   const toggleAllOnPage = useCallback(() => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
+    setSelected((prev) => {
+      const next = new Map(prev);
       if (allPageSelected) {
-        for (const id of pageIds) next.delete(id);
+        for (const row of selectableRows) next.delete(row.id);
       } else {
-        for (const id of pageIds) next.add(id);
+        for (const row of selectableRows) next.set(row.id, row);
       }
       return next;
     });
     setActionError(null);
-  }, [allPageSelected, pageIds]);
+  }, [allPageSelected, selectableRows]);
 
   const handleEdit = useCallback(() => {
-    if (selectedIds.size === 1) {
-      const id = [...selectedIds][0];
+    if (selectedRows.length === 1) {
+      const id = selectedRows[0].id;
       setEditTransactionId(id);
       return;
     }
-    if (selectedIds.size > 1) {
+    if (selectedRows.length > 1) {
       setBulkEditOpen(true);
     }
-  }, [selectedIds]);
+  }, [selectedRows]);
 
   const handleDelete = useCallback(async () => {
-    const count = selectedIds.size;
+    const count = selectedRows.length;
     if (count === 0) return;
     if (
       !window.confirm(
@@ -251,7 +240,7 @@ export function AnalyticsTransactionsTable({
     setActionBusy(true);
     setActionError(null);
     try {
-      const ids = [...selectedIds];
+      const ids = selectedRows.map((row) => row.id);
       const results = await Promise.allSettled(
         ids.map((id) =>
           moneyGraphQLRequest(MONEY_TRANSACTION_DELETE_MUTATION, { id }),
@@ -273,7 +262,7 @@ export function AnalyticsTransactionsTable({
     } finally {
       setActionBusy(false);
     }
-  }, [clearSelection, queryClient, selectedIds]);
+  }, [clearSelection, queryClient, selectedRows]);
 
   const onBulkEditSuccess = useCallback(() => {
     clearSelection();
@@ -319,7 +308,7 @@ export function AnalyticsTransactionsTable({
       relativeDay: true,
       shortYear: true,
     });
-    const isSelected = selectedIds.has(tx.id);
+    const isSelected = selected.has(tx.id);
     const dateFreeze = selectable ? "afterCheckbox" : "leading";
 
     return (
@@ -328,7 +317,8 @@ export function AnalyticsTransactionsTable({
           <TableCell freeze="leading" className="w-10">
             <Checkbox
               checked={isSelected}
-              onChange={() => toggleRow(tx.id)}
+              onChange={() => toggleRow(tx)}
+              disabled={tx.needsReview}
               ariaLabel={`Select transaction ${dateLabel}, ${amountLabel}`}
             />
           </TableCell>
@@ -393,7 +383,7 @@ export function AnalyticsTransactionsTable({
       shortYear: true,
     });
     const noteLabel = truncateNote(tx.notes);
-    const isSelected = selectedIds.has(tx.id);
+    const isSelected = selected.has(tx.id);
 
     return (
       <div
@@ -408,7 +398,8 @@ export function AnalyticsTransactionsTable({
           <div className="shrink-0 pt-0.5">
             <Checkbox
               checked={isSelected}
-              onChange={() => toggleRow(tx.id)}
+              onChange={() => toggleRow(tx)}
+              disabled={tx.needsReview}
               ariaLabel={`Select transaction ${dateLabel}, ${amountLabel}`}
             />
           </div>
@@ -667,7 +658,7 @@ export function AnalyticsTransactionsTable({
       {selectable ? (
         <>
           <TransactionSelectionBar
-            selectedCount={selectedIds.size}
+            selectedCount={selectedRows.length}
             busy={actionBusy}
             onEdit={handleEdit}
             onDelete={() => void handleDelete()}

@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { MoneyServiceError } from "./money-service-error";
 import {
   categoryCreateSchema,
-  transactionCreateSchema,
+  transactionBaseSchema,
 } from "@/lib/validators/money";
 
 export const moneyImportTypes = [
@@ -33,12 +34,37 @@ export const categoryImportRowSchema = categoryCreateSchema
     }
   });
 
-export const transactionImportRowSchema = transactionCreateSchema.extend({
-  transferGroupId: z.string().min(1).max(200).optional(),
+export const transactionImportRowSchema = transactionBaseSchema.omit({ toAccountId: true, recurrence: true }).extend({
+  transferGroupId: z.string().trim().min(1).max(200).optional(),
+  transferDirection: z.enum(["out", "in"]).optional(),
 });
 
 export type CategoryImportRow = z.infer<typeof categoryImportRowSchema>;
 export type TransactionImportRow = z.infer<typeof transactionImportRowSchema>;
+
+export function importTransferGroups(rows: TransactionImportRow[]) {
+  const groups = new Map<string, TransactionImportRow[]>();
+  for (const row of rows) {
+    if (row.kind !== "transfer") {
+      if (row.transferGroupId || row.transferDirection) throw new MoneyServiceError("CONFLICT", "INVALID_PAIR");
+      continue;
+    }
+    if (!row.transferGroupId || !row.transferDirection) throw new MoneyServiceError("CONFLICT", "MISSING_DIRECTION");
+    const group = groups.get(row.transferGroupId) ?? [];
+    group.push(row);
+    groups.set(row.transferGroupId, group);
+  }
+  for (const group of groups.values()) {
+    const out = group.find((row) => row.transferDirection === "out");
+    const into = group.find((row) => row.transferDirection === "in");
+    if (group.length !== 2 || !out || !into || out.accountId === into.accountId ||
+        out.amountMinor !== into.amountMinor ||
+        (out.occurredAt ? Date.parse(out.occurredAt) : null) !== (into.occurredAt ? Date.parse(into.occurredAt) : null)) {
+      throw new MoneyServiceError("CONFLICT", "INVALID_PAIR");
+    }
+  }
+  return groups;
+}
 
 export const importPreviewResponseSchema = z.object({
   /** Server-side stash key for validated rows; discard via abandon or by committing. */

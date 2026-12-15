@@ -44,7 +44,7 @@ function buildRowPatch(
 ): Record<string, unknown> | null {
   const input: Record<string, unknown> = {};
 
-  if (patch.accountId != null) {
+  if (patch.accountId != null && row.kind !== "transfer") {
     input.accountId = patch.accountId;
   }
   if (patch.categoryId !== undefined && row.kind !== "transfer") {
@@ -221,6 +221,11 @@ export function TransactionBulkEditModal({
     }
 
     const hasChanges = Object.keys(bulkPatch).length > 0;
+    if (bulkPatch.accountId && selectedRows.some((row) => row.kind === "transfer")) {
+      setErr("Edit transfers individually to change both accounts.");
+      return;
+    }
+
     if (!hasChanges) {
       setErr("Choose at least one field to update.");
       return;

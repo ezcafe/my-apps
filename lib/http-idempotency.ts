@@ -152,6 +152,19 @@ export async function claimIdempotencyKey(
   };
 }
 
+/** Lock the current claim before side effects when a route holds its workspace lock. */
+export async function lockActiveIdempotencyClaim(actor: IdempotencyActor, claimId: string): Promise<boolean> {
+  const [claim] = await db.select({ id: httpIdempotency.id }).from(httpIdempotency).where(and(
+    eq(httpIdempotency.id, claimId),
+    eq(httpIdempotency.workspaceId, actor.workspaceId),
+    eq(httpIdempotency.userSub, actor.userSub),
+    eq(httpIdempotency.route, actor.route),
+    eq(httpIdempotency.status, "in_progress"),
+    sql`${httpIdempotency.expiresAt} > now()`,
+  )).for("update");
+  return Boolean(claim);
+}
+
 /** Complete claim in the current ALS / mutator transaction (same connection as side effect). */
 export async function completeIdempotencyClaim(
   actor: IdempotencyActor,
@@ -172,6 +185,7 @@ export async function completeIdempotencyClaim(
         eq(httpIdempotency.id, claimId),
         eq(httpIdempotency.workspaceId, actor.workspaceId),
         eq(httpIdempotency.userSub, actor.userSub),
+        eq(httpIdempotency.route, actor.route),
         eq(httpIdempotency.status, "in_progress"),
       ),
     );
@@ -189,6 +203,7 @@ export async function deleteIdempotencyClaim(
         eq(httpIdempotency.id, claimId),
         eq(httpIdempotency.workspaceId, actor.workspaceId),
         eq(httpIdempotency.userSub, actor.userSub),
+        eq(httpIdempotency.route, actor.route),
         eq(httpIdempotency.status, "in_progress"),
       ),
     );

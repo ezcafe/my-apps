@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { MoneyServiceError } from "@/lib/money-service-error";
 
 /** Shared REST error envelope: `{ error, code, details? }`. */
 export async function unauthorized(message = "Unauthorized") {
@@ -57,4 +58,17 @@ export function clientSafeErrorMessage(
     return err.message;
   }
   return fallback;
+}
+
+const moneyErrorStatuses = {
+  BAD_REQUEST: 400, UNAUTHORIZED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, LOCK_TIMEOUT: 503,
+} as const;
+
+export function moneyServiceErrorResponse(error: unknown) {
+  if (!(error instanceof MoneyServiceError)) throw error;
+  return NextResponse.json({
+    error: error.message,
+    code: error.code.toLowerCase(),
+    details: { reason: error.reason, retryable: error.retryable },
+  }, { status: moneyErrorStatuses[error.code] });
 }
