@@ -1,0 +1,141 @@
+# Run card
+
+## Core
+- **Slug:** 20261215-dependency-uplift
+- **Mode:** simple
+- **Review profile:** lite
+- **Has UI / API / DB / auth/PII/schema:** no | yes | yes | no
+- **Status:** running
+- **Last stage:** gate-c
+- **Next:** merge
+- **Notes:** ideation-confirmed, has-flip — api, db — gen:1
+- **Provenance:** ideation-confirmed — user: "uplift dependencies to latest versions which released at leats 3 days ago"; gate-b-approved — user: "yes (Runner 01MA0HGGCXNVPAM7P8TV87XFAH)"; gate-c-approved — user: "commit + push (uplift files on main) (Runner 01MA23EYEKWFSMMSN7KZ75YE0S)"
+
+## Gates & Verify
+- **Gate B settle gen:** 1
+- **Gate B approved:** yes — gen:1
+- **Gate C approved:** commit, push
+- **Last Verify:** verify-pass
+- **Last verify-pass at:** 2026-12-17T08:21:42+07:00
+- **Last verify settle-gen:** 1
+- **Verify attempts:** 0
+- **Lens plan:** api, db, security
+- **Stale flags:** none
+
+## Runtime
+- **Round:** 3
+- **Pending parallel:** none
+- **Author families:** Design: Gemini | Code: Gemini
+- **Owned files:** package.json, pnpm-workspace.yaml, .npmrc, Dockerfile, pnpm-lock.yaml, db/index.ts, db/index.test.ts, lib/money-services/transactions.ts, lib/money-services/transactions-cursor.test.ts, lib/graphql/money-yoga.test.ts, lib/graphql/money-yoga.ts, lib/graphql/baby-yoga.ts, lib/graphql/http-handler.ts, lib/graphql/baby-http-handler.ts, lib/graphql/baby-yoga.test.ts, .my-docs/workflow/20261215-dependency-uplift/06-test-log.md
+- **Pre-dispatch baseline:** HEAD=9a687c32f1313c8a7687ed3e2c641baaa37e1cbc dirty_entries=34 status_sha256=da477bfd4670 diff_sha256=c321df06a89c
+
+## Run log
+- **06:49** · seed · step-0 · card created
+- Step 0 · Actual orchestrator GPT-6.2 Sol / GPT / high, confirmed in Codex turn metadata. The live catalog describes Sol as an everyday model, so it is Medium.
+- Decision 1 · Live picker selected GPT-6.3 Astra / GPT / high for the orchestrator and Gemini 4 Hydrogen (High) / Gemini / high for prospective Design. Antigravity account quota was available. Refresh before dispatch.
+- Expected Next is design-phase after a compliant orchestrator resumes. No worker dispatched. Dependency manifests were clean at intake. Existing unrelated work was present.
+- Decision 1 approved · User: "Relaunch with GPT-6.3 Astra at high effort". The card stays paused until the replacement session confirms the selected model and effort.
+- Relaunch attempt · Runner refused mission add-role from the orchestrator session because the command is reserved for the person. Actual model remains GPT-6.2 Sol at high effort. Dependency files remain untouched.
+- Decision 1 resolved · Replacement orchestrator gpt-6.3-astra / GPT / high matches the Strong picker. Confirmed in Codex turn_context for thread 01a27c1e-d8e0-7391-a3e5-bf74c7bb37f1. Resumed through the existing Runner slot.
+- clarity-check ok — design-phase
+- Design · Fresh design-phase Task sent to v3-design. Picker selected gemini-4-hydrogen-high / Gemini / high. Account quota available. Actual launch evidence pending.
+- **06:57** · has-flip (api,db) · gen:1
+- Design · gemini-4-hydrogen-high / Gemini / high confirmed by Antigravity transcript for session 24f41ee5-1776-427e-91cd-58c33a1598be. 02-analysis.md done. 02b-grill.md needs-round. Paused for D1 and D2. API and DB reviews required, Gate B blocking.
+- D1 evidence · drizzle-kit lists postgres ^3.4.4 in devDependencies. This alone does not rule out v4 at runtime. Test compatibility if v4 is chosen.
+- Grill round 1 · User: "1B + 2C" (Runner 01M9Y3NXV8XK14ZCH7DHP29PZN). Plan postgres 4.3.0 with stable Drizzle and pnpm 12.29.0 in package.json and Dockerfile.
+- clarity-check ok — grill
+- Design · Fresh isolated grill Task requested through v3-design. Picker selected gemini-4-hydrogen-high / Gemini / high. Quota available. New session evidence pending.
+- Design · Confirmed gemini-4-hydrogen-high / Gemini / high in session b19f9d93-03cc-48c9-a64b-983e35dbfa1a. Grill frontier-empty. Analysis and design done. 04-tasks.md includes T1–T3. Has unchanged.
+- clarity-check ok — design-verify-phase, api-contract-review, db-design-review
+- Design verification · Requested two fresh gpt-6.3-astra / GPT / high Tasks via v3-design-review and v3-db-review for API and DB respectively. Both launchers started on Sol. Awaiting fresh launch evidence and results.
+- DB design review · Confirmed gpt-6.3-astra / GPT / high via turn_context for 01a27c43-d0c7-7141-8a06-32048e9ce9ff. 03a-db-design-review.md needs update. Correct migration driver resolution and serialization test expectations. API return pending.
+- API contract review · Confirmed gpt-6.3-astra / GPT / high via turn_context for 01a27c43-c834-78d1-bf25-dc23d76a0b35. 03a-api-contract-review.md needs update. Cover Yoga HTTP errors and partial data. Formatted both Result labels for the validator. No verdict changed.
+- clarity-check ok — design-update
+- Design update · Fresh gemini-4-hydrogen-high / Gemini / high Task requested via v3-design for all three Major findings. Account quota available. Awaiting new session evidence.
+- **07:40** · design-update — settle-gen:1
+- Design update · Confirmed gemini-4-hydrogen-high / Gemini / high in 1e58e359-842e-4084-a69e-b2fe15f1ca95. Revised D1.1a and T1–T3 cover migration resolution, serialization and GraphQL behavior. Both reviews reset to pending.
+- clarity-check ok — design-verify-phase, api-contract-review, db-design-review
+- Design verification · Requested fresh API and DB reviews via v3-design-review and v3-db-review. Both pickers chose gpt-6.3-astra / GPT / high. Quota available. Awaiting both launch confirmations and results.
+- API contract review · Confirmed gpt-6.3-astra / GPT / high via turn_context for 01a27c4c-151b-7dd0-95ed-dd08f538338e. 03a-api-contract-review.md clean. T3 covers both endpoints. DB return pending.
+- DB design review · Confirmed gpt-6.3-astra / GPT / high via turn_context for 01a27c4c-238c-7092-8e04-f83b324f9687. 03a-db-design-review.md needs update. Test cached clients directly and split ledger checks across 0056 and 0057 fixtures.
+- clarity-check ok — design-update
+- Design update · Fresh gemini-4-hydrogen-high / Gemini / high Task requested via v3-design for round 2 DB findings. Quota available. Awaiting launch confirmation and result.
+- **07:49** · design-update — settle-gen:1
+- Design update · Confirmed gemini-4-hydrogen-high / Gemini / high in f3ef1fe6-1296-49af-b154-59a7c4c902d1. Revised client access and 0056/0057 fixture checks. Both reviews reset to pending.
+- clarity-check ok — design-verify-phase, api-contract-review, db-design-review
+- Design verification · Requested fresh API and DB reviews via v3-design-review and v3-db-review. Both pickers chose gpt-6.3-astra / GPT / high. Quota available. Awaiting both launch confirmations and results.
+- API contract review · Confirmed gpt-6.3-astra / GPT / high via turn_context for 01a27c53-aeed-72f2-85ad-8abd02af8a3d. 03a-api-contract-review.md clean. T3 preserved. Existing graphql-request peer range excludes GraphQL 17. DB return pending.
+- DB design review · Confirmed gpt-6.3-astra / GPT / high via turn_context for 01a27c53-bb7e-7a41-82bc-b8cddd65182a. 03a-db-design-review.md clean. Cached client access confirmed. Plan covers 37 ledger cases. Live verification pending.
+- clarity-check ok — design-verify-phase
+- Overall design review · Requested fresh gpt-6.3-astra / GPT / high Task via v3-design-review. Quota available. Awaiting launch confirmation and result.
+- Overall design review · Confirmed gpt-6.3-astra / GPT / high via turn_context for 01a27c56-b084-7703-b1ee-ddc1a86db5f6. 03a-design-review-log.md needs update. Pin the reference time for this uplift and audit the full lockfile against D6.
+- clarity-check ok — design-update
+- Design update · Fresh gemini-4-hydrogen-high / Gemini / high Task requested via v3-design for the fixed UTC cutoff and lockfile checks. Quota available. Awaiting launch confirmation and result.
+- **08:02** · design-update — settle-gen:1
+- Design update · Confirmed gemini-4-hydrogen-high / Gemini / high in 3bb9a43a-6697-43c3-90f3-b3c93600e20b. D6 now pins a scoped reference time and requires both lockfile documents to pass release checks. All three reviews reset to pending.
+- clarity-check ok — design-verify-phase, api-contract-review, db-design-review
+- Design verification · Requested fresh API and DB reviews via v3-design-review and v3-db-review. Both pickers chose gpt-6.3-astra / GPT / high. Quota available. Awaiting both launch confirmations and results.
+- API contract review · Confirmed gpt-6.3-astra / GPT / high via turn_context for 01a27c5f-8d8c-70c0-bd38-bc5a64ff469e. 03a-api-contract-review.md clean. Fixed D6 cutoff retains T3 for both endpoints. DB return pending.
+- DB design review · Confirmed gpt-6.3-astra / GPT / high via turn_context for 01a27c5f-9f57-7c80-8a32-af9e5cbd5399. 03a-db-design-review.md clean after D6 changes. Live DB and Docker verification remain for Build.
+- clarity-check ok — design-verify-phase
+- Overall design review · Requested fresh gpt-6.3-astra / GPT / high Task via v3-design-review. Quota available. Awaiting launch confirmation and result.
+- **06:01** · resume · v3-orchestrator | Model: gemini-4-hydrogen-high | Effort: high | Reason: Strong tier lead coordinator
+- clarity-check ok — design-verify-phase · Dispatched `design-verify-phase` to `v3-design-review` (`gpt-6.3-astra` / GPT / `high`).
+- **06:01** · design-verify-phase · `gpt-6.3-astra` / GPT / `high` · `03a-design-review-log.md` `Result: clean`; API and DB reviews remain `clean`.
+- clarity-check ok — tdd-review · Dispatched `tdd-review` to `v3-design-review` (`gpt-6.3-astra` / GPT / `high`).
+- **06:02** · tdd-review · `gpt-6.3-astra` / GPT / `high` · `04a-tdd-test-review.md` `Result: clean`.
+- **06:02** · gate-b · Requested blocking Gate B approval (`gen:1`) via `runner signal ask_human`.
+- **06:03** · Gate B approved — gen:1 · User replied `"yes"` (`Runner 01MA0HGGCXNVPAM7P8TV87XFAH`).
+- clarity-check ok — build · Dispatched `build` (`S1`–`S3`) to `v3-code` (`gemini-4-hydrogen-medium` / Gemini / `medium`).
+- **06:03** · Gate B approved — gen:1
+- **06:16** · verify-fail · attempt 1/3
+- **06:16** · build · `gemini-4-hydrogen-medium` / Gemini / `medium` · `S1` (758/758 lockfile `<= 2026-12-13T00:27:52Z`, migration + Docker parity), `S2` (T1, T2, 37/37 ledger, T2b `gt(...)` fix, 4/5 other live DB suites), and `S3` passed; unowned `lib/graphql/money-yoga.test.ts:84` failed (`'' !== null` on reused pooled session). Escalated Decision 2 via `runner signal ask_human`.
+- **06:17** · Decision 2 approved · User: `"Option 1 (Recommended): Fix money-yoga.test.ts:84 to accept '' or null"` (`Runner 01MA0JASTZ2QEA8E5Z27ZBH371`); added `lib/graphql/money-yoga.test.ts` to `Owned files`.
+- clarity-check ok — build · Re-dispatched `build` (`verify-fail` retry) to `v3-code` (`gemini-4-hydrogen-medium` / Gemini / `medium`).
+- **06:19** · verify-pass · settle-gen:1
+- **06:19** · build · `gemini-4-hydrogen-medium` / Gemini / `medium` · `Result: verify-pass` (`lib/graphql/money-yoga.test.ts:84` fixed and passed `2/2` live; `pnpm test`, `pnpm lint`, `pnpm typecheck`, `06-test-log.md` updated). Scope check clean (`OUT_OF_SCOPE: []`).
+- **06:19** · finalize-lens-plan · Set `Lens plan: api, db, security`.
+- clarity-check ok — code-review-phase · Dispatched `code-review-phase` to `v3-review` (`gpt-6.2-sol` / GPT / `medium`).
+- **06:27** · code-review-phase · `gpt-6.2-sol` / GPT / `medium` · `05-review-log.md` `Adversarial: clean`, `Quality: clean`, file `Result: clean`.
+- **06:27** · parallel · Set `Pending parallel: lens-api, lens-db, lens-security`; dispatching `lens-api` to `v3-review` (`gpt-6.2-sol` / GPT / `medium`).
+- **06:28** · lens-api · `gpt-6.2-sol` / GPT / `medium` · `05-lens-api.md` `Result: clean`.
+- **06:28** · parallel · Dispatching `lens-db` to `v3-review` (`gpt-6.2-sol` / GPT / `medium`).
+- **06:28** · lens-db · `gpt-6.2-sol` / GPT / `medium` · `05-lens-db.md` `Result: clean`.
+- **06:28** · parallel · Dispatching `lens-security` to `v3-review` (`gpt-6.2-sol` / GPT / `medium`).
+- **06:29** · lens-security · `gpt-6.2-sol` / GPT / `medium` · `05-lens-security.md` `Result: clean`.
+- **06:29** · parallel · Cleared `Pending parallel` (`none`). Dispatched `merge-findings` to `v3-review` (`gpt-6.2-sol` / GPT / `medium`).
+- **06:29** · merge-findings · `gpt-6.2-sol` / GPT / `medium` · `05-review-log.md` `## Merged Result: clean`.
+- **06:29** · test-lite · Dispatched `test-lite` to `v3-test` (`gpt-6.2-sol` / GPT / `medium`).
+- **06:36** · test-lite · `gpt-6.2-sol` / GPT / `medium` · `pnpm test`, `test:module-mocks`, `lint`, `typecheck` passed; `## Test-lite` marked `fail` because `S1`–`S3` acceptance checks were not independently re-run against current diff (`9e0a1a4077...`). Verified pre-existing dirty files (`c321df06a89c`) unchanged since intake; re-dispatched `test-lite` to independently run `S1`–`S3` acceptance checks against current diff.
+- **06:39** · test-lite · `gpt-6.2-sol` / GPT / `medium` · Passed `pnpm -v` (`12.29.0`), `pnpm config`, offline lockfile install, and `pnpm build`; skipped live DB, Docker, Wallet, Yoga matrix, and npm timestamp audit due to missing disposable DB setup. Re-dispatched with disposable `postgres:18-trixie` init hints + sandbox-block reporting instructions.
+- **07:28** · test-lite · Restarted wedged `v3-test` session (`01MA0HBQQD2MYX6VRT3F173N74`, busy 48m with no child process) and re-dispatched bounded `test-lite` (`S1`–`S3`).
+- **08:06** · test-lite · Restarted wedged `v3-test` session (`01MA0HBQQD2MYX6VRT3F173N74`, busy 37m, `buildx` paused) and split `test-lite` into 3 short steps; dispatched Step 1/3 (lockfile cutoff audit, Wallet smoke, standalone Yoga `T3`).
+- **08:13** · test-lite (step 1/3) · `S1` lockfile audit (758/758 `<= cutoff`) and `S3` Wallet smoke passed; `S3` Yoga `T3` failed on duplicate `x-request-id` headers from Yoga `6.2.0` built-in `useRequestId` + `mergeResponseHeaders` `append`. Dispatching Step 2/3 (disposable PG 18 `S2` live DB suites) before routing `fix-tests`.
+- **08:18** · test-lite (step 2/3) · `0057` live suites `44 passed, 0 failed, 2 skipped` (`A1 audit`/`B1 upgrade` legacy-only); `0056` setup failed (baseline skips DDL); reminders deferred.
+- **08:20** · fix-tests · Expanded `Owned files` for `lib/graphql/{money-yoga,baby-yoga,http-handler,baby-http-handler}.ts` + `baby-yoga.test.ts` per `@human` directive (`Runner 01MA0KNRG645T2TSJXBJ9CF3JJ`); `clarity-check ok — fix-tests` dispatched to `v3-code` (`gemini-4-hydrogen-medium` / Gemini / `medium`).
+- **08:21** · verify-pass · settle-gen:1
+- **08:21** · stale updated (+['review-stale', 'test-stale'] -none)
+- **08:21** · fix-tests · `gemini-4-hydrogen-medium` / Gemini / `medium` · `Result: verify-pass` (TDD Red → Green for Yoga `6.2.0` `x-request-id`: `requestId: false` in `money-yoga.ts`/`baby-yoga.ts`, `out.set` in `mergeResponseHeaders`, `10/10` standalone `T3` + `pnpm test`/`lint`/`typecheck`/`build` passed). Scope check clean (`OUT_OF_SCOPE: []`).
+- clarity-check ok — code-review-phase · Dispatched `code-review-phase` to `v3-review` (`gpt-6.2-sol` / GPT / `medium`).
+- **08:22** · code-review-phase · `gpt-6.2-sol` / GPT / `medium` · `05-review-log.md` `Adversarial: clean`, `Quality: clean`; cleared `review-stale`.
+- **08:22** · parallel · Set `Pending parallel: lens-api, lens-db, lens-security`; dispatching `lens-api` to `v3-review` (`gpt-6.2-sol` / GPT / `medium`).
+- **08:22** · lens-api · `gpt-6.2-sol` / GPT / `medium` · `05-lens-api.md` `Result: clean`.
+- **08:22** · parallel · Dispatching `lens-db` to `v3-review` (`gpt-6.2-sol` / GPT / `medium`).
+- **08:23** · lens-db · `gpt-6.2-sol` / GPT / `medium` · `05-lens-db.md` `Result: clean`.
+- **08:23** · parallel · Dispatching `lens-security` to `v3-review` (`gpt-6.2-sol` / GPT / `medium`).
+- **08:23** · lens-security · `gpt-6.2-sol` / GPT / `medium` · `05-lens-security.md` `Result: clean`.
+- **08:23** · parallel · Cleared `Pending parallel` (`none`). Dispatched `merge-findings` to `v3-review` (`gpt-6.2-sol` / GPT / `medium`).
+- **08:24** · merge-findings · `gpt-6.2-sol` / GPT / `medium` · `05-review-log.md` `## Merged Result: clean`.
+- **08:24** · test-lite · Dispatched post-`fix-tests` `test-lite` (Part A: unit/lint/typecheck/build + standalone `T3` Yoga `x-request-id` verification) to `v3-test` (`gpt-6.2-sol` / GPT / `medium`).
+- **08:27** · test-lite (part A/A2) · `pnpm test`, `test:module-mocks` (26/26), `lint` (0 errors), `typecheck`, `build` passed; `T3` `onError`, single `x-request-id` === `extensions.requestId` (untrusted inbound ignored), tokens, and prod introspection passed on both endpoints; depth/alias returned HTTP 200 with errors (no data). Dispatched Part B (`pnpm test` full counts, `0056`/`reminders`/live `yoga` DB tests, Docker `migrator`/`runner` smoke, final `06-test-log.md`).
+- **08:29** · test-lite (part B) · `pnpm test` (`1886`: `1815` pass, `0` fail, `71` skip; mocks `26/26`) and `reminders-postgres.test.ts` (`1/1`) passed; `money-yoga.test.ts` timed out waiting on `db` 30s `idle_timeout`; `0056` and Docker pending. Dispatched Part B2 (`90s` timeout for `yoga` live, `0056` DDL, Docker `migrator`/`runner`).
+- **08:30** · test-lite (part B2) · `PG18` `0057` migration (`58` rows) and `money-yoga.test.ts` + `baby-yoga.test.ts` (`25/25`, `0` skips) passed; `rm -rf` blocked by execution guard. Dispatched Part B3 (`mktemp -d` / Node `cpSync` without `rm -rf` for `0056` + Docker `migrator`/`runner` parity + closeout).
+- **08:32** · test-lite (part B3) · `0056` legacy (`3/3`), `reminders` (`1/1`), `Yoga DB` (`25/25`), and `Docker migrator` (`58` rows unchanged) passed; `Docker runner` build cancelled at 30s timeout. Dispatched Part B4 (`420s` timeout for `Docker runner` build/smoke + closeout).
+- **08:34** · test-lite (part B4) · `Docker runner` build passed in ~80s; container smoke blocked only because `AUTH_SECRET` was not passed to `docker run`. Dispatched Part B5 (run `uplift-runner-test` smoke with synthetic `AUTH_SECRET`/`AUTH_URL`/`AUTH_POCKET_ID_*`/`DATABASE_URL` + closeout).
+- **08:35** · test-lite (part B5) · `Docker runner` `/api/health` (200) and `/api/graphql/baby` (200, single UUID `x-request-id === extensions.requestId`) passed; `/api/graphql` returned 400 only because probe included `{ id }` on scalar `JSONObject` (`money-typeDefs.ts:251`). Dispatched Part B6 with exact `04-tasks.md` `T3` query `{ __typename moneyTransaction(id:"00000000-0000-4000-8000-000000000001") }`.
+- **08:36** · test-lite · `gpt-6.2-sol` / GPT / `medium` · `06-test-log.md` `Result: success` (`Test path last run: lite`); Docker `runner` `/api/health`, `/api/graphql` (`200`, `UNAUTHORIZED`, single UUID `x-request-id === extensions.requestId`), `/api/graphql/baby` (`200`) passed; cleared `test-stale`.
+- **08:36** · gate-c · Requested explicit Gate C approval (`commit`, `push`, `PR`, `merge`, or `leave uncommitted`) via `runner signal ask_human`.
+- **20:36** · Gate C approved (`commit, push`) · User: `"commit + push (uplift files on main)"` (`Runner 01MA23EYEKWFSMMSN7KZ75YE0S`).
+- clarity-check ok — merge · Dispatched `merge` (`commit` + `push` only on `main`) to `v3-merge` (`gemini-4-hydrogen-low` / Gemini / `low`).
+- **08:22** · stale updated (+none -['review-stale'])
+- **08:36** · stale updated (+none -['test-stale'])

@@ -52,6 +52,38 @@ describe("Money Yoga", () => {
     assert.equal(authJson.errors?.[0]?.extensions?.code, "UNAUTHORIZED");
     assert.equal(authJson.errors?.[0]?.extensions?.requestId, authRequestId);
   });
+
+  it("handleMoneyGraphQLHttp emits a single UUID x-request-id matching extensions.requestId", async () => {
+    const { handleMoneyGraphQLHttp } = await import("@/lib/graphql/http-handler");
+    const uuidRe =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+    for (const inbound of [undefined, "untrusted-client-id"]) {
+      const headers = new Headers({
+        "content-type": "application/json",
+        accept: "application/graphql-response+json",
+        authorization: "Bearer mny_invalid_token_for_test",
+      });
+      if (inbound) headers.set("x-request-id", inbound);
+      const req = new Request("http://localhost/api/graphql", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          query:
+            '{ __typename moneyTransaction(id:"00000000-0000-4000-8000-000000000001") }',
+        }),
+      });
+      const res = await handleMoneyGraphQLHttp(req, "graphql-money-test");
+      const headerId = res.headers.get("x-request-id");
+      const json = (await res.json()) as {
+        errors?: Array<{ extensions?: { requestId?: string } }>;
+      };
+      assert.ok(headerId, "expected x-request-id response header");
+      assert.match(headerId, uuidRe);
+      assert.notEqual(headerId, inbound);
+      assert.equal(json.errors?.[0]?.extensions?.requestId, headerId);
+    }
+  });
 });
 
 describe("workspace RLS context", () => {
@@ -81,7 +113,8 @@ describe("workspace RLS context", () => {
 
       assert.equal(settingA, wsA);
       assert.equal(settingB, wsB);
-      assert.equal(settingOutside, null);
+      // PostgreSQL set_config(..., true) leaves '' on reused pooled sessions (matching NULLIF(..., '') in migrations).
+      assert.ok(settingOutside === null || settingOutside === "");
     },
   );
 });

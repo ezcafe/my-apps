@@ -1,0 +1,17 @@
+autoInstallPeers: true
+strictPeerDependencies: false
+minimumReleaseAge: 4320
+minimumReleaseAgeStrict: true
+minimumReleaseAgeIgnoreMissingTime: false
+
+overrides:
+  esbuild: 0.28.2
+  joi: 17.13.9
+  graphql: ^17.1.0
+  node-forge: ^1.4.4
+
+allowBuilds:
+  esbuild: true
+  fsevents: true
+  sharp: true
+  unrs-resolver: true

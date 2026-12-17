@@ -95,6 +95,7 @@ const yoga = createYoga({
   schema,
   graphqlEndpoint: "/api/graphql",
   landingPage: false,
+  requestId: false,
   context: async ({ request }) => {
     const responseHeaders =
       responseHeadersByRequest.get(request) ?? new Headers();

@@ -9,7 +9,11 @@ const graphqlRpm = Number(process.env.MONEY_GRAPHQL_RPM ?? 60);
 function mergeResponseHeaders(response: Response, extra: Headers): Response {
   const out = new Headers(response.headers);
   extra.forEach((value, key) => {
-    out.append(key, value);
+    if (key.toLowerCase() === "x-request-id") {
+      out.set(key, value);
+    } else {
+      out.append(key, value);
+    }
   });
   return new Response(response.body, {
     status: response.status,

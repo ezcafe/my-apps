@@ -71,6 +71,37 @@ describe("baby GraphQL authz (context helpers)", () => {
       (e: unknown) => e instanceof Error && e.message === "SERVICE_UNAVAILABLE",
     );
   });
+
+  it("handleBabyGraphQLHttp emits a single UUID x-request-id matching extensions.requestId", async () => {
+    const { handleBabyGraphQLHttp } = await import(
+      "@/lib/graphql/baby-http-handler"
+    );
+    const uuidRe =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+    for (const inbound of [undefined, "untrusted-client-id"]) {
+      const headers = new Headers({
+        "content-type": "application/json",
+        accept: "application/graphql-response+json",
+        authorization: "Bearer mny_invalid_token_for_test",
+      });
+      if (inbound) headers.set("x-request-id", inbound);
+      const req = new Request("http://localhost/api/graphql/baby", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ query: "{ __typename babyOpenSleep { __typename } }" }),
+      });
+      const res = await handleBabyGraphQLHttp(req);
+      const headerId = res.headers.get("x-request-id");
+      const json = (await res.json()) as {
+        errors?: Array<{ extensions?: { requestId?: string } }>;
+      };
+      assert.ok(headerId, "expected x-request-id response header");
+      assert.match(headerId, uuidRe);
+      assert.notEqual(headerId, inbound);
+      assert.equal(json.errors?.[0]?.extensions?.requestId, headerId);
+    }
+  });
 });
 
 describe("baby GraphQL schema (real resolvers)", () => {

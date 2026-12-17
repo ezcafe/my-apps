@@ -348,7 +348,7 @@ export async function listMoneyTransactions(
       } else {
         conditions.push(
           or(
-            sql`${moneyTransaction.occurredAt} > ${occurredAt}`,
+            gt(moneyTransaction.occurredAt, occurredAt),
             and(
               eq(moneyTransaction.occurredAt, occurredAt),
               gt(moneyTransaction.id, id),

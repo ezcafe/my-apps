@@ -20,6 +20,7 @@ function createClient(connectionString: string, max: number, applicationName: st
   return postgres(connectionString, {
     max,
     prepare: false,
+    infer: true,
     idle_timeout: 30,
     connect_timeout: 5,
     max_lifetime: 60 * 30,
