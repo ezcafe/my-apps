@@ -7,7 +7,11 @@ import { MoneyWidgetFiltersButton } from "@/components/money-widget-filters-butt
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { MoneyStatementRowsSkeleton } from "@/components/money-statement";
-import { moneyDetailReturn, moneyLedgerPage, moneyLedgerPageHref } from "@/lib/money-statement";
+import {
+  formatStatementDate, MONEY_STATEMENT_DESCRIPTION, MONEY_STATEMENT_DIVIDER,
+  MONEY_STATEMENT_LIST, MONEY_STATEMENT_ROW, MONEY_STATEMENT_ROW_AMOUNT,
+  moneyDetailReturn, moneyLedgerPage, moneyLedgerPageHref,
+} from "@/lib/money-statement";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -137,7 +141,7 @@ export function MoneyTransactionStream({
   currency: string;
   deferFetchUntilVisible?: boolean;
   compact?: boolean;
-  statement?: boolean;
+  statement?: boolean | "full-list";
   emptyState?: MoneyLedgerEmptyState;
   filters?: MoneyStreamFiltersProps;
   onExportCsv?: () => void;
@@ -579,23 +583,23 @@ export function MoneyTransactionStream({
       {(transactionsQuery.isLoading || transactionsQuery.isPlaceholderData) && !editQuery.data ? (
         statement ? <MoneyStatementRowsSkeleton /> : <MoneyTransactionStreamSkeleton compact={compact} showFilters={false} showPaging={page > 1 && !transactionsQuery.isPlaceholderData} />
       ) : statement && filteredRows.length > 0 ? (
-        <ul className="border-t border-border">
+        <ul className={MONEY_STATEMENT_LIST}>
           {groups.flatMap((group) => group.items.map((row) => {
             const account = accounts.find(({ id }) => id === row.accountId);
             const category = row.categoryId ? categoryById.get(row.categoryId) : undefined;
             const title = row.notes?.trim() || (category ? moneyCategoryLabel(category, categoryById) : row.kind === "transfer" ? "Transfer" : "Uncategorized");
             const sign = row.kind === "expense" ? "−" : row.kind === "income" ? "+" : "";
-            const date = new Date(group.dateKey + "T00:00:00Z").toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" });
-            const returnTo = `/money?${new URLSearchParams({ month: group.dateKey.slice(0, 7) })}`;
+            const date = formatStatementDate(group.dateKey);
+            const returnTo = detailReturnTo ?? `/money?${new URLSearchParams({ month: group.dateKey.slice(0, 7) })}`;
             const href = `/money/transactions/${row.id}?${new URLSearchParams({ returnTo })}`;
-            return <li key={row.id} className="border-b border-border">
-              <Link href={href} className="fx-press grid min-h-12 grid-cols-[3.25rem_minmax(0,1fr)_minmax(4.5rem,auto)] items-baseline gap-3 py-3 text-foreground transition-colors hover:text-accent">
+            return <li key={row.id} className={MONEY_STATEMENT_DIVIDER}>
+              <Link href={href} className={MONEY_STATEMENT_ROW}>
                 <time dateTime={group.dateKey} className="text-sm text-muted">{date}</time>
-                <span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
-                <span className="max-w-[min(35cqi,16ch)] text-end font-medium [overflow-wrap:anywhere]">{sign}{formatMinor(row.amountMinor, account?.currency ?? currency)}</span>
+                <span className={MONEY_STATEMENT_DESCRIPTION}>{title}</span>
+                <span className={MONEY_STATEMENT_ROW_AMOUNT}>{sign}{formatMinor(row.amountMinor, account?.currency ?? currency)}</span>
               </Link>
             </li>;
-          })).slice(0, 5)}
+          })).slice(0, statement === true ? 5 : undefined)}
         </ul>
       ) : groups.length === 0 && (loadErr || !transactionsQuery.isSuccess) ? null
       : groups.length === 0 && canClear ? (

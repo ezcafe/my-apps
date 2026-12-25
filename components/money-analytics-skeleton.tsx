@@ -684,24 +684,34 @@ export function MoneyQuickAddSkeleton({
 }) {
   return (
     <div className="grid min-w-0 gap-6" role="status" aria-busy="true" aria-label="Loading transaction">
-      <div className="space-y-4 rounded-[var(--radius-md)] border border-border bg-surface p-5">
-        {showInput ? <Skeleton className="h-7 w-full rounded-[var(--radius-sm)]" /> : null}
-        <div className="flex flex-wrap gap-2">
-          {["w-20", "w-24", "w-24", "w-24", "w-24", "w-16"].map((width, index) => (
-            <Skeleton key={index} className={cn("h-8 rounded-[var(--radius-sm)]", width)} />
-          ))}
+      <div className="grid gap-2">
+        <Skeleton className="h-4 w-16 rounded-[var(--radius-sm)]" />
+        <div className="flex flex-wrap items-baseline gap-3">
+          <Skeleton className="h-[clamp(2.625rem,10cqi,6rem)] w-48 rounded-[var(--radius-sm)]" />
+          <Skeleton className="h-4 w-10 rounded-[var(--radius-sm)]" />
         </div>
-        <Skeleton className="h-8 w-full rounded-[var(--radius-sm)]" />
-        <div className="flex flex-wrap gap-2">
-          <Skeleton className="h-[3.125rem] w-full rounded-[var(--radius-md)]" />
-        </div>
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <Skeleton className="h-8 w-12 rounded-[var(--radius-sm)]" />
+        <Skeleton className="h-8 w-16 rounded-[var(--radius-sm)]" />
+      </div>
+      <div className="grid gap-2">
+        <Skeleton className="h-4 w-20 rounded-[var(--radius-sm)]" />
+        <Skeleton className="h-11 w-full rounded-[var(--radius-md)]" />
+      </div>
+      {showInput ? <Skeleton className="h-11 w-full rounded-[var(--radius-md)]" /> : null}
+      <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
+        {["w-20", "w-24", "w-24", "w-24", "w-16"].map((width, index) => (
+          <Skeleton key={index} className={cn("h-11 rounded-[var(--radius-md)]", width)} />
+        ))}
+        <Skeleton className="h-11 w-32 rounded-[var(--radius-md)]" />
       </div>
       {editing ? (
         <div className="flex flex-wrap items-center gap-3">
           {showDelete ? (
-            <Skeleton className="h-[2.375rem] w-[4.5rem] rounded-[var(--radius-md)]" />
+            <Skeleton className="h-9 w-20 rounded-[var(--radius-md)]" />
           ) : null}
-          <Skeleton className="h-[2.375rem] w-20 rounded-[var(--radius-md)]" />
+          <Skeleton className="h-9 w-20 rounded-[var(--radius-md)]" />
         </div>
       ) : null}
     </div>

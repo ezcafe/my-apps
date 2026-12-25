@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Alert } from "@/components/ui/alert";
-import { buttonClassName } from "@/components/ui/button";
+import { Button, buttonClassName } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TransactionEditForm } from "@/components/transaction-edit-form";
 import { useWorkspaceCurrency } from "@/components/money-workspace-provider";
 import { moneyAnalyticsChartLookupsQueryOptions, moneyTransactionQueryOptions } from "@/lib/money-query-options";
 import { formatMinor } from "@/lib/format-money";
@@ -14,6 +16,7 @@ import { cn } from "@/lib/cn";
 const layout = cn(SHELL_FULL_SPAN, "money-foldable-safe mx-auto grid w-full max-w-4xl gap-6 @container");
 
 export function MoneyStatementDetail({ id, returnTo }: { id: string; returnTo: string }) {
+  const [editing, setEditing] = useState(false);
   const { workspaceId, workspaceReady, defaultCurrency } = useWorkspaceCurrency();
   const workspace = workspaceId ?? "";
   const enabled = workspaceReady && Boolean(workspace);
@@ -24,11 +27,24 @@ export function MoneyStatementDetail({ id, returnTo }: { id: string; returnTo: s
   if (!enabled || transaction.isPending || (row && lookups.isPending)) return <MoneyStatementDetailSkeleton />;
   if (!row) return <section className={layout}><Alert variant="error" title="Transaction unavailable" />{back}</section>;
 
+  if (editing) {
+    return (
+      <section className={layout} aria-label="Edit transaction">
+        <TransactionEditForm
+          transactionId={id}
+          variant="detail"
+          returnTo={returnTo}
+          onClose={() => setEditing(false)}
+          onSaved={() => setEditing(false)}
+        />
+      </section>
+    );
+  }
+
   const account = lookups.data?.moneyAccounts.find(({ id }) => id === row.accountId);
   const category = lookups.data?.moneyCategories.find(({ id }) => id === row.categoryId);
   const amount = formatMinor(row.amountMinor, account?.currency ?? defaultCurrency);
   const sign = row.kind === "expense" ? "−" : row.kind === "income" ? "+" : "";
-  const query = new URLSearchParams({ edit: id, returnTo });
   return (
     <section className={layout} aria-label="Transaction details">
       <div className="grid gap-3">
@@ -46,7 +62,7 @@ export function MoneyStatementDetail({ id, returnTo }: { id: string; returnTo: s
       </dl>
       <div className="flex flex-wrap gap-2">
         {back}
-        <Link href={`/money/transactions?${query}`} className={buttonClassName({ variant: "secondary" })}>Edit</Link>
+        <Button type="button" variant="secondary" onClick={() => setEditing(true)}>Edit</Button>
       </div>
     </section>
   );

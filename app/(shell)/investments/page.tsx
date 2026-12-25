@@ -3,10 +3,7 @@ import { InvestmentOverviewPage } from "@/components/investment-overview-page";
 import { auth } from "@/auth";
 import { getQueryClient } from "@/lib/get-query-client";
 import { moneyLedgerSsrIncludeSummary } from "@/lib/money-ledger-list-options";
-import {
-  prefetchInvestmentOverview,
-  prefetchMoneyLedger,
-} from "@/lib/money-ssr-prefetch";
+import { prefetchMoneyLedger } from "@/lib/money-ssr-prefetch";
 import { MONEY_LEDGER_INVESTMENT } from "@/lib/money-ledger-presets";
 
 export default async function InvestmentsPage() {
@@ -14,12 +11,9 @@ export default async function InvestmentsPage() {
   const userSub = session?.user?.id;
   const queryClient = getQueryClient();
   if (userSub) {
-    await Promise.all([
-      prefetchMoneyLedger(queryClient, MONEY_LEDGER_INVESTMENT, userSub, {
-        includeSummary: moneyLedgerSsrIncludeSummary(),
-      }),
-      prefetchInvestmentOverview(queryClient, userSub),
-    ]);
+    await prefetchMoneyLedger(queryClient, MONEY_LEDGER_INVESTMENT, userSub, {
+      includeSummary: moneyLedgerSsrIncludeSummary(),
+    });
   }
 
   return (

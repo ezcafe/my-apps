@@ -5,9 +5,9 @@
 - **Mode:** simple
 - **Review profile:** lite
 - **Has UI / API / DB / auth/PII/schema:** no | yes | yes | no
-- **Status:** running
-- **Last stage:** gate-c
-- **Next:** merge
+- **Status:** done
+- **Last stage:** merge
+- **Next:** Stop
 - **Notes:** ideation-confirmed, has-flip — api, db — gen:1
 - **Provenance:** ideation-confirmed — user: "uplift dependencies to latest versions which released at leats 3 days ago"; gate-b-approved — user: "yes (Runner 01MA0HGGCXNVPAM7P8TV87XFAH)"; gate-c-approved — user: "commit + push (uplift files on main) (Runner 01MA23EYEKWFSMMSN7KZ75YE0S)"
 
@@ -137,5 +137,6 @@
 - **08:36** · gate-c · Requested explicit Gate C approval (`commit`, `push`, `PR`, `merge`, or `leave uncommitted`) via `runner signal ask_human`.
 - **20:36** · Gate C approved (`commit, push`) · User: `"commit + push (uplift files on main)"` (`Runner 01MA23EYEKWFSMMSN7KZ75YE0S`).
 - clarity-check ok — merge · Dispatched `merge` (`commit` + `push` only on `main`) to `v3-merge` (`gemini-4-hydrogen-low` / Gemini / `low`).
+- **20:37** · merge · `gemini-4-hydrogen-low` / Gemini / `low` · Commit `7a8269c` pushed to `origin/main` (`Result: success`; 20 pre-existing dirty files preserved untouched); stamped `Status: done`.
 - **08:22** · stale updated (+none -['review-stale'])
 - **08:36** · stale updated (+none -['test-stale'])

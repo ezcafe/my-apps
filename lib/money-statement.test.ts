@@ -60,3 +60,10 @@ test("validates ledger pages and preserves filters in page links", () => {
   assert.equal(moneyLedgerPageHref(href, 2), href + "&page=2");
   assert.equal(moneyLedgerPageHref(href + "&page=2", 1), href);
 });
+
+test("investment activity details return to the investments home", async () => {
+  const { moneyDetailReturn } = await import("./money-statement");
+  assert.equal(moneyDetailReturn("/investments"), "/investments");
+  assert.equal(moneyDetailReturn("/investments/settings"), "/money/transactions");
+  assert.equal(moneyDetailReturn("/investments-extra"), "/money/transactions");
+});

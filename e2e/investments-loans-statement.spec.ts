@@ -31,6 +31,27 @@ async function mockFinanceData(page: Page, firstInvestmentSummary: Promise<void>
     const operation = /\bquery\s+(\w+)/.exec(request?.query ?? "")?.[1];
     let data: object;
     switch (operation) {
+      case "MoneyTransactions":
+        data = {
+          moneyTransactions: {
+            data: [{
+              id: "00000000-0000-4000-8000-000000000033",
+              accountId: instrumentId,
+              kind: "expense",
+              amountMinor: 50_000,
+              occurredAt: new Date().toISOString(),
+              categoryId: null,
+              merchantId: null,
+              notes: "ETF purchase",
+              tagIds: [],
+            }],
+            total: 1,
+            page: 1,
+            pageSize: 20,
+            hasMore: false,
+          },
+        };
+        break;
       case "InvestmentInsightsAtf":
         if (showingFirstInvestmentSummary) {
           showingFirstInvestmentSummary = false;
@@ -160,6 +181,24 @@ async function expectAccentAction(action: Locator) {
   })).toBe(true);
 }
 
+async function prepareStatementPage(page: Page, width: number, theme: "light" | "dark") {
+  await page.setViewportSize({ width, height: 850 });
+  await page.addInitScript((preference) => {
+    localStorage.setItem("workspace_theme", preference);
+    localStorage.setItem("workspace_style", "quiet");
+  }, theme);
+  // Make SSR prefetch stale so the client reads these fixture responses.
+  await page.clock.setFixedTime(Date.now() + 15 * 60_000);
+}
+
+async function expectStatementRow(row: Locator) {
+  await expect(row).toBeVisible();
+  await expect(row).toHaveCSS("display", "grid");
+  await expect(row).toHaveCSS("align-items", "baseline");
+  await expect(row).toHaveCSS("column-gap", "12px");
+  await expect(row.locator(":scope > :last-child")).toHaveCSS("text-align", "end");
+}
+
 async function expectNoOverflow(page: Page, width: number) {
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 }
@@ -179,15 +218,12 @@ test("Investments streams a loading layout without extra ledger totals", async (
 
 for (const width of [320, 1280]) {
   for (const theme of ["light", "dark"] as const) {
-    test(`Finance home controls at ${width}px in ${theme}`, async ({ page }) => {
+    test(`Finance home statements at ${width}px in ${theme}`, async ({ page }) => {
       test.skip(!hasAuthStorage(), "requires a signed-in workspace");
-      await page.setViewportSize({ width, height: 850 });
-      await page.addInitScript((preference) => {
-        localStorage.setItem("workspace_theme", preference);
-        localStorage.setItem("workspace_style", "quiet");
-      }, theme);
-      await page.clock.setFixedTime(Date.now() + 15 * 60_000);
-      await mockFinanceData(page, Promise.resolve());
+      await prepareStatementPage(page, width, theme);
+      let releaseSummary!: () => void;
+      const firstInvestmentSummary = new Promise<void>((resolve) => { releaseSummary = resolve; });
+      await mockFinanceData(page, firstInvestmentSummary);
 
       await gotoAppPath(page, "/money");
       const moneyAdd = page.getByRole("link", { name: "Add transaction", exact: true });
@@ -195,10 +231,46 @@ for (const width of [320, 1280]) {
       const moneyAddClasses = await moneyAdd.getAttribute("class");
 
       await gotoAppPath(page, "/investments");
+      await expect(page.getByRole("heading", { name: "Investments", exact: true })).toBeVisible();
+      await expect(page.locator("html")).toHaveAttribute("data-style", "quiet");
+      await expect.poll(() => page.locator("html").evaluate((node) => node.classList.contains("dark"))).toBe(theme === "dark");
       const addActivity = page.getByRole("link", { name: "Add activity", exact: true });
       await expect(addActivity).toHaveAttribute("href", "/investments/new");
       await expect(addActivity.getByText("Add activity")).toBeVisible();
-      await expect(addActivity).toHaveAttribute("class", moneyAddClasses!);
+      await expect(addActivity).toHaveAttribute("class", moneyAddClasses!, { timeout: 5_000 });
+      const activity = page.getByRole("region", { name: "Activity", exact: true });
+      const activityRow = activity.getByRole("link", { name: /ETF purchase/ });
+      await expectStatementRow(activityRow);
+      await expect(activityRow.locator(":scope > time:first-child")).toBeVisible();
+      await expect(activity.getByText("Today", { exact: true })).toHaveCount(0);
+      const portfolioSummary = page.getByRole("region", { name: "Portfolio summary" });
+      const loadingSummary = portfolioSummary.getByRole("status", { name: "Loading summary", exact: true });
+      await expect(loadingSummary).toBeVisible();
+      const pendingSummaryHeight = await loadingSummary.evaluate((node) => node.getBoundingClientRect().height);
+      releaseSummary();
+      const period = portfolioSummary.getByLabel("Results period, November 2026");
+      await expect(period).toBeVisible();
+      const metrics = portfolioSummary.locator("p").filter({ hasText: /^(Open notional|Realized P&L|Open lots) / });
+      await expect(metrics).toHaveCount(3);
+      for (const metric of await metrics.all()) {
+        await expect(metric).toHaveCSS("font-size", "14px");
+        await expect(metric.locator(":scope > span:first-child")).toHaveCSS("color", await metric.evaluate((element) => {
+          const sample = document.createElement("span");
+          sample.style.color = "var(--muted)";
+          element.append(sample);
+          const color = getComputedStyle(sample).color;
+          sample.remove();
+          return color;
+        }));
+      }
+      const liveSummaryHeight = await portfolioSummary.evaluate((node) => node.getBoundingClientRect().height);
+      expect(Math.abs(pendingSummaryHeight - liveSummaryHeight)).toBeLessThanOrEqual(2);
+      await expect(page.getByRole("heading", { name: "Holdings", exact: true })).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: "Open positions", exact: true })).toHaveCount(0);
+      await period.click();
+      await expect(portfolioSummary.getByText("2026-11-01 – 2026-11-30", { exact: true })).toBeVisible();
+      await period.press("Escape");
+      await expectNoOverflow(page, width);
 
       await gotoAppPath(page, "/loans");
       const addLoan = page.getByRole("link", { name: "Add loan", exact: true });
@@ -289,36 +361,10 @@ for (const width of [320, 1280]) {
 
     });
 
-    test(`Finance statement pages at ${width}px in ${theme}`, async ({ page }) => {
+    test(`Finance insights and loan schedule at ${width}px in ${theme}`, async ({ page }) => {
       test.skip(!hasAuthStorage(), "requires a signed-in workspace");
-      await page.setViewportSize({ width, height: 850 });
-      await page.addInitScript((preference) => {
-        localStorage.setItem("workspace_theme", preference);
-        localStorage.setItem("workspace_style", "quiet");
-      }, theme);
-      // Make SSR prefetch stale so the client reads these fixture responses.
-      await page.clock.setFixedTime(Date.now() + 15 * 60_000);
-      let releaseSummary!: () => void;
-      const firstInvestmentSummary = new Promise<void>((resolve) => { releaseSummary = resolve; });
-      await mockFinanceData(page, firstInvestmentSummary);
-
-      await gotoAppPath(page, "/investments");
-      await expect(page.getByRole("heading", { name: "Investments", exact: true })).toBeVisible();
-      await expect(page.locator("html")).toHaveAttribute("data-style", "quiet");
-      await expect.poll(() => page.locator("html").evaluate((node) => node.classList.contains("dark"))).toBe(theme === "dark");
-      const addActivity = page.getByRole("link", { name: "Add activity", exact: true });
-      await expect(addActivity).toHaveAttribute("href", "/investments/new");
-      await expect(addActivity.getByText("Add activity")).toBeVisible();
-      const portfolioSummary = page.getByRole("region", { name: "Portfolio summary" });
-      const loadingSummary = portfolioSummary.getByRole("status", { name: "Loading summary", exact: true });
-      await expect(loadingSummary).toBeVisible();
-      const pendingSummaryHeight = await loadingSummary.evaluate((node) => node.getBoundingClientRect().height);
-      releaseSummary();
-      await expectLeadAmount(portfolioSummary, "Results", "Open notional");
-      const liveSummaryHeight = await portfolioSummary.evaluate((node) => node.getBoundingClientRect().height);
-      expect(Math.abs(pendingSummaryHeight - liveSummaryHeight)).toBeLessThanOrEqual(2);
-      await expect(page.getByRole("region", { name: "Portfolio snapshot" }).getByText("VTI", { exact: true })).toHaveCount(2);
-      await expectNoOverflow(page, width);
+      await prepareStatementPage(page, width, theme);
+      await mockFinanceData(page, Promise.resolve());
 
       await gotoAppPath(page, "/investments/insights");
       await expectLeadAmount(page.getByRole("region", { name: "Summary metrics" }), "Results", "Open notional");

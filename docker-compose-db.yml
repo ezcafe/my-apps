@@ -12,8 +12,18 @@ services:
     # postgres:18+ — mount parent dir only (see https://github.com/docker-library/postgres/pull/1259).
     volumes:
       - money_pg_data:/var/lib/postgresql
-      - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
-      - ./docker/postgres-role-passwords.sh:/docker-entrypoint-initdb.d/02-role-passwords.sh:ro
+      - type: bind
+        source: ./docker/postgres-init.sql
+        target: /docker-entrypoint-initdb.d/01-init.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./docker/postgres-role-passwords.sh
+        target: /docker-entrypoint-initdb.d/02-role-passwords.sh
+        read_only: true
+        bind:
+          create_host_path: false
     healthcheck:
       # The temporary server for init scripts only listens on a Unix socket.
       test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']

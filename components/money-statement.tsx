@@ -4,38 +4,53 @@ import { useRef, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { MONEY_STATEMENT_COLUMNS, MONEY_STATEMENT_DIVIDER, MONEY_STATEMENT_LIST, moneyStatementMonth } from "@/lib/money-statement";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatMinor, getCurrencyFractionDigits } from "@/lib/format-money";
 import { moneyAnalyticsSummaryQueryOptions } from "@/lib/money-query-options";
 
 const amountStyle = "min-w-0 break-all text-[clamp(2.625rem,13cqi,7rem)] leading-none font-light tracking-[-0.065em]";
 
-export function MoneyStatementPeriod({ from, to, onChange }: { from: string; to: string; onChange: (month: string) => void }) {
+export function MoneyStatementPeriod({
+  from, to, onChange, label = "Spent", scope = "Checking, cash and credit activity",
+}: {
+  from: string;
+  to: string;
+  onChange?: (month: string) => void;
+  label?: string;
+  scope?: string;
+}) {
   const disclosure = useRef<HTMLDetailsElement>(null);
   const monthButton = useRef<HTMLElement>(null);
   const month = from.slice(0, 7);
   const monthLabel = new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(from));
+  const monthRange = moneyStatementMonth(month);
+  const isMonth = from === monthRange.fromDate && to === monthRange.toDate;
+  const periodLabel = onChange || isMonth
+    ? monthLabel
+    : new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" })
+        .formatRange(new Date(from), new Date(to));
   function close() {
     if (disclosure.current) disclosure.current.open = false;
     monthButton.current?.focus();
   }
   return (
     <div className="relative flex flex-wrap items-baseline gap-x-1.5">
-      <span className="text-muted">Spent in</span>
+      <span className="text-muted">{label} in</span>
       <details ref={disclosure} onKeyDown={(event) => { if (event.key === "Escape") close(); }}>
-        <summary ref={monthButton} aria-label={`Choose statement month, ${monthLabel}`} className="fx-press flex min-h-11 cursor-pointer list-none items-center gap-1.5 font-medium [&::-webkit-details-marker]:hidden">
-          {monthLabel} <span className="text-accent" aria-hidden>⌄</span>
+        <summary ref={monthButton} aria-label={onChange ? `Choose statement month, ${monthLabel}` : `${label} period, ${periodLabel}`} className="fx-press flex min-h-11 cursor-pointer list-none items-center gap-1.5 font-medium [&::-webkit-details-marker]:hidden">
+          {periodLabel} <span className="text-accent" aria-hidden>⌄</span>
         </summary>
         <div className="absolute inset-s-0 z-20 grid w-max max-w-full gap-2 rounded-[var(--radius-md)] border border-border bg-surface p-4">
-          <label className="grid gap-1 text-sm">Statement month
+          {onChange ? <label className="grid gap-1 text-sm">Statement month
             <input className="min-h-11 rounded-[var(--radius-sm)] border border-border bg-background px-2" type="month" value={month} onChange={(event) => {
               if (!event.target.value) return;
               onChange(event.target.value);
               close();
             }} />
-          </label>
+          </label> : null}
           <p className="text-sm text-muted">{from} – {to}</p>
-          <p className="text-sm text-muted">Checking, cash and credit activity</p>
+          <p className="text-sm text-muted">{scope}</p>
         </div>
       </details>
     </div>
@@ -59,21 +74,31 @@ export function MoneyStatementTotals({ workspaceId, query, currency, ready, hasA
   }
   const stats = summary.data?.moneyAnalyticsSummary.stats;
   if (!ready || budgetLoading || (hasAccounts && !stats)) return <MoneyStatementTotalsSkeleton showBudget={Boolean(workspaceBudget)} />;
-  const places = getCurrencyFractionDigits(currency);
-  const spent = new Intl.NumberFormat("en-US", { minimumFractionDigits: places, maximumFractionDigits: places })
-    .format(Math.abs(hasAccounts ? stats?.expenseMinor ?? 0 : 0) / 10 ** places);
   return (
-    <div className="grid gap-3" aria-live="polite">
+    <MoneyStatementFigures amountMinor={Math.abs(hasAccounts ? stats?.expenseMinor ?? 0 : 0)} currency={currency}>
+      <MoneyStatementMetric label="Income" value={formatMinor(hasAccounts ? stats?.incomeMinor ?? 0 : 0, currency)} />
+      {workspaceBudget ? (
+        <MoneyStatementMetric label="Budget" value={formatMinor(workspaceBudget.limitAmountMinor, workspaceBudget.currency)} />
+      ) : null}
+    </MoneyStatementFigures>
+  );
+}
+
+export function MoneyStatementFigures({ amountMinor, currency, children }: {
+  amountMinor: number;
+  currency: string;
+  children: ReactNode;
+}) {
+  const places = getCurrencyFractionDigits(currency);
+  const amount = new Intl.NumberFormat("en-US", { minimumFractionDigits: places, maximumFractionDigits: places })
+    .format(amountMinor / 10 ** places);
+  return (
+    <div className="grid min-w-0 gap-3" aria-live="polite">
       <div className="flex flex-wrap items-baseline gap-x-3">
-        <p className={amountStyle}>{spent}</p>
+        <p className={amountStyle}>{amount}</p>
         <span className="text-sm font-medium text-muted">{currency}</span>
       </div>
-      <div className="text-sm">
-        <MoneyStatementMetric label="Income" value={formatMinor(hasAccounts ? stats?.incomeMinor ?? 0 : 0, currency)} />
-        {workspaceBudget ? (
-          <MoneyStatementMetric label="Budget" value={formatMinor(workspaceBudget.limitAmountMinor, workspaceBudget.currency)} />
-        ) : null}
-      </div>
+      <div className="text-sm">{children}</div>
     </div>
   );
 }
@@ -82,23 +107,24 @@ export function MoneyStatementMetric({ label, value }: { label: string; value: R
   return <p><span className="text-muted">{label} </span>{value}</p>;
 }
 
-export function MoneyStatementTotalsSkeleton({ showBudget = false }: { showBudget?: boolean } = {}) {
+export function MoneyStatementTotalsSkeleton({ showBudget = false, metricCount = showBudget ? 2 : 1 }: { showBudget?: boolean; metricCount?: number } = {}) {
   return <div className="grid gap-3" aria-hidden>
-    <div className={amountStyle}><Skeleton className="inline-block h-[0.74em] w-[min(7ch,100%)] rounded-[var(--radius-sm)]" /></div>
+    <div className={amountStyle}><Skeleton className="block h-[1em] w-[min(7ch,100%)] rounded-[var(--radius-sm)]" /></div>
     <div className="grid">
-      <Skeleton className="h-5 w-28 max-w-full rounded-[var(--radius-sm)]" />
-      {showBudget ? <Skeleton className="h-5 w-28 max-w-full rounded-[var(--radius-sm)]" /> : null}
+      {Array.from({ length: metricCount }, (_, index) => (
+        <Skeleton key={index} className="h-5 w-28 max-w-full rounded-[var(--radius-sm)]" />
+      ))}
     </div>
   </div>;
 }
 
-export function MoneyStatementRowsSkeleton({ accountRows = false }: { accountRows?: boolean } = {}) {
-  const columns = accountRows ? "grid-cols-[minmax(0,1fr)_5rem]" : "grid-cols-[3.25rem_minmax(0,1fr)_5rem]";
-  return <div className={accountRows ? undefined : "border-t border-border"} aria-hidden>
-    {[0, 1, 2].map((row) => <div key={row} className={`grid min-h-12 items-center gap-3 border-b border-border ${columns}`}>
+export function MoneyStatementRowsSkeleton({ accountRows = false, label }: { accountRows?: boolean; label?: string } = {}) {
+  const columns = accountRows ? "grid-cols-[minmax(0,1fr)_5rem]" : MONEY_STATEMENT_COLUMNS;
+  return <div className={accountRows ? undefined : MONEY_STATEMENT_LIST} role={label ? "status" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+    {[0, 1, 2].map((row) => <div key={row} className={`grid min-h-12 items-center gap-3 ${MONEY_STATEMENT_DIVIDER} ${columns}`}>
       {accountRows ? null : <Skeleton className="h-3 w-9 rounded-[var(--radius-sm)]" />}
       <Skeleton className="h-4 w-24 max-w-full rounded-[var(--radius-sm)]" />
-      <Skeleton className="h-4 w-16 justify-self-end rounded-[var(--radius-sm)]" />
+      <Skeleton className="h-4 w-16 max-w-full justify-self-end rounded-[var(--radius-sm)]" />
     </div>)}
   </div>;
 }

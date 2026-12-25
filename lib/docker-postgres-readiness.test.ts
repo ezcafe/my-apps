@@ -20,3 +20,14 @@ test("the app waits for role passwords to be applied to existing PostgreSQL volu
   const app = compose.split("\n  app:\n")[1] ?? "";
   assert.match(app, /sync-db-passwords:\s+condition: service_completed_successfully/);
 });
+
+test("database-only Compose requires both PostgreSQL initialization files to exist", () => {
+  const compose = readFileSync("docker-compose-db.yml", "utf8");
+  for (const [source, target] of [
+    ["./docker/postgres-init.sql", "01-init.sql"],
+    ["./docker/postgres-role-passwords.sh", "02-role-passwords.sh"],
+  ]) {
+    assert.ok(compose.includes(`source: ${source}\n        target: /docker-entrypoint-initdb.d/${target}\n        read_only: true\n        bind:\n          create_host_path: false`));
+    assert.ok(readFileSync(source, "utf8").trim().length > 0);
+  }
+});

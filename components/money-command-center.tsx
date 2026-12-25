@@ -33,7 +33,7 @@ import {
 import { MoneyStatementPeriod, MoneyStatementTotals, MoneyStatementRowsSkeleton } from "@/components/money-statement";
 import { moneyCurrencyAccountScope, moneyLedgerFilters, moneyLedgerPage, moneyLedgerReturnHref, moneyStatementLedgerHref, moneyStatementMonth } from "@/lib/money-statement";
 import { MoneyDashboardSkeleton } from "@/components/money-dashboard-skeleton";
-import { MoneyNLInputBar } from "@/components/money-nl-input-bar";
+import { MoneyQuickEntryFields } from "@/components/money-quick-entry-fields";
 import { parseMoneyFormKind, type MoneyFormKind } from "@/lib/money-form-kind-defaults";
 import { type MoneyHomeView } from "@/lib/money-home-url";
 import { MoneyTransactionStream } from "@/components/money-transaction-stream";
@@ -51,7 +51,7 @@ import { MoneyTransactionMoreFields } from "@/components/money-transaction-more-
 import { buildQuery } from "@/lib/analytics-build-query";
 import { analyticsFiltersEqual } from "@/lib/analytics-graphql-filters";
 import { cn } from "@/lib/cn";
-import { formatMoneyEntryAmount, parseMoneyEntryAmount } from "@/lib/money-entry-amount";
+import { parseMoneyEntryAmount } from "@/lib/money-entry-amount";
 import { formatCompactMinor, formatMinor } from "@/lib/format-money";
 import { moneyGraphQLRequest } from "@/lib/gql-client";
 import {
@@ -653,7 +653,7 @@ export function MoneyCommandCenter({
 
   return (
     <div className={cn(SHELL_FULL_SPAN, SHELL_DASHBOARD_STACK)}>
-      <div className="money-foldable-safe mx-auto flex w-full max-w-4xl @container flex-col gap-6">
+      <div className="money-foldable-safe flex w-full @container flex-col gap-6">
         {error ? (
           <Alert variant="error" title="Workspace error" description={error} />
         ) : null}
@@ -1135,29 +1135,9 @@ export function MoneyCommandCenter({
                 void handleQuickAddSubmit();
               }}
             >
-              <label className="grid gap-2 text-sm text-muted">
-                Amount
-                <span className="flex flex-wrap items-baseline gap-3">
-                  <input
-                    className="w-[min(10ch,100%)] bg-transparent text-[clamp(2.625rem,10cqi,6rem)] font-light leading-none tracking-tight text-foreground"
-                    inputMode="decimal"
-                    value={effectiveAmount}
-                    onChange={(event) => setOverrideAmount(formatMoneyEntryAmount(event.target.value, entryCurrency))}
-                    placeholder="0"
-                  />
-                  <span>{entryCurrency}</span>
-                </span>
-              </label>
-              <Field label="Description">
-                <Input value={notes ?? ""} onChange={(event) => setNotes(event.target.value)} placeholder="Lunch" />
-              </Field>
-              <MoneyNLInputBar
-                statementEntry
+              <MoneyQuickEntryFields
                 submitLabel="Save transaction"
                 busyLabel="Saving…"
-                hideInput
-                pickerAppearance="filter"
-                alwaysSearchAccounts
                 value={commandInput}
                 onChange={handleSetCommand}
                 parsed={nlParsed}
@@ -1166,6 +1146,8 @@ export function MoneyCommandCenter({
                 amountMajor={effectiveAmount}
                 onChangeAmount={setOverrideAmount}
                 currency={entryCurrency}
+                description={notes ?? ""}
+                onChangeDescription={setNotes}
                 categoryLabel={effectiveCategoryId ? effectiveCategoryLabel : ""}
                 accountLabel={effectiveAccountLabel}
                 dateLabel={dateValue}

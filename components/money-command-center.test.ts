@@ -31,6 +31,10 @@ const microinteractionsSrc = readFileSync(
   resolve("lib/microinteractions.ts"),
   "utf8",
 );
+const statementDetailSrc = readFileSync(
+  resolve("components/money-statement-detail.tsx"),
+  "utf8",
+);
 const analyticsFiltersSrc = readFileSync(
   resolve("components/analytics-filters.tsx"),
   "utf8",
@@ -58,13 +62,13 @@ describe("Money statement loading and content", () => {
     assert.match(commandCenterSrc, /aria-label="Categories"[\s\S]*min-h-12 w-full flex-col/);
   });
 
-  it("integrates parseMoneyCommand, MoneyStatementTotals, MoneyTransactionStream, MoneyCommandReportsWidget, MoneyWorkspaceSettings, and MoneyNLInputBar", () => {
+  it("integrates parseMoneyCommand, MoneyStatementTotals, MoneyTransactionStream, MoneyCommandReportsWidget, MoneyWorkspaceSettings, and MoneyQuickEntryFields", () => {
     assert.match(commandCenterSrc, /parseMoneyCommand/);
     assert.match(commandCenterSrc, /<MoneyStatementTotals/);
     assert.match(commandCenterSrc, /<MoneyTransactionStream/);
     assert.match(commandCenterSrc, /<MoneyCommandReportsWidget/);
     assert.match(commandCenterSrc, /<MoneyWorkspaceSettings/);
-    assert.match(commandCenterSrc, /<MoneyNLInputBar/);
+    assert.match(commandCenterSrc, /<MoneyQuickEntryFields/);
     assert.match(commandCenterSrc, /MONEY_TRANSACTION_CREATE_MUTATION/);
   });
 
@@ -175,15 +179,21 @@ describe("MoneyCommandCenter 2036 device & craft upgrade", () => {
 });
 
 describe("Money entry and detail", () => {
-  it("places the amount inside the native entry form before the other controls", () => {
-    assert.match(commandCenterSrc, /<form[\s\S]*inputMode="decimal"[\s\S]*<MoneyNLInputBar/);
+  it("reuses MoneyQuickEntryFields inside the native entry form", () => {
+    assert.match(commandCenterSrc, /<form[\s\S]*id=\{quickFormId\}[\s\S]*<MoneyQuickEntryFields/);
     assert.match(commandCenterSrc, /submitLabel="Save transaction"/);
   });
 
-  it("opens details from the statement and retains the ledger editor", () => {
+  it("opens details from the statement and toggles inline edit mode", () => {
     assert.match(streamSrc, /money\/transactions\/\$\{row.id\}/);
     assert.match(streamSrc, /<TransactionEditFormLazy/);
     assert.match(readFileSync("app/(shell)/money/transactions/[id]/page.tsx", "utf8"), /<MoneyStatementDetail/);
+    assert.match(statementDetailSrc, /useState\(false\)/);
+    assert.match(statementDetailSrc, /<Button[\s\S]*onClick=\{\(\) => setEditing\(true\)\}>Edit<\/Button>/);
+    assert.match(
+      statementDetailSrc,
+      /aria-label="Edit transaction"[\s\S]*<TransactionEditForm[\s\S]*transactionId=\{id\}[\s\S]*variant="detail"[\s\S]*returnTo=\{returnTo\}[\s\S]*onClose=\{\(\) => setEditing\(false\)\}[\s\S]*onSaved=\{\(\) => setEditing\(false\)\}/,
+    );
   });
 });
 
@@ -205,7 +215,7 @@ it("shows actual cash flow before an explicitly labeled estimate", () => {
 });
 
 it("uses filter styling for Quick Add pickers and the transfer destination", () => {
-  assert.match(commandCenterSrc, /<MoneyNLInputBar[\s\S]*hideInput\s+pickerAppearance="filter"/);
+  assert.match(commandCenterSrc, /<MoneyQuickEntryFields/);
   assert.match(commandCenterSrc, /destinationAccount=\{\{ selectedId: effectiveToAccountId/);
   const pickerSource = readFileSync("components/money-nl-input-bar.tsx", "utf8");
   assert.match(pickerSource, /label="To account" compact appearance=\{pickerAppearance\}[\s\S]*aria-label=\{`Date:/);

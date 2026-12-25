@@ -1,0 +1,9 @@
+{"attempt":"256159a0349b40bc84704672266000d2","stage":"design-phase","model":"gemini-helium-medium","effort":"medium","outcome":"settled","reservation_ms":87132,"failure_id":null,"failure_key":null,"verify":null}
+{"attempt":"8f141579926046a2b8ed4b64d39a8674","stage":"design-verify-phase","model":"gemini-hydrogen-medium","effort":"medium","outcome":"settled","reservation_ms":82602,"failure_id":null,"failure_key":null,"verify":null}
+{"attempt":"e657abe616aa4f168d18ebf2bcfc0140","stage":"design-update","model":"gemini-helium-high","effort":"high","outcome":"settled","reservation_ms":89644,"failure_id":null,"failure_key":null,"verify":null}
+{"attempt":"20d7c385bc6640b39ea53c46e1527978","stage":"design-verify-phase","model":"gemini-hydrogen-medium","effort":"medium","outcome":"settled","reservation_ms":36774,"failure_id":null,"failure_key":null,"verify":null}
+{"attempt":"4dca188ed5664c6a918a714c3f5adbbe","stage":"tdd-review","model":"gemini-hydrogen-medium","effort":"medium","outcome":"settled","reservation_ms":36208,"failure_id":null,"failure_key":null,"verify":null}
+{"attempt":"ac67340a6e984c39837999ec49b2f6bf","stage":"build","model":"gemini-helium-medium","effort":"medium","outcome":"released","reservation_ms":1091009,"failure_id":null,"failure_key":null,"verify":null}
+{"attempt":"247287ba2baf4f558f9590cb48e989c2","stage":"build","model":"gpt-6-luna","effort":"medium","outcome":"settled","reservation_ms":30171,"failure_id":null,"failure_key":null,"verify":"pass"}
+{"attempt":"0d412b8f0bcb4f18a99a368f7bf0ca30","stage":"code-review-phase","model":"gemini-hydrogen-medium","effort":"medium","outcome":"settled","reservation_ms":288330,"failure_id":null,"failure_key":null,"verify":null}
+{"attempt":"328ca93b1f5742cc98c9372ae04424ab","stage":"test-lite","model":"gpt-5.6-luna","effort":"medium","outcome":"settled","reservation_ms":173255,"failure_id":null,"failure_key":null,"verify":null}

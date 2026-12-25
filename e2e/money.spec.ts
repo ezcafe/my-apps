@@ -460,6 +460,75 @@ test.describe("Money command center regressions", () => {
     });
   }
 
+  test("VND amount shortcuts append zeros and hide for USD", async ({ page }) => {
+    await page.route("**/api/graphql", async (route) => {
+      const { query = "" } = route.request().postDataJSON();
+      const accounts = [
+        { id: "fixture-cash", name: "Cash", type: "cash", currency: "VND", balanceMinor: 250_000 },
+        { id: "fixture-usd", name: "US Wallet", type: "cash", currency: "USD", balanceMinor: 2_500 },
+      ];
+      if (query.includes("query MoneyBootstrap")) {
+        const workspaceId = "00000000-0000-4000-8000-000000000003";
+        await route.fulfill({ json: { data: { moneyBootstrap: {
+          workspaceId, defaultWorkspaceId: workspaceId, defaultCurrency: "VND",
+          tzName: "Asia/Ho_Chi_Minh", needsCurrencySetup: false,
+          workspaces: [{
+            id: workspaceId, name: "Test workspace", kind: "personal", ownedByUserSub: "test-user",
+            defaultCurrency: "VND", role: "owner", isDefault: true,
+          }],
+          accounts, categories: [], tags: [],
+        } } } });
+      } else if (query.includes("query MoneyAnalyticsChartLookups") || query.includes("query MoneyFormLookups") || query.includes("query MoneyAnalyticsMerchantLookups")) {
+        await route.fulfill({ json: { data: {
+          moneyAccounts: accounts,
+          moneyCategories: [],
+          moneyMerchants: [],
+          moneyTags: [],
+          moneyTopAmounts: [],
+        } } });
+      } else {
+        await route.fallback();
+      }
+    });
+
+    for (const theme of ["light", "dark"] as const) {
+      await gotoAppPath(page, "/money/new");
+      await page.evaluate((preference) => localStorage.setItem("workspace_theme", preference), theme);
+      await page.reload();
+
+      for (const width of [390, 1280]) {
+        await page.setViewportSize({ width, height: 844 });
+        await gotoAppPath(page, "/money/new");
+        await expectMoneyWorkspaceReady(page);
+        if (theme === "dark") await expect(page.locator("html")).toHaveClass(/(?:^|\s)dark(?:\s|$)/);
+        else await expect(page.locator("html")).not.toHaveClass(/(?:^|\s)dark(?:\s|$)/);
+        const form = page.getByRole("region", { name: "Quick add transaction" });
+        const amount = form.getByRole("textbox", { name: /^Amount/ });
+        const shortcuts = form.getByRole("group", { name: "VND amount shortcuts" });
+        const thousand = shortcuts.getByRole("button", { name: "000", exact: true });
+        await expect(thousand).toBeDisabled();
+        await expect(shortcuts.getByRole("button", { name: "000.000", exact: true })).toBeDisabled();
+        const hitTarget = await thousand.evaluate((button) => {
+          const after = getComputedStyle(button, "::after");
+          return { width: after.width, height: after.height };
+        });
+        expect(hitTarget).toEqual({ width: "44px", height: "44px" });
+        await amount.fill("25");
+        await thousand.click();
+        await expect(amount).toHaveValue("25.000");
+        await shortcuts.getByRole("button", { name: "000.000", exact: true }).click();
+        await expect(amount).toHaveValue("25.000.000.000");
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+        await form.getByRole("button", { name: "Account: Cash" }).click();
+        const picker = form.getByRole("group", { name: "Account picker" });
+        await picker.getByRole("combobox", { name: "Search accounts" }).fill("US Wallet");
+        await picker.getByRole("option", { name: "US Wallet" }).click();
+        await expect(form.getByRole("group", { name: "VND amount shortcuts" })).toHaveCount(0);
+      }
+    }
+  });
+
   test("retired widget routes forward their context", async ({ page }) => {
     for (const [legacy, target] of [
       ["/money/new?kind=investment&instrumentId=demo", "/money?view=quick-add&kind=investment&instrumentId=demo"],
@@ -664,21 +733,34 @@ test.describe("Money command center regressions", () => {
     await expect(bar.getByRole("button", { name: "Clear command" })).toBeVisible();
   });
 
-  test("legacy edit opens an off-page record inside Transactions", async ({ page }) => {
+  test("detail Edit stays on the page and supports VND chips, save, cancel, and delete", async ({ page }) => {
     test.setTimeout(90_000);
     const id = "c77bff58-0bdf-4c4c-8efa-d2f8e897e776";
-    const transaction = {
+    let transaction = {
       id, kind: "expense", occurredAt: "2026-12-01T12:00:00.000Z",
       accountId: "fixture-cash", amountMinor: 48_000,
       notes: "Fixture groceries", categoryId: null, merchantId: null,
       tagIds: [], excludeFromAnalyticsAndBudget: false,
     };
     const edits: unknown[] = [];
+    const deletes: unknown[] = [];
     await page.route("**/api/graphql", async (route) => {
-      const { query, variables } = route.request().postDataJSON();
-      if (query?.includes("query MoneyTransactionById")) {
-        await route.fulfill({ json: { data: { moneyTransaction: variables.id === id ? transaction : null } } });
-      } else if (query?.includes("query MoneyFormLookups")) {
+      const { query = "", variables } = route.request().postDataJSON();
+      if (query.includes("query MoneyBootstrap")) {
+        const workspaceId = "00000000-0000-4000-8000-000000000003";
+        const accounts = [{ id: transaction.accountId, name: "Cash", type: "cash", currency: "VND", balanceMinor: 250_000 }];
+        await route.fulfill({ json: { data: { moneyBootstrap: {
+          workspaceId, defaultWorkspaceId: workspaceId, defaultCurrency: "VND",
+          tzName: "Asia/Ho_Chi_Minh", needsCurrencySetup: false,
+          workspaces: [{
+            id: workspaceId, name: "Test workspace", kind: "personal", ownedByUserSub: "test-user",
+            defaultCurrency: "VND", role: "owner", isDefault: true,
+          }],
+          accounts, categories: [], tags: [],
+        } } } });
+      } else if (query.includes("query MoneyTransactionById")) {
+        await route.fulfill({ json: { data: { moneyTransaction: variables.id === id && deletes.length === 0 ? transaction : null } } });
+      } else if (query.includes("query MoneyAnalyticsChartLookups") || query.includes("query MoneyFormLookups")) {
         await route.fulfill({ json: { data: {
           moneyAccounts: [{ id: transaction.accountId, name: "Cash", type: "cash", currency: "VND", balanceMinor: 250_000 }],
           moneyCategories: [],
@@ -686,38 +768,85 @@ test.describe("Money command center regressions", () => {
           moneyTags: [{ id: "fixture-tag", name: "Groceries" }],
           moneyTopAmounts: [],
         } } });
-      } else if (query?.includes("mutation MoneyTransactionUpdate")) {
+      } else if (query.includes("mutation MoneyTransactionUpdate")) {
         edits.push(variables);
+        transaction = { ...transaction, ...variables.input };
         await route.fulfill({ json: { data: { moneyTransactionUpdate: transaction } } });
+      } else if (query.includes("mutation MoneyTransactionDelete")) {
+        deletes.push(variables.id);
+        await route.fulfill({ json: { data: { moneyTransactionDelete: { ok: true } } } });
       } else {
         await route.fallback();
       }
     });
     await gotoAppPath(page, `/money/transactions/${id}?returnTo=%2Fmoney%2Fbills`);
-    await expect(page).toHaveURL(new RegExp(`edit=${id}.*returnTo=%2Fmoney%2Fbills`));
-    const item = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: /^Fixture groceries/ }) });
-    const editor = item.getByRole("region", { name: "Edit transaction" });
+    await expect(page).toHaveURL((url) => url.pathname === `/money/transactions/${id}` && url.searchParams.get("returnTo") === "/money/bills");
+    await expect(page.getByRole("region", { name: "Transaction details" })).toBeVisible();
+    for (const theme of ["light", "dark"] as const) {
+      await page.evaluate((preference) => localStorage.setItem("workspace_theme", preference), theme);
+      await page.reload();
+      for (const width of [390, 1280]) {
+        await page.setViewportSize({ width, height: 844 });
+        await gotoAppPath(page, `/money/transactions/${id}?returnTo=%2Fmoney%2Fbills`);
+        if (theme === "dark") await expect(page.locator("html")).toHaveClass(/(?:^|\s)dark(?:\s|$)/);
+        else await expect(page.locator("html")).not.toHaveClass(/(?:^|\s)dark(?:\s|$)/);
+        await page.getByRole("button", { name: "Edit", exact: true }).click();
+        const visualEditor = page.getByRole("region", { name: "Edit transaction" });
+        const shortcuts = visualEditor.getByRole("group", { name: "VND amount shortcuts" });
+        const shortcut = shortcuts.getByRole("button", { name: "000", exact: true });
+        await expect(shortcut).toBeVisible();
+        expect(await shortcut.evaluate((button) => getComputedStyle(button, "::after").width)).toBe("44px");
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+        await visualEditor.getByRole("button", { name: "Cancel", exact: true }).click();
+      }
+    }
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await expect(page).toHaveURL((url) => url.pathname === `/money/transactions/${id}` && url.searchParams.get("returnTo") === "/money/bills");
+    const editor = page.getByRole("region", { name: "Edit transaction" });
     await expect(editor.getByRole("button", { name: "Save changes" })).toBeVisible();
-    await page.reload();
-    await editor.getByRole("button", { name: "More", exact: true }).click();
-    const moreDetails = editor.getByRole("group", { name: "More details" });
+    const amount = editor.getByRole("textbox", { name: /^Amount/ });
+    await expect(amount).toHaveValue("48.000");
+    await editor.getByRole("group", { name: "VND amount shortcuts" }).getByRole("button", { name: "000", exact: true }).click();
+    await expect(amount).toHaveValue("48.000.000");
+    await editor.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(page.getByRole("region", { name: "Transaction details" })).toBeVisible();
+    expect(edits).toEqual([]);
+
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    const reopenedEditor = page.getByRole("region", { name: "Edit transaction" });
+    await reopenedEditor.getByRole("button", { name: "More", exact: true }).click();
+    const moreDetails = reopenedEditor.getByRole("group", { name: "More details" });
     await moreDetails.getByRole("button", { name: /^Merchant:/ }).click();
     const merchantPicker = moreDetails.getByRole("group", { name: "Merchant picker" });
     await merchantPicker.getByRole("combobox", { name: "Search merchants" }).fill("Corner shop");
     await merchantPicker.getByRole("option", { name: "Corner shop" }).click();
     await editor.getByText("Groceries", { exact: true }).click();
-    await editor.getByText("Exclude from Analytics and budget", { exact: true }).click();
+    await reopenedEditor.getByText("Exclude from Analytics and budget", { exact: true }).click();
     await expect(editor.getByRole("checkbox", { name: "Groceries" })).toBeChecked();
-    await expect(editor.getByRole("checkbox", { name: "Exclude from Analytics and budget" })).toBeChecked();
-    await expect(editor.getByLabel("Notes")).toHaveValue("Fixture groceries");
-    await editor.getByLabel("Notes").fill("Updated fixture groceries");
-    await editor.getByRole("button", { name: "Save changes" }).click();
+    await expect(reopenedEditor.getByRole("checkbox", { name: "Exclude from Analytics and budget" })).toBeChecked();
+    await expect(reopenedEditor.getByLabel("Description")).toHaveValue("Fixture groceries");
+    await reopenedEditor.getByLabel("Description").fill("Updated fixture groceries");
+    await reopenedEditor.getByRole("button", { name: "Save changes" }).click();
     await expect.poll(() => edits).toEqual([expect.objectContaining({ id, input: expect.objectContaining({
       notes: "Updated fixture groceries",
       merchantId: "fixture-merchant",
       tagIds: ["fixture-tag"],
       excludeFromAnalyticsAndBudget: true,
     }) })]);
+    await expect(page.getByRole("region", { name: "Transaction details" })).toBeVisible();
+    await expect(page.getByText("Updated fixture groceries", { exact: true })).toBeVisible();
+
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    const deleteEditor = page.getByRole("region", { name: "Edit transaction" });
+    await deleteEditor.getByRole("button", { name: "Delete", exact: true }).click();
+    const confirm = page.getByRole("dialog", { name: "Delete transaction?" });
+    await expect(confirm).toBeVisible();
+    await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(confirm).toHaveCount(0);
+    expect(deletes).toEqual([]);
+    await deleteEditor.getByRole("button", { name: "Delete", exact: true }).click();
+    await page.getByRole("dialog", { name: "Delete transaction?" }).getByRole("button", { name: "Delete", exact: true }).click();
+    await expect.poll(() => deletes).toEqual([id]);
     await expect(page).toHaveURL(/\/money\/bills$/, { timeout: 45_000 });
   });
 

@@ -9,6 +9,7 @@ import {
   useAppHeaderActions,
   useAppHeaderOverride,
 } from "@/components/app-header-override";
+import { FinancePageFrame } from "@/components/finance-page-frame";
 import { GraphQLMoneyProvider } from "@/components/graphql-money-provider";
 import { PageHeading } from "@/components/page-heading";
 import { buttonClassName } from "@/components/ui/button";
@@ -116,10 +117,10 @@ export function MoneyFamilyRouteChrome({
   return (
     <GraphQLMoneyProvider>
       <AppHeaderOverrideProvider>
-        <div className="shell-main grid grid-cols-2 gap-x-2 gap-y-6 md:grid-cols-6 md:gap-x-4 lg:grid-cols-12 lg:gap-x-6 lg:gap-y-6">
+        <FinancePageFrame>
           <MoneyFamilySectionHeading resolveHeader={resolveHeader} />
           {children}
-        </div>
+        </FinancePageFrame>
       </AppHeaderOverrideProvider>
     </GraphQLMoneyProvider>
   );

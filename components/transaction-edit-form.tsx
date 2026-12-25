@@ -5,14 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
-import { MoneyRowPicker } from "@/components/money-row-picker";
 import { joinDateTimeLocal, splitDateTimeLocal } from "@/components/money-date-quick-pick";
 import { useWorkspaceCurrency } from "@/components/money-workspace-provider";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
+import { Modal } from "@/components/ui/modal";
 import { MoneyQuickAddSkeleton } from "@/components/money-analytics-skeleton";
-import { MoneyNLInputBar } from "@/components/money-nl-input-bar";
+import { MoneyQuickEntryFields } from "@/components/money-quick-entry-fields";
 import { parseTransactionNL } from "@/lib/money-nl-parser";
 import { MoneyTransactionMoreFields } from "@/components/money-transaction-more-fields";
 import { cn } from "@/lib/cn";
@@ -22,11 +21,11 @@ import {
   moneyQuickPickGroupCls,
 } from "@/lib/money-quick-pick-chip-cls";
 import { moneyCategoryById } from "@/lib/money-category-ui";
+import { formatMinor, minorToMajorInput } from "@/lib/format-money";
 import {
-  formatMinor,
-  minorToMajorInput,
-  parseMajorToMinor,
-} from "@/lib/format-money";
+  formatMoneyEntryAmount,
+  parseMoneyEntryAmount,
+} from "@/lib/money-entry-amount";
 import { moneyGraphQLRequest } from "@/lib/gql-client";
 import {
   MONEY_TRANSACTION_DELETE_MUTATION,
@@ -80,7 +79,7 @@ export function TransactionEditForm({
 }: {
   transactionId: string;
   returnTo?: string | null;
-  variant?: "page" | "modal" | "inline";
+  variant?: "page" | "modal" | "inline" | "detail";
   onClose?: () => void;
   onDelete?: () => void;
   onSaved?: () => void;
@@ -90,9 +89,11 @@ export function TransactionEditForm({
   const returnTo = resolveTransactionEditReturnTo(returnToProp ?? null);
   const inline = variant === "inline";
   const isModal = variant === "modal";
+  const isDetail = variant === "detail";
   const formRef = useRef<HTMLFormElement>(null);
   const writeLock = useRef(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const { defaultCurrency, workspaceId, workspaceReady } = useWorkspaceCurrency();
   const workspaceKey = workspaceId ?? "";
   const canRunMoneyQueries =
@@ -164,12 +165,14 @@ export function TransactionEditForm({
       : null);
 
   if (transactionId !== hydratedId && loaded?.id === transactionId) {
+    const hydrationAccountId = loaded.kind === "transfer" ? loaded.fromAccountId ?? "" : loaded.accountId;
+    const hydrationCurrency = accounts.find((a) => a.id === hydrationAccountId)?.currency ?? defaultCurrency;
     setHydratedId(loaded.id);
     setMoreOpen(false);
     setErr(null);
-    setAccountId(loaded.kind === "transfer" ? loaded.fromAccountId ?? "" : loaded.accountId);
+    setAccountId(hydrationAccountId);
     setKind(loaded.kind);
-    setAmountMajor(minorToMajorInput(loaded.amountMinor, defaultCurrency));
+    setAmountMajor(formatMoneyEntryAmount(minorToMajorInput(loaded.amountMinor, hydrationCurrency), hydrationCurrency));
     setOccurredAt(isoToDatetimeLocal(loaded.occurredAt));
     setCategoryId(loaded.categoryId ?? "");
     setMerchantId(loaded.merchantId ?? "");
@@ -185,6 +188,7 @@ export function TransactionEditForm({
     setHydratedId(null);
   }
 
+  const entryCurrency = accounts.find((a) => a.id === accountId)?.currency ?? defaultCurrency;
   const allCategoriesById = useMemo(() => moneyCategoryById(categories), [categories]);
   const merchantQuickItems = useMemo(
     () =>
@@ -226,10 +230,24 @@ export function TransactionEditForm({
     );
   };
 
-  const finishSuccess = async () => {
+  const finishSuccess = async (action: "save" | "delete") => {
+    if (action === "delete" && isDetail) {
+      router.push(returnTo);
+      await invalidateMoneyTransactionQueries(queryClient, { includeInvestmentJournal: true });
+      return;
+    }
     await invalidateMoneyTransactionQueries(queryClient, { includeInvestmentJournal: true });
-    onSaved?.();
+    if (action === "save") {
+      onSaved?.();
+      if (isModal || inline || isDetail) {
+        onClose?.();
+      } else {
+        router.push(returnTo);
+      }
+      return;
+    }
     if (isModal || inline) {
+      onSaved?.();
       onClose?.();
     } else {
       router.push(returnTo);
@@ -240,7 +258,7 @@ export function TransactionEditForm({
     e.preventDefault();
     if (writeLock.current || !loaded || loaded.needsReview) return;
     setErr(null);
-    const minor = parseMajorToMinor(amountMajor, defaultCurrency);
+    const minor = parseMoneyEntryAmount(amountMajor, entryCurrency);
     if (!accountId) {
       setErr("Pick an account");
       return;
@@ -276,7 +294,7 @@ export function TransactionEditForm({
         id: transactionId,
         input: payload,
       });
-      await finishSuccess();
+      await finishSuccess("save");
     } catch (e: unknown) {
       setErr(presentClientError("transaction-edit-form", e));
     } finally {
@@ -288,6 +306,7 @@ export function TransactionEditForm({
   async function handleDelete() {
     if (writeLock.current || !loaded || loaded.needsReview) return;
     if (
+      !isDetail &&
       !window.confirm(
         "Delete this transaction? This cannot be undone.",
       )
@@ -301,7 +320,7 @@ export function TransactionEditForm({
       await moneyGraphQLRequest(MONEY_TRANSACTION_DELETE_MUTATION, {
         id: transactionId,
       });
-      await finishSuccess();
+      await finishSuccess("delete");
     } catch (e: unknown) {
       setErr(presentClientError("transaction-edit-form", e));
     } finally {
@@ -311,14 +330,19 @@ export function TransactionEditForm({
   }
 
   if (loading) {
-    return <MoneyQuickAddSkeleton editing showDelete={Boolean(onDelete)} />;
+    return (
+      <MoneyQuickAddSkeleton
+        editing
+        showDelete={Boolean(onDelete) || variant === "detail" || variant === "page"}
+      />
+    );
   }
 
   if (!loaded && loadError) {
     return (
       <div
         className={
-          isModal
+          isModal || isDetail
             ? "flex flex-col gap-3"
             : "mx-auto flex min-w-0 max-w-2xl flex-col gap-3"
         }
@@ -349,7 +373,7 @@ export function TransactionEditForm({
   return (
     <div
       className={
-        isModal || inline
+        isModal || inline || isDetail
           ? "space-y-4"
           : "mx-auto min-w-0 max-w-2xl space-y-6"
       }
@@ -358,21 +382,20 @@ export function TransactionEditForm({
       <div>
         {!inline ? <h2 className="sr-only">Edit transaction</h2> : null}
         <form ref={formRef} className="grid min-w-0 gap-6" onSubmit={onSubmit}>
-          <MoneyNLInputBar
-            pickerAppearance="filter"
-            alwaysSearchAccounts
+          <MoneyQuickEntryFields
             emptyCategoryLabel="No category"
-            hideInput
             value=""
             onChange={() => {}}
-            parsed={parseTransactionNL("", { accounts: [], categories: [], currency: defaultCurrency })}
+            parsed={parseTransactionNL("", { accounts: [], categories: [], currency: entryCurrency })}
             kind={kind}
             onSelectKind={(value) => {
               if (value !== "investment" && value !== "loan" && (value === "transfer") === (loaded.kind === "transfer")) setKind(value);
             }}
             amountMajor={amountMajor}
             onChangeAmount={setAmountMajor}
-            currency={defaultCurrency}
+            currency={entryCurrency}
+            description={notes}
+            onChangeDescription={setNotes}
             categoryLabel={allCategoriesById.get(categoryId)?.name ?? ""}
             accountLabel={accounts.find((account) => account.id === accountId)?.name ?? ""}
             dateLabel={splitDateTimeLocal(occurredAt).date}
@@ -396,6 +419,7 @@ export function TransactionEditForm({
               balanceLabel: formatMinor(account.balanceMinor, account.currency),
             }))}
             selectedAccountId={accountId}
+            destinationAccount={{ selectedId: effectiveToAccountId, onSelect: setToAccountId }}
             onSelectAccount={setAccountId}
             dateValue={splitDateTimeLocal(occurredAt).date}
             onChangeDate={(date) => {
@@ -447,6 +471,7 @@ export function TransactionEditForm({
                     )}
                   </fieldset>
                 }
+                hideNotes
                 notes={notes}
                 onNotesChange={setNotes}
                 excluded={excludeFromAnalyticsAndBudget}
@@ -458,39 +483,22 @@ export function TransactionEditForm({
             submitLabel="Save changes"
             busyLabel="Saving…"
           />
-          {kind === "transfer" ? (
-            <Field group label="To account" required>
-              <MoneyRowPicker
-                kind="account"
-                label="To account"
-                triggerLabel={`To account: ${accounts.find((account) => account.id === effectiveToAccountId)?.name ?? "Pick an account"}`}
-                appearance="filter"
-                selectedId={effectiveToAccountId}
-                onSelect={setToAccountId}
-                alwaysSearch
-                emptyMessage="Add another account to create transfers."
-                rows={toAccountOptions.map((account) => ({
-                  id: account.id,
-                  label: account.name,
-                  group: account.type,
-                  detail: formatMinor(account.balanceMinor, account.currency),
-                }))}
-              />
-            </Field>
-          ) : null}
           <div className="flex flex-wrap items-center gap-3">
-            {onDelete ? (
+            {onDelete || isDetail ? (
               <Button
                 type="button"
                 variant="danger"
                 size="sm"
                 disabled={saving || deleting}
-                onClick={onDelete}
+                onClick={() => {
+                  if (onDelete) onDelete();
+                  else setDeleteConfirmOpen(true);
+                }}
               >
                 Delete
               </Button>
             ) : null}
-            {isModal || inline ? (
+            {isModal || inline || isDetail ? (
               <Button
                 type="button"
                 variant="secondary"
@@ -513,7 +521,7 @@ export function TransactionEditForm({
             </span> : null}
           </div>
 
-          {!inline ? (
+          {!inline && !isDetail ? (
             <div className="rounded-[var(--radius-md)] border border-border bg-surface p-4">
               <h3 className="text-sm font-medium text-foreground">
                 Remove this transaction
@@ -535,6 +543,38 @@ export function TransactionEditForm({
               </Button>
             </div>
           ) : null}
+          <Modal
+            open={isDetail && deleteConfirmOpen}
+            onClose={() => setDeleteConfirmOpen(false)}
+            title="Delete transaction?"
+            closeDisabled={deleting}
+          >
+            <div className="space-y-4">
+              <p className="text-sm text-muted">
+                Remove this transaction? This cannot be undone.
+              </p>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={deleting}
+                  onClick={() => setDeleteConfirmOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  disabled={deleting}
+                  onClick={() => void handleDelete()}
+                >
+                  {deleting ? "Deleting…" : "Delete"}
+                </Button>
+              </div>
+            </div>
+          </Modal>
         </form>
       </div>
     </div>

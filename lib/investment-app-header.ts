@@ -1,5 +1,4 @@
 import type { BreadcrumbItem } from "@/components/ui/breadcrumb";
-import { MONEY_LEDGER_INVESTMENT } from "@/lib/money-ledger-presets";
 
 export type InvestmentAppHeaderResolved = {
   title: string;
@@ -128,6 +127,5 @@ export function resolveInvestmentAppHeader(
     title: "Investments",
     breadcrumbs: [],
     cta: ADD_ACTIVITY_CTA,
-    meta: MONEY_LEDGER_INVESTMENT.description,
   };
 }

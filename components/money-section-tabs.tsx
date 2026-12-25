@@ -792,7 +792,7 @@ export function MoneySectionTabs() {
 
   return (
     <PageHeading
-      className={cn(SHELL_FULL_SPAN, statement && "mx-auto w-full max-w-4xl border-0 pb-0")}
+      className={cn(SHELL_FULL_SPAN, statement && "border-0 pb-0")}
       leading={<MoneyAppMenu moneyHomeView={view} />}
       title={title}
       description={description}

@@ -1,6 +1,6 @@
 "use client";
 
-import { LOAN_STATEMENT_MOBILE_LIST, LOAN_STATEMENT_MOBILE_ROW } from "@/lib/loan-statement-layout";
+import { MoneyStatementRowsSkeleton } from "@/components/money-statement";
 import type { ComponentProps, ReactNode } from "react";
 import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
@@ -140,69 +140,16 @@ export function MoneyListSkeleton({
 
   if (variant === "loansTable") {
     return (
-      <div className={cn("@container space-y-4", className)} aria-hidden>
+      <div className={cn("@container space-y-6", className)} aria-hidden>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Skeleton className="h-6 w-24 rounded-[var(--radius-sm)]" />
+          <div className="flex min-h-11 items-center">
+            <Skeleton className="h-7 w-24 rounded-[var(--radius-sm)]" />
+          </div>
           <MoneyQuickPickGroupSkeleton
             widths={["w-16", "w-16", "w-16", "w-16", "w-16"]}
           />
         </div>
-        <div className="hidden @md:block">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                {Array.from({ length: 7 }, (_, i) => (
-                  <TableHead key={`loan-table-head-${i}`}>
-                    <Skeleton className="h-4 w-full rounded-[var(--radius-sm)]" />
-                  </TableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {Array.from({ length: 4 }, (_, row) => (
-                <TableRow key={`loan-table-row-${row}`}>
-                  {Array.from({ length: 7 }, (_, col) => (
-                    <TableCell key={`loan-table-row-${row}-col-${col}`}>
-                      <Skeleton className="h-4 w-full rounded-[var(--radius-sm)]" />
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-        <ul className={LOAN_STATEMENT_MOBILE_LIST}>
-          {Array.from({ length: 3 }, (_, i) => (
-            <li
-              key={`loan-mobile-row-${i}`}
-              className={LOAN_STATEMENT_MOBILE_ROW}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <Skeleton className="h-5 w-32 rounded-[var(--radius-sm)]" />
-                <Skeleton className="h-5 w-16 rounded-[var(--radius-sm)]" />
-              </div>
-              <div className="mt-3 space-y-1.5">
-                <div className="flex justify-between gap-2">
-                  <Skeleton className="h-4 w-20 rounded-[var(--radius-sm)]" />
-                  <Skeleton className="h-4 w-16 rounded-[var(--radius-sm)]" />
-                </div>
-                <div className="flex justify-between gap-2">
-                  <Skeleton className="h-4 w-16 rounded-[var(--radius-sm)]" />
-                  <Skeleton className="h-4 w-14 rounded-[var(--radius-sm)]" />
-                </div>
-                <div className="flex justify-between gap-2">
-                  <Skeleton className="h-4 w-16 rounded-[var(--radius-sm)]" />
-                  <Skeleton className="h-4 w-20 rounded-[var(--radius-sm)]" />
-                </div>
-                <div className="flex justify-between gap-2">
-                  <Skeleton className="h-4 w-16 rounded-[var(--radius-sm)]" />
-                  <Skeleton className="h-4 w-12 rounded-[var(--radius-sm)]" />
-                </div>
-              </div>
-              <Skeleton className="mt-3 h-4 w-24 rounded-[var(--radius-sm)]" />
-            </li>
-          ))}
-        </ul>
+        <MoneyStatementRowsSkeleton />
       </div>
     );
   }

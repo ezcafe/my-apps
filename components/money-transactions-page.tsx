@@ -32,6 +32,7 @@ import { resolveActiveFilterLabels } from "@/lib/money-active-filter-summary";
 import { useSetAppHeader } from "@/components/app-header-override";
 import { MoneyLedgerSummaryStats } from "@/components/money-ledger-summary-stats";
 import { MoneyLedgerTrendCard } from "@/components/money-ledger-trend-card";
+import { MoneyStatementRowsSkeleton } from "@/components/money-statement";
 import { MoneyTransactionStream } from "@/components/money-transaction-stream";
 import { SHELL_FULL_SPAN, SHELL_DASHBOARD_STACK } from "@/lib/shell-layout";
 import { cn } from "@/lib/cn";
@@ -63,6 +64,8 @@ export function MoneyTransactionsPage({
   variant = "page",
   showSummaryStats = false,
   deferLedgerFetchUntilVisible,
+  statementReturnTo,
+  statementRange,
 }: {
   userSub?: string;
   authenticated: boolean;
@@ -86,10 +89,15 @@ export function MoneyTransactionsPage({
    * Investments SSR-seeded section passes false to use warm cache immediately.
    */
   deferLedgerFetchUntilVisible?: boolean;
+  statementReturnTo?: string;
+  statementRange?: Pick<AnalyticsFiltersValue, "fromDate" | "toDate">;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isSection = variant === "section";
+  const isStatement = isSection && Boolean(statementReturnTo);
+  const statementFrom = statementRange?.fromDate;
+  const statementTo = statementRange?.toDate;
   const showStats = !isSection && showSummaryStats;
   const deferFetchUntilVisible =
     deferLedgerFetchUntilVisible ?? isSection;
@@ -132,10 +140,10 @@ export function MoneyTransactionsPage({
   const [advancedFilterLookups, setAdvancedFilterLookups] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<AnalyticsFiltersValue>(() =>
-    defaultAnalyticsFilters(),
+    ({ ...defaultAnalyticsFilters(), ...statementRange }),
   );
   const [applied, setApplied] = useState<AnalyticsFiltersValue>(() =>
-    defaultAnalyticsFilters(),
+    ({ ...defaultAnalyticsFilters(), ...statementRange }),
   );
   const [isFilterPending, startFilterTransition] = useTransition();
 
@@ -251,8 +259,8 @@ export function MoneyTransactionsPage({
 
   const pageDefaultFilters = useCallback(() => {
     const base = defaultFiltersForLedgerPreset(preset, accounts, categories);
-    const paramFrom = searchParams.get("from");
-    const paramTo = searchParams.get("to");
+    const paramFrom = statementFrom ?? searchParams.get("from");
+    const paramTo = statementTo ?? searchParams.get("to");
     if (paramFrom && /^\d{4}-\d{2}-\d{2}$/.test(paramFrom)) {
       base.fromDate = paramFrom;
     }
@@ -260,7 +268,7 @@ export function MoneyTransactionsPage({
       base.toDate = paramTo;
     }
     return base;
-  }, [preset, accounts, categories, searchParams]);
+  }, [preset, accounts, categories, searchParams, statementFrom, statementTo]);
 
   const dirty = !analyticsFiltersEqual(draft, applied);
   const canResetFilters = !analyticsFiltersEqual(applied, pageDefaultFilters());
@@ -281,13 +289,13 @@ export function MoneyTransactionsPage({
 
   useEffect(() => {
     if (!lookupsReady || !preset) return;
-    const key = `${activeWorkspaceId}:${preset.title}`;
+    const key = `${activeWorkspaceId}:${preset.title}:${statementFrom ?? ""}:${statementTo ?? ""}`;
     if (seededFiltersKeyRef.current === key) return;
     seededFiltersKeyRef.current = key;
     const next = pageDefaultFilters();
     setDraft(next);
     setApplied(next);
-  }, [activeWorkspaceId, lookupsReady, pageDefaultFilters, preset]);
+  }, [activeWorkspaceId, lookupsReady, pageDefaultFilters, preset, statementFrom, statementTo]);
 
   useEffect(() => {
     if (!resolvedWorkspaceId || resolvedWorkspaceId === (coreWorkspaceId ?? "")) {
@@ -372,6 +380,7 @@ export function MoneyTransactionsPage({
   }, []);
 
   if (!workspaceReady && !bootstrapQuery.data && !bootstrapQuery.error) {
+    if (isStatement) return <MoneyStatementRowsSkeleton label="Loading transactions" />;
     return <MoneyLedgerPageSkeleton section={isSection} showSummaryStats={showStats} showChart={!isSection && Boolean(preset?.chart)} />;
   }
 
@@ -391,7 +400,7 @@ export function MoneyTransactionsPage({
         SHELL_DASHBOARD_STACK,
       )}
     >
-      {isSection ? scopeCaption : null}
+      {isSection && !isStatement ? scopeCaption : null}
 
       {loadError ? (
         <Alert
@@ -425,6 +434,8 @@ export function MoneyTransactionsPage({
       {lookupsReady && activeWorkspaceId ? (
         <MoneyTransactionStream
           compact={isSection}
+          statement={isStatement ? "full-list" : false}
+          detailReturnTo={isStatement ? statementReturnTo : undefined}
           filterQuery={filterQuery}
           activeWorkspaceId={activeWorkspaceId}
           accounts={accounts}
@@ -489,7 +500,7 @@ export function MoneyTransactionsPage({
           {!isSection ? <MoneyLedgerFilterSkeleton /> : null}
           {showStats ? <MoneyHairlineSummaryStripSkeleton /> : null}
           {!isSection && preset?.chart ? <MoneyLedgerTrendSkeleton /> : null}
-          <MoneyTransactionStreamSkeleton compact={isSection} showFilters={false} />
+          {isStatement ? <MoneyStatementRowsSkeleton label="Loading transactions" /> : <MoneyTransactionStreamSkeleton compact={isSection} showFilters={false} />}
         </>
       )}
     </div>

@@ -1,0 +1,2 @@
+- `20261215-dependency-uplift` (`simple` / `lite`, `Has: no|yes|yes|no`, `Lens: api,db,security`): landed `7a8269c` on `origin/main` (`pnpm@12.29.0`, `postgres@4.3.0` + `infer: true`, `graphql-yoga@6.2.0` + `requestId: false`, `gt` cursor fix).
+- Notable catches: pooled `current_setting` `''` vs `null` (`money-yoga.test.ts:84`), Yoga `6.2.0` built-in `useRequestId()` double `x-request-id` header (`T3`), and splitting `v3-test` runs + `timeout` for 30s `db` pool idle drain.

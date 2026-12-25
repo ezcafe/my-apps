@@ -1,0 +1,115 @@
+{
+  "mode": "simple",
+  "status": "done",
+  "workers": 9,
+  "coverage": {
+    "workers": 9,
+    "measured_workers": 0,
+    "parent_intervals": 0,
+    "measured_parents": 0,
+    "complete": false
+  },
+  "stages": {
+    "design-phase": {
+      "attempts": 1,
+      "measured": 0,
+      "observed_tokens": null,
+      "releases": 0,
+      "verify_failures": 0,
+      "findings": 0
+    },
+    "design-verify-phase": {
+      "attempts": 2,
+      "measured": 0,
+      "observed_tokens": null,
+      "releases": 0,
+      "verify_failures": 0,
+      "findings": 0
+    },
+    "design-update": {
+      "attempts": 1,
+      "measured": 0,
+      "observed_tokens": null,
+      "releases": 0,
+      "verify_failures": 0,
+      "findings": 0
+    },
+    "tdd-review": {
+      "attempts": 1,
+      "measured": 0,
+      "observed_tokens": null,
+      "releases": 0,
+      "verify_failures": 0,
+      "findings": 0
+    },
+    "build": {
+      "attempts": 2,
+      "measured": 0,
+      "observed_tokens": null,
+      "releases": 1,
+      "verify_failures": 0,
+      "findings": 0
+    },
+    "code-review-phase": {
+      "attempts": 1,
+      "measured": 0,
+      "observed_tokens": null,
+      "releases": 0,
+      "verify_failures": 0,
+      "findings": 0
+    },
+    "test-lite": {
+      "attempts": 1,
+      "measured": 0,
+      "observed_tokens": null,
+      "releases": 0,
+      "verify_failures": 0,
+      "findings": 0
+    }
+  },
+  "models": {
+    "gemini-helium-medium": 2,
+    "gemini-hydrogen-medium": 4,
+    "gemini-helium-high": 1,
+    "gpt-6-luna": 1,
+    "gpt-5.6-luna": 1
+  },
+  "rework": {
+    "design-backloop ·": 0,
+    "design-update —": 1,
+    "upgrade to full ·": 0,
+    "has-flip (": 0
+  },
+  "model_outcomes": {
+    "gemini-helium-medium": {
+      "settled": 1,
+      "released": 1
+    },
+    "gemini-hydrogen-medium": {
+      "settled": 4
+    },
+    "gemini-helium-high": {
+      "settled": 1
+    },
+    "gpt-6-luna": {
+      "settled": 1
+    },
+    "gpt-5.6-luna": {
+      "settled": 1
+    }
+  },
+  "review_failures": 0,
+  "recurring_candidates": {},
+  "repeat_candidates": {},
+  "navigation": {
+    "prepared": 9,
+    "selected_bytes": 12626,
+    "indexed_files": 28,
+    "scanned_files": 14
+  },
+  "suggestions": [
+    "Complete missing launcher measurements before comparing token costs.",
+    "Review scope changes and revised decisions before planning similar work.",
+    "Inspect released attempts and worker availability."
+  ]
+}

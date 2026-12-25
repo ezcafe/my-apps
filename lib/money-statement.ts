@@ -2,6 +2,13 @@ import { defaultAnalyticsFilters } from "./analytics-default-filters";
 
 export const MONEY_STATEMENT_LIST = "border-t border-border";
 export const MONEY_STATEMENT_DIVIDER = "border-b border-border";
+export const MONEY_STATEMENT_COLUMNS =
+  "grid-cols-[3.25rem_minmax(0,1fr)_minmax(4.5rem,auto)]";
+export const MONEY_STATEMENT_ROW =
+  `fx-press grid min-h-12 ${MONEY_STATEMENT_COLUMNS} items-baseline gap-3 py-3 text-foreground transition-colors hover:text-accent`;
+export const MONEY_STATEMENT_DESCRIPTION = "min-w-0 [overflow-wrap:anywhere]";
+export const MONEY_STATEMENT_ROW_AMOUNT =
+  "max-w-[min(35cqi,16ch)] text-end font-medium [overflow-wrap:anywhere]";
 
 export function formatStatementDate(date: string) {
   return new Date(date + "T00:00:00Z").toLocaleDateString("en-GB", {
@@ -23,6 +30,7 @@ export function moneyStatementLedgerHref(month: string) {
 
 export function moneyDetailReturn(raw?: string | null) {
   const fallback = "/money/transactions";
+  if (raw === "/investments") return raw;
   if (!raw?.startsWith("/money")) return fallback;
   const url = new URL(raw, "https://money.invalid");
   if (url.origin !== "https://money.invalid" || !["/money", fallback, "/money/bills", "/money/savings"].includes(url.pathname)) return fallback;

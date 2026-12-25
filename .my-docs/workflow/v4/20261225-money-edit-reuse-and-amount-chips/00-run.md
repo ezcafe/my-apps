@@ -1,0 +1,106 @@
+# Run card
+
+## Core
+- **Workflow:** my-dev-flow-v4
+- **Slug:** 20261225-money-edit-reuse-and-amount-chips
+- **Mode:** simple
+- **Review profile:** lite
+- **Run endpoint:** local
+- **Stop after:** none
+- **Reached milestone:** none
+- **Delivery intent:** none
+- **Has UI / API / DB / auth/PII/schema:** yes | no | no | no
+- **Status:** done
+- **Last stage:** finish-local
+- **Next:** Stop
+- **Notes:** ideation-confirmed, gate-b auto — gen:0
+- **Provenance:** ideation-confirmed — evidence: 01-idea.md#playback-1
+
+## Gates & Verify
+- **Gate B settle gen:** 0
+- **Gate B approved:** none
+- **Gate B approved revision:** 97e57b255aff264cb9e055f225b38dbe5d1907dcf4c6e678556adf79ee9e3fdf
+- **Gate C approved:** none
+- **Gate C revision:** none
+- **Gate C execution:** none
+- **Last Verify:** verify-pass
+- **Last verify-pass at:** 2026-12-25T14:08:07+07:00
+- **Last verify settle-gen:** 0
+- **Last verify revision:** worktree:dd457d29a84dc48c5112eee335ad28c582e477ad8e3454fb204cf05c4de58814
+- **Verify attempts:** 0
+- **Lens plan:** none
+- **Stale flags:** none
+
+## Runtime
+- **Run binding:** {"worktree": "/Users/ptquang86/ws/my-apps", "run_dir": "/Users/ptquang86/ws/my-apps/.my-docs/workflow/v4/20261225-money-edit-reuse-and-amount-chips", "skill_root": "/Users/ptquang86/.gemini/antigravity-cli/skills", "skill_revision": "1aff0508fe72f8ec316dd6b5aeac1c17734d9cb4ba25d3534c63c196972f3491"}
+- **Model policy:** required
+- **Model plan:** {"design":{"runtime":"antigravity","model":"gemini-helium-medium","family":"gemini","efforts":["medium"],"tier":"standard","effort":"medium","variants":{"advanced":{"runtime":"antigravity","model":"gemini-helium-high","family":"gemini","efforts":["high"],"tier":"advanced"}}},"design-review":{"runtime":"antigravity","model":"gemini-hydrogen-medium","family":"gemini","efforts":["medium"],"tier":"standard","effort":"medium","variants":{"advanced":{"runtime":"antigravity","model":"gemini-hydrogen-high","family":"gemini","efforts":["high"],"tier":"advanced"}},"same_family":true,"policy":"balanced"},"code":{"runtime":"codex","model":"gpt-6-luna","family":"gpt","efforts":["medium"],"tier":"standard","effort":"medium"},"code-review":{"runtime":"codex","model":"gpt-5.6-luna","family":"gpt","efforts":["medium"],"tier":"standard","effort":"medium","same_family":true,"policy":"balanced"}}
+- **Review policy:** balanced
+- **Acceptance schema:** 2
+- **Round:** 1
+- **Pending parallel:** none
+- **Design review receipts:** {"03a-design-review-log.md": "cbf2d4843514eb38b4ee24a06a8cf8cab5ea412d12d192c99beb1a2f8d5f5a99:954a68b909c334febedf1b60a7994cb928176a0feaf7ac9584c30422e7b4ee10@7ea2e054fa33d408cd6427f2d4e36d5b73e45bad35df027faa17296a1c124a66", "04a-tdd-test-review.md": "cbf2d4843514eb38b4ee24a06a8cf8cab5ea412d12d192c99beb1a2f8d5f5a99:afb95a66cafda6fe40f0e1e4d8fdff1fe8a559796dc181de024b5148b3b677b7@7ea2e054fa33d408cd6427f2d4e36d5b73e45bad35df027faa17296a1c124a66"}
+- **Design review dispatch:** {}
+- **Author families:** Design: gemini | Code: gemini, gpt
+- **Same family approval:** 1A, 2A, approve same-family balanced review
+- **Excluded models:** none
+- **Model recheck:** none
+- **Design retry:** none
+- **Design dispatch:** {}
+- **Worker metrics:** {"started": {}, "reservations": 10, "settled": 8, "consecutive_releases": {}, "reservation_seconds": 2288.121, "released": 2}
+- **Worker models:** {"256159a0349b40bc84704672266000d2/design-phase": {"worker": "16376267-7d2c-456c-8f30-005a1c331d15", "stage": "design-phase", "runtime": "antigravity", "model": "gemini-helium-medium", "family": "gemini", "effort": "medium", "generation": "0"}, "8f141579926046a2b8ed4b64d39a8674/design-verify-phase": {"worker": "d5a2b5d8-f710-4665-92c1-3522ae49160f", "stage": "design-verify-phase", "runtime": "antigravity", "model": "gemini-hydrogen-medium", "family": "gemini", "effort": "medium", "generation": "0"}, "e657abe616aa4f168d18ebf2bcfc0140/design-update": {"worker": "6e85df67-3503-49dc-a0ba-30128f2e7f89", "stage": "design-update", "runtime": "antigravity", "model": "gemini-helium-high", "family": "gemini", "effort": "high", "generation": "0"}, "20d7c385bc6640b39ea53c46e1527978/design-verify-phase": {"worker": "6f4bafec-ad00-4679-aa3a-7fb673e13435", "stage": "design-verify-phase", "runtime": "antigravity", "model": "gemini-hydrogen-medium", "family": "gemini", "effort": "medium", "generation": "0"}, "4dca188ed5664c6a918a714c3f5adbbe/tdd-review": {"worker": "8c4bbdd9-33c4-47c2-a845-326f57a98266", "stage": "tdd-review", "runtime": "antigravity", "model": "gemini-hydrogen-medium", "family": "gemini", "effort": "medium", "generation": "0"}, "ac67340a6e984c39837999ec49b2f6bf/build": {"worker": "d237fe19-6e1c-4d29-9cb3-8a179af638a9", "stage": "build", "runtime": "antigravity", "model": "gemini-helium-medium", "family": "gemini", "effort": "medium", "generation": "0"}, "247287ba2baf4f558f9590cb48e989c2/build": {"worker": "codex-inline-build-20261225", "stage": "build", "runtime": "codex", "model": "gpt-6-luna", "family": "gpt", "effort": "medium", "generation": "0"}, "0d412b8f0bcb4f18a99a368f7bf0ca30/code-review-phase": {"worker": "5cf82500-c273-4978-8218-41fb2e741b22", "stage": "code-review-phase", "runtime": "antigravity", "model": "gemini-hydrogen-medium", "family": "gemini", "effort": "medium", "generation": "0"}, "328ca93b1f5742cc98c9372ae04424ab/test-lite": {"worker": "bca89b98-410c-4d49-afdc-c0ae21cc4a9a", "stage": "test-lite", "runtime": "codex", "model": "gpt-5.6-luna", "family": "gpt", "effort": "medium", "generation": "0"}}
+- **Last design receipt:** {"stage": "design-update", "id": "e657abe616aa4f168d18ebf2bcfc0140", "worker": "6e85df67-3503-49dc-a0ba-30128f2e7f89"}
+- **Same family evidence:** yes
+- **Backloop auto evidence:** none
+- **Design delta:** gen:0 — 03a M1-M2, m1-m3; 04a T1/T4/T5: split finishSuccess(save|delete) + isDetail Cancel + showDelete on MoneyQuickAddSkeleton; VND chips after label with fx-hit-40+gap-3; pnpm test + tsx seams; expanded E2E T5/UI-1/UI-2
+- **Owned files:** components/money-quick-entry-fields.tsx,components/money-quick-entry-fields.test.ts,components/money-command-center.tsx,components/money-command-center.test.ts,components/transaction-edit-form.tsx,components/money-analytics-skeleton.tsx,components/money-transaction-form-details.test.ts,components/money-statement-detail.tsx,e2e/money.spec.ts
+- **Build baseline:** 7a8269c6d5000c304c062ac9840e74194f4cf0cc (dirty:20, rev:e02ba799eb708fea)
+- **Pre-dispatch baseline:** 7a8269c6d5000c304c062ac9840e74194f4cf0cc (dirty:29, rev:39452a84441960a1)
+- **Writer attempt:** {}
+- **Evidence dispatch:** {}
+- **Last evidence receipt:** {"id": "328ca93b1f5742cc98c9372ae04424ab", "worker": "bca89b98-410c-4d49-afdc-c0ae21cc4a9a", "stage": "test-lite"}
+- **Repair counts:** {}
+- **Open failures:** {}
+
+## Run log
+- **12:59** · seed · step-0 · card created
+- **13:02** · Model pairs preflighted · same-family consent: "1A, 2A, approve same-family balanced review"
+- **13:03** · Design dispatch reserved · design-phase · 256159a0349b40bc84704672266000d2
+- **13:03** · Worker model · 256159a0349b40bc84704672266000d2/design-phase · {"worker": "16376267-7d2c-456c-8f30-005a1c331d15", "stage": "design-phase", "runtime": "antigravity", "model": "gemini-helium-medium", "family": "gemini", "effort": "medium", "generation": "0"}
+- **13:04** · design-phase done (02, 02b, 03, 04); caught VND parseMajorToMinor risk
+- **13:04** · Worker model · 8f141579926046a2b8ed4b64d39a8674/design-verify-phase · {"worker": "d5a2b5d8-f710-4665-92c1-3522ae49160f", "stage": "design-verify-phase", "runtime": "antigravity", "model": "gemini-hydrogen-medium", "family": "gemini", "effort": "medium", "generation": "0"}
+- **13:06** · design-verify-phase: needs update (finishSuccess split, pnpm test/jsdom, chip outside label + hit area)
+- **13:06** · Design dispatch reserved · design-update · e657abe616aa4f168d18ebf2bcfc0140
+- **13:06** · Worker model · e657abe616aa4f168d18ebf2bcfc0140/design-update · {"worker": "6e85df67-3503-49dc-a0ba-30128f2e7f89", "stage": "design-update", "runtime": "antigravity", "model": "gemini-helium-high", "family": "gemini", "effort": "high", "generation": "0"}
+- **13:07** · design-update done (M1-M2, m1-m3, T1/T4/T5 fixed)
+- **13:07** · design-update — settle-gen:0
+- **13:07** · Worker model · 20d7c385bc6640b39ea53c46e1527978/design-verify-phase · {"worker": "6f4bafec-ad00-4679-aa3a-7fb673e13435", "stage": "design-verify-phase", "runtime": "antigravity", "model": "gemini-hydrogen-medium", "family": "gemini", "effort": "medium", "generation": "0"}
+- **13:08** · design-verify-phase re-review clean; 04a ready
+- **13:08** · Worker model · 4dca188ed5664c6a918a714c3f5adbbe/tdd-review · {"worker": "8c4bbdd9-33c4-47c2-a845-326f57a98266", "stage": "tdd-review", "runtime": "antigravity", "model": "gemini-hydrogen-medium", "family": "gemini", "effort": "medium", "generation": "0"}
+- **13:09** · tdd-review clean (04a)
+- **13:09** · gate-b auto — gen:0
+- **13:09** · Writer reserved · build · ac67340a6e984c39837999ec49b2f6bf
+- **13:09** · Worker model · ac67340a6e984c39837999ec49b2f6bf/build · {"worker": "d237fe19-6e1c-4d29-9cb3-8a179af638a9", "stage": "build", "runtime": "antigravity", "model": "gemini-helium-medium", "family": "gemini", "effort": "medium", "generation": "0"}
+- **13:27** · Writer released · build · ac67340a6e984c39837999ec49b2f6bf · The previous session ended with ‘AI credits balance is too low to continue’; no build return or Verify receipt was produced.
+- **13:27** · handoff paused — quota-reset
+- **13:28** · User approved inline Build recovery after the Antigravity credit interruption; prior writer attempt was released with stop evidence.
+- **13:28** · handoff resumed
+- **13:30** · Decision N approved inline Build recovery. Inline executor: Codex GPT-6 Luna (family gpt; medium). Prior Antigravity writer was confirmed stopped and released; continuing the same Gate B generation and owned files.
+- **14:03** · verify-pass · settle-gen:0
+- **14:07** · verify-fail · attempt 1/3
+- **14:07** · Model pairs preflighted · same-family consent: "1A, 2A, approve same-family balanced review"
+- **14:07** · Writer reserved · build · 247287ba2baf4f558f9590cb48e989c2
+- **14:07** · Worker model · 247287ba2baf4f558f9590cb48e989c2/build · {"worker": "codex-inline-build-20261225", "stage": "build", "runtime": "codex", "model": "gpt-6-luna", "family": "gpt", "effort": "medium", "generation": "0"}
+- **14:08** · verify-pass · settle-gen:0
+- **14:08** · Inline Build by Codex GPT-6 Luna; all planned checks passed. Original Build scope comparison flagged concurrent AGENTS.md outside Owned files; left it untouched. Current recovery dispatch scope is clean.
+- **14:08** · Evidence dispatch reserved · code-review-phase · 0d412b8f0bcb4f18a99a368f7bf0ca30
+- **14:10** · Worker model · 0d412b8f0bcb4f18a99a368f7bf0ca30/code-review-phase · {"worker": "5cf82500-c273-4978-8218-41fb2e741b22", "stage": "code-review-phase", "runtime": "antigravity", "model": "gemini-hydrogen-medium", "family": "gemini", "effort": "medium", "generation": "0"}
+- **14:13** · code-review-phase · done
+- **14:13** · Evidence dispatch reserved · test-lite · 3560700b9ad04ae690ca5b8e01ed58fc
+- **14:19** · Evidence dispatch released · test-lite · 3560700b9ad04ae690ca5b8e01ed58fc · Test worker 8a077857-4f46-4b57-b5fb-8fb9341f1b8b finished after passing pnpm test and the focused Chromium Playwright run; releasing its unbound plan assignment for accurate Codex model metadata.
+- **14:20** · Model pairs preflighted · same-family consent: "1A, 2A, approve same-family balanced review"
+- **14:21** · Model pairs preflighted · same-family consent: "1A, 2A, approve same-family balanced review"
+- **14:21** · Evidence dispatch reserved · test-lite · 328ca93b1f5742cc98c9372ae04424ab
+- **14:21** · Worker model · 328ca93b1f5742cc98c9372ae04424ab/test-lite · {"worker": "bca89b98-410c-4d49-afdc-c0ae21cc4a9a", "stage": "test-lite", "runtime": "codex", "model": "gpt-5.6-luna", "family": "gpt", "effort": "medium", "generation": "0"}
+- **14:24** · test-lite · done
+- **14:24** · Local completion · worktree:dd457d29a84dc48c5112eee335ad28c582e477ad8e3454fb204cf05c4de58814

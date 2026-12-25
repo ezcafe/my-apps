@@ -1,0 +1,51 @@
+# Run card
+
+- **Slug:** 20261214-money-ledger-integrity
+- **Mode:** full
+- **Review profile:** full
+- **Has UI / API / DB / auth/PII/schema:** yes | yes | yes | yes
+- **Status:** paused
+- **Last stage:** gate-c
+- **Next:** Stop — stay paused
+- **Gate B settle gen:** 1
+- **Gate B approved:** yes — gen:1
+- **Build armed:** none
+- **Gate B settled after backloop:** N/A
+- **Gate C approved:** commit, push
+- **Last Verify:** verify-pass
+- **Last verify-pass at:** 2026-12-16T06:23:40+07:00
+- **Last verify settle-gen:** 1
+- **Lens plan:** api|db
+- **Pending parallel:** none
+- **Stale flags:** none
+- **Author families:** Design: GPT | Code: GPT
+- **Pre-dispatch baseline:** HEAD `e904d2f523e8722bba34346d1ecc44c631093f98`. Fix-tests snapshot `/private/tmp/my-apps-ledger-full-20261216/before-fix.json` SHA-256 `ed9a9750602b1542816cf7977cdc9076c0c78f837a4d020ae9d4b1835a66538a`. Original build and fix-review hashes are in `06-test-log.md`.
+- **Owned files:** Fix-tests owns only the U6 quick-add assertion in `e2e/money-ledger.spec.ts`. Keep the real save, replay, payload checks, and reload. Query the persisted rows through GraphQL over a date range that includes the submitted occurrence.
+- **Notes:** has-flip — UI — gen:1 · ideation-confirmed · smoke-pass
+- **Provenance:** ideation-confirmed — user: "confirm, do it" · gate-b-approved — user: “Tôi duyệt Gate B, triển khai P0 và P1 trên DB thử. · smoke-pass-rerun — independent Gemini, 3 Chromium cases, evidence in 06 · gate-c-approved — user: "commit, push and test"
+- **Test path last run:** full
+- **Verify attempts:** 0
+
+## Run log
+
+- **13:50 UTC** · tdd-review · gpt-6.2-sol (GPT, medium) · clean with three required browser cases
+- **13:52 UTC** · Gate B approved — gen:1
+- **13:52 UTC** · clarity-check ok — build · baseline /private/tmp/my-apps-ledger-baseline.9TMMPD
+- **Build** · user confirmed automatic approval of planned test cases on the disposable environment
+- **14:43 UTC** · build resumed · gpt-6.2-sol (GPT, medium) · A/B evidence preserved · handover /private/tmp/my-apps-ledger-resume.fTKKZ7
+- **2026-12-15 10:39 UTC** · clarity-check ok — build · gpt-6.1-sol (GPT, medium) · frozen fingerprints match; isolated PostgreSQL and app restarted after worker quota stop
+- **2026-12-15 11:05 UTC** · clarity-check ok — build · gpt-6.2-sol (GPT, medium) · 13/14 production Playwright, recovery integration evidence in 06
+- **2026-12-15 19:07 +07** · build verify-pass · gpt-6.2-sol (GPT, medium) · 16/16 production Chromium passed · lens plan api|db
+- **2026-12-15 19:18 +07** · smoke-pass · gemini-4-hydrogen-medium (Gemini, medium) · 3/3 · clarity-check ok — adversarial
+- **2026-12-15 19:21 +07** · adversarial · gemini-4-hydrogen-medium (Gemini, medium) · needs fix · clarity-check ok — fix-review
+- **2026-12-15 19:33 +07** · fix-review verify-pass · gpt-6.2-sol (GPT, medium) · 35 PostgreSQL and two focused Chromium cases passed
+- **2026-12-15 19:36 +07** · smoke-pass · gemini-4-hydrogen-medium (Gemini, medium) · 3/3 on rebuilt candidate · clarity-check ok — adversarial
+- **2026-12-15 19:38 +07** · adversarial and quality · gemini-4-hydrogen-medium (Gemini, medium) · clean
+- **2026-12-15 19:40 +07** · API and DB lenses · gemini-4-hydrogen-medium (Gemini, medium) · clean
+- **2026-12-15 19:41 +07** · merge-findings · gemini-4-hydrogen-medium (Gemini, medium) · clean
+- **2026-12-16 06:14 +07** · resume · formatted recorded smoke and review fields for validation · test-full launched with gemini-4-hydrogen-medium (Gemini, medium)
+- **2026-12-16 06:21 +07** · test-full failed on U6's implicit read date bound · clarity-check ok — fix-tests · gpt-6.2-sol (GPT, medium)
+- **06:23** · verify-pass · settle-gen:1
+- **2026-12-16 06:23 +07** · fix-tests changed only the U6 persisted lookup · U3 and U6 passed · test-full rerun launched with gemini-4-hydrogen-medium (Gemini, medium)
+- **2026-12-16 06:32 +07** · test-full success · 17 Chromium tests passed · Gate C approval pending
+- **2026-12-16 06:40 +07** · Gate C approved commit and push · `bcbd5bd` pushed to `origin/main` · user narrowed request to commit and push only

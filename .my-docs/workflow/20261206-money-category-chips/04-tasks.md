@@ -1,0 +1,6 @@
+# Build tasks
+
+1. Reproduce widget grouping with interleaved kinds, two parents, and a filter that hides a parent. Add failing focused and browser assertions for the issue before changing implementation.
+2. Use a test workspace with `Asia/Saigon` and fixtures around `2026-11-30T17:00:00Z`. Add a failing focused SQL/service regression and a browser assertion for report rendering before making the alias mapping. Verify the local month and day boundary, canonical and unrelated names, and the existing UTC default. Include uncategorized and excluded transactions and a total over int4. Verify Distribution and Insights return their payloads with no GraphQL errors. Preserve the stored timezone and API contract.
+3. Inventory Money-owned selects and picker fields. Add focused behavior coverage for stable usage ranking, single and multiple selection, rare selected choices, and inline search, including browse on focus, matches, clearing, and the no-results state. Migrate field families through normal entry points and retain existing form behavior. Match relevant loading skeletons.
+4. Run targeted checks before wider Money coverage. Verify keyboard interaction, mobile wrapping, and light and dark modes.

@@ -127,16 +127,48 @@ describe("MoneyTransactionForm recurrence 2036 & shared transaction editor", () 
     assert.match(formSrc, /isRecurrenceMode\s*\|\|[\s\S]*Boolean\(instrumentPrefillId\)/);
   });
 
-  it("uses the shared transaction toolbar and More fields for editing", () => {
+  it("uses the shared MoneyQuickEntryFields, VND-safe parsing, detail variant, and More fields for editing", () => {
     assert.match(editFormSrc, /max-w-2xl/);
-    assert.match(editFormSrc, /<MoneyNLInputBar\s+pickerAppearance="filter"/);
+    assert.match(editFormSrc, /import \{ MoneyQuickEntryFields \} from "@\/components\/money-quick-entry-fields"/);
+    assert.match(editFormSrc, /<MoneyQuickEntryFields/);
+    assert.match(editFormSrc, /destinationAccount=\{\{ selectedId: effectiveToAccountId, onSelect: setToAccountId \}\}/);
+    assert.match(editFormSrc, /hideNotes/);
+    assert.match(editFormSrc, /parseMoneyEntryAmount\(amountMajor, entryCurrency\)/);
+    assert.match(editFormSrc, /formatMoneyEntryAmount\(/);
+    assert.match(editFormSrc, /variant\?: "page" \| "modal" \| "inline" \| "detail"/);
+    assert.match(editFormSrc, /const isDetail = variant === "detail";/);
+    assert.match(editFormSrc, /const finishSuccess = async \(action: "save" \| "delete"\)/);
+    assert.match(editFormSrc, /await finishSuccess\("save"\)/);
+    assert.match(editFormSrc, /await finishSuccess\("delete"\)/);
+    assert.match(editFormSrc, /showDelete=\{Boolean\(onDelete\) \|\| variant === "detail" \|\| variant === "page"\}/);
+    assert.match(editFormSrc, /import \{ Modal \} from "@\/components\/ui\/modal"/);
+    assert.match(editFormSrc, /const \[deleteConfirmOpen, setDeleteConfirmOpen\] = useState\(false\)/);
+    assert.match(editFormSrc, /title="Delete transaction\?"/);
+    assert.match(editFormSrc, /onClick=\{\(\) => void handleDelete\(\)\}/);
+    assert.match(
+      editFormSrc,
+      /if \(action === "delete" && isDetail\) \{\s*router\.push\(returnTo\);\s*await invalidateMoneyTransactionQueries\(queryClient, \{ includeInvestmentJournal: true \}\);\s*return;/,
+    );
     assert.match(editFormSrc, /moreDetails=\{\s*<MoneyTransactionMoreFields\s+merchantPicker=/);
+    const quickSkeletonSrc = readFileSync(
+      resolve("components/money-analytics-skeleton.tsx"),
+      "utf8",
+    );
+    const fnBody = quickSkeletonSrc.slice(
+      quickSkeletonSrc.indexOf("export function MoneyQuickAddSkeleton"),
+      quickSkeletonSrc.indexOf("export function MoneyLedgerFilterSkeleton"),
+    );
+    assert.doesNotMatch(fnBody, /rounded-\[var\(--radius-md\)\] border border-border bg-surface p-5/);
   });
 
   it("uses the shared toolbar skeleton for inline and modal edits", () => {
-    for (const source of [editLazySrc, editFormSrc, editModalSrc]) {
+    for (const source of [editLazySrc, editModalSrc]) {
       assert.match(source, /<MoneyQuickAddSkeleton editing/);
     }
+    assert.match(
+      editFormSrc,
+      /<MoneyQuickAddSkeleton[\s\S]*editing[\s\S]*showDelete=\{Boolean\(onDelete\) \|\| variant === "detail" \|\| variant === "page"\}/,
+    );
     assert.match(editModalSrc, /42rem/);
   });
 });

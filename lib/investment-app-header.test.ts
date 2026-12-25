@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { resolveInvestmentAppHeader } from "@/lib/investment-app-header";
-import { MONEY_LEDGER_INVESTMENT } from "@/lib/money-ledger-presets";
 
 describe("resolveInvestmentAppHeader", () => {
   it("exposes record CTA on the list", () => {
@@ -9,7 +8,6 @@ describe("resolveInvestmentAppHeader", () => {
       title: "Investments",
       breadcrumbs: [],
       cta: { href: "/investments/new", label: "Add activity" },
-      meta: MONEY_LEDGER_INVESTMENT.description,
     });
     assert.equal(resolveInvestmentAppHeader("/investments/insights").title, "Insights");
     assert.equal(resolveInvestmentAppHeader("/investments/insights").cta, null);
