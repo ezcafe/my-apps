@@ -11,7 +11,7 @@ import { MoneyFilterChevron, moneyFilterPillCls, moneyFilterTrayCls, moneyFilter
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { parseMoneyEntryAmount } from "@/lib/money-entry-amount";
-import { formatMinor, getCurrencySymbol, parseMajorToMinor } from "@/lib/format-money";
+import { formatCompactMinor, getCurrencySymbol, parseMajorToMinor } from "@/lib/format-money";
 import { formatDateDDMMYYYY } from "@/lib/money-date-calendar";
 import type { MoneyFormKind } from "@/lib/money-form-kind-defaults";
 import {
@@ -160,7 +160,7 @@ export function MoneyNLInputBar({
   const symbol = getCurrencySymbol(currency);
   const parsedMinor = statementEntry ? parseMoneyEntryAmount(amountMajor, currency) : parseMajorToMinor(amountMajor.trim(), currency);
   const hasAmount = parsedMinor != null && parsedMinor > 0;
-  const formattedAmount = hasAmount ? formatMinor(parsedMinor, currency) : "Amount";
+  const formattedAmount = hasAmount ? formatCompactMinor(parsedMinor, currency) : "Amount";
 
   const trimmedValue = value.trim();
   const suggestedCategories = useMemo(

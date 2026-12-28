@@ -54,6 +54,7 @@ import { MoneyChipSelect } from "@/components/money-chip-select";
 import { Textarea } from "@/components/ui/textarea";
 import { instrumentLedgerPrefill, type InstrumentLedgerDefaults } from "@/lib/instrument-ledger-prefill";
 import {
+  formatCompactMinor,
   formatMinor,
   formatPnlMajorInput,
   getCurrencySymbol,
@@ -687,7 +688,7 @@ export function MoneyTransactionForm({
       id: account.id,
       label: account.name,
       group: account.type,
-      detail: formatMinor(account.balanceMinor, account.currency),
+      detail: formatCompactMinor(account.balanceMinor, account.currency),
     })),
     [accounts],
   );
@@ -1197,7 +1198,7 @@ export function MoneyTransactionForm({
                 id: a.id,
                 name: a.name,
                 type: a.type,
-                balanceLabel: formatMinor(a.balanceMinor, a.currency),
+                balanceLabel: formatCompactMinor(a.balanceMinor, a.currency),
               }))}
               selectedAccountId={accountId}
               onSelectAccount={handleManualAccountSelect}
@@ -1382,7 +1383,7 @@ export function MoneyTransactionForm({
                         a.amountMinor,
                         defaultCurrency,
                       );
-                      const formatted = formatMinor(
+                      const formatted = formatCompactMinor(
                         a.amountMinor,
                         defaultCurrency,
                       );
@@ -1391,7 +1392,7 @@ export function MoneyTransactionForm({
                           key={a.amountMinor}
                           type="button"
                           onClick={() => setAmountMajor(major)}
-                          title={`Use ${formatted}`}
+                          title={formatMinor(a.amountMinor, defaultCurrency)}
                           className={amountChipClassName}
                         >
                           {formatted}
@@ -1474,7 +1475,7 @@ export function MoneyTransactionForm({
                   id: a.id,
                   label: a.name,
                   group: a.type,
-                  detail: formatMinor(a.balanceMinor, a.currency),
+                  detail: formatCompactMinor(a.balanceMinor, a.currency),
                 }))}
                 selectedId={effectiveToAccountId}
                 onSelect={handleManualToAccountSelect}

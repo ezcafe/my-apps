@@ -289,8 +289,10 @@ for (const width of [320, 1280]) {
       expect((await remainingHeader.boundingBox())!.width).toBeGreaterThanOrEqual(191);
       const row = table.getByRole("row").filter({ hasText: loan.name });
       await expect(row.getByRole("cell")).toHaveText([
-        loan.name, "—", "20.0%", "19.000.000₫", "720.000.000₫", "Active",
+        loan.name, "—", "20.0%", "19m ₫", "720m ₫", "Active",
       ]);
+      await expect(row.locator("[title='19.000.000₫']")).toBeVisible();
+      await expect(row.locator("[title='720.000.000₫']")).toBeVisible();
       await expect(row.getByRole("link", { name: loan.name })).toHaveAttribute("href", `/loans/${loan.id}`);
       await expect(row).toHaveCSS("border-bottom-width", "1px");
       const scrollRegion = page.getByRole("region", { name: "Your loans table" });

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   filterStreamMode,
+  formatStreamTime,
   groupTransactionsByDate,
   type StreamRowInput,
 } from "@/lib/money-stream-group";
@@ -92,4 +93,10 @@ it("orders by the actual timestamp across offsets and breaks ties by ID", () => 
   ];
   const groups = groupTransactionsByDate(rows, "2026-12-02");
   assert.deepEqual(groups.flatMap(({ items }) => items.map(({ id }) => id)), ["c", "b", "a"]);
+});
+
+it("formatStreamTime formats UTC HH:mm and handles offset & invalid timestamps", () => {
+  assert.equal(formatStreamTime("2026-12-28T14:15:00.000Z"), "14:15");
+  assert.equal(formatStreamTime("2026-12-02T02:00:00+07:00"), "19:00");
+  assert.equal(formatStreamTime("bad-date"), "");
 });

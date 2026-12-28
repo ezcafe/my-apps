@@ -16,7 +16,7 @@ import {
   MoneyQueryErrorAlert,
 } from "@/components/money-feedback";
 import { InvestmentSnapshotRowsSkeleton } from "@/components/investment-page-skeleton";
-import { formatMinor } from "@/lib/format-money";
+import { formatCompactMinor, formatMinor } from "@/lib/format-money";
 import { formatQuantityDisplay } from "@/lib/investment-services/positions";
 import { useFormatDate } from "@/lib/format-date";
 import { cn } from "@/lib/cn";
@@ -87,7 +87,9 @@ export function InvestmentHoldingsTable({
                 {formatQuantityDisplay(row.quantity)}
               </TableCell>
               <TableCell align="end" numeric className="font-medium">
-                {formatMinor(row.valueMinor, row.currency)}
+                <span title={formatMinor(row.valueMinor, row.currency)}>
+                  {formatCompactMinor(row.valueMinor, row.currency)}
+                </span>
               </TableCell>
               <TableCell>
                 <TableRowActions>

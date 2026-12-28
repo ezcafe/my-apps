@@ -13,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatMinor } from "@/lib/format-money";
+import { formatCompactMinor, formatMinor } from "@/lib/format-money";
 import { useFormatDate } from "@/lib/format-date";
 import { queryErrorMessage } from "@/lib/user-facing-error";
 import type { InvestmentChartDrilldownPayload } from "@/lib/investment-chart-drilldown";
@@ -106,9 +106,13 @@ export function InvestmentChartDrilldownModal({
                     </TableCell>
                     <TableCell className="capitalize">{row.type}</TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {row.amountMinor == null
-                        ? "—"
-                        : formatMinor(row.amountMinor, row.instrumentCurrency)}
+                      {row.amountMinor == null ? (
+                        "—"
+                      ) : (
+                        <span title={formatMinor(row.amountMinor, row.instrumentCurrency)}>
+                          {formatCompactMinor(row.amountMinor, row.instrumentCurrency)}
+                        </span>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}

@@ -1,4 +1,5 @@
-import { MoneyStatementRowsSkeleton, MoneyStatementTotalsSkeleton } from "@/components/money-statement";
+import { MoneyTransactionStreamSkeleton } from "@/components/money-analytics-skeleton";
+import { MoneyStatementTotalsSkeleton } from "@/components/money-statement";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SHELL_FULL_SPAN } from "@/lib/shell-layout";
 import { cn } from "@/lib/cn";
@@ -12,7 +13,7 @@ export default function MoneyTabsLoading() {
       </div>
       <div>
         <div className="flex h-11 items-center justify-between"><Skeleton className="h-5 w-20 rounded-[var(--radius-sm)]" /><Skeleton className="h-4 w-14 rounded-[var(--radius-sm)]" /></div>
-        <MoneyStatementRowsSkeleton />
+        <MoneyTransactionStreamSkeleton compact showFilters={false} />
       </div>
     </div>
   );

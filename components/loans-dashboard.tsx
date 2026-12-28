@@ -19,7 +19,7 @@ import {
   MoneyQueryErrorAlert,
 } from "@/components/money-feedback";
 import { formatStatementDate } from "@/lib/money-statement";
-import { formatMinor } from "@/lib/format-money";
+import { formatCompactMinor, formatMinor } from "@/lib/format-money";
 import { loansInsightsDefaultRange } from "@/lib/money-first-load-filters";
 import { MoneyStatusEmphasis, MoneyStatusStrip } from "@/lib/money-status-strip";
 import { daysUntilDue, isDueSoon, isOverdue } from "@/lib/loans-due";
@@ -215,8 +215,12 @@ export function LoansDashboard() {
                         {due ? <time dateTime={due}>{formatStatementDate(due)}</time> : "—"}
                       </span>,
                       `${loan.percentComplete.toFixed(1)}%`,
-                      formatMinor(loan.paymentMinor, loan.currency),
-                      formatMinor(loan.remainingMinor, loan.currency),
+                      <span key="payment" title={formatMinor(loan.paymentMinor, loan.currency)}>
+                        {formatCompactMinor(loan.paymentMinor, loan.currency)}
+                      </span>,
+                      <span key="remaining" title={formatMinor(loan.remainingMinor, loan.currency)}>
+                        {formatCompactMinor(loan.remainingMinor, loan.currency)}
+                      </span>,
                       <span key="status" className="text-sm text-muted">{statusLabel(loan, todayIso)}</span>,
                     ]}
                   />

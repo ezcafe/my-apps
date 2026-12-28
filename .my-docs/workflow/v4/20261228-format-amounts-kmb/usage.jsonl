@@ -1,0 +1,6 @@
+{"attempt":"12ff3fab7b4a4da7869c04fff9c5603d","stage":"ideation","model":"gemini-helium-medium","effort":"medium","outcome":"settled","reservation_ms":108438,"failure_id":null,"failure_key":null,"verify":null}
+{"attempt":"c4a4c3cbcdfd40f192207b51d90a9f4f","stage":"design-phase","model":"gemini-helium-medium","effort":"medium","outcome":"settled","reservation_ms":177937,"failure_id":null,"failure_key":null,"verify":null}
+{"attempt":"88b90a3d77fa40fa90e8d4e7f6f1d69c","stage":"design-verify-phase","model":"gemini-hydrogen-medium","effort":"medium","outcome":"settled","reservation_ms":375394,"failure_id":null,"failure_key":null,"verify":null}
+{"attempt":"5db684970b904d37996c413f7ef1fc3b","stage":"build","model":"gemini-helium-medium","effort":"medium","outcome":"settled","reservation_ms":541555,"failure_id":null,"failure_key":null,"verify":"pass"}
+{"attempt":"4f563d62d7ad4da9a82d9c83baac4bbc","stage":"code-review-phase","model":"gemini-hydrogen-medium","effort":"medium","outcome":"settled","reservation_ms":224900,"failure_id":null,"failure_key":null,"verify":null}
+{"attempt":"dc04b1c6188c4088b0bb49ac511f5022","stage":"test-lite","model":"gemini-hydrogen-medium","effort":"medium","outcome":"settled","reservation_ms":828945,"failure_id":null,"failure_key":null,"verify":null}

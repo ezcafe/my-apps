@@ -19,7 +19,7 @@ import {
   TableSortButton,
   tableSortAria,
 } from "@/components/ui/table";
-import { formatMinor } from "@/lib/format-money";
+import { formatCompactMinor, formatMinor } from "@/lib/format-money";
 import { useFormatDate } from "@/lib/format-date";
 import {
   moneyCategoryById,
@@ -279,7 +279,7 @@ function DrilldownRow({
   const cat = tx.categoryId ? categoryById.get(tx.categoryId) : null;
   const categoryLabel =
     cat != null ? moneyCategoryLabel(cat, categoryById) : "—";
-  const amountLabel = formatMinor(tx.amountMinor, currency);
+  const amountLabel = formatCompactMinor(tx.amountMinor, currency);
 
   return (
     <TableRow>
@@ -298,7 +298,7 @@ function DrilldownRow({
         className="whitespace-nowrap"
         style={tx.kind === "income" ? { color: incomeAmountColor } : undefined}
       >
-        {amountLabel}
+        <span title={formatMinor(tx.amountMinor, currency)}>{amountLabel}</span>
       </TableCell>
       <TableCell className="max-w-[10rem] truncate text-muted">
         {truncateNote(tx.notes)}

@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { MoneyUsageQuickPick } from "@/components/money-usage-quick-pick";
-import { formatMinor } from "@/lib/format-money";
+import { formatCompactMinor } from "@/lib/format-money";
 import {
   categoriesOfKind,
   moneyCategoryById,
@@ -34,7 +34,7 @@ export function InstrumentLedgerDefaultsFields({
       accounts.map((a) => ({
         id: a.id,
         label: a.name,
-        detail: formatMinor(a.balanceMinor, a.currency),
+        detail: formatCompactMinor(a.balanceMinor, a.currency),
         usageCount: a.usageCount,
       })),
     [accounts],

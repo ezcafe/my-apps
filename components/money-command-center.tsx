@@ -567,7 +567,7 @@ export function MoneyCommandCenter({
         { input: moneyCreateInput(pendingCreate, body, activeWorkspaceId) },
       );
       pendingCreate.current = null;
-      notify.success("Transaction added", formatMinor(minor, entryCurrency));
+      notify.success("Transaction added", formatCompactMinor(minor, entryCurrency));
       handleClearCommand();
       void invalidateMoneyTransactionQueries(queryClient);
       router.push("/money/transactions");
@@ -697,10 +697,11 @@ export function MoneyCommandCenter({
                   categories={categories}
                   currency={defaultCurrency}
                   compact
-                  statement
+                  maxRows={5}
+                  detailReturnTo={`/money?${new URLSearchParams({ month: applied.fromDate.slice(0, 7) })}`}
                   emptyState={MONEY_LEDGER_SPENDING.emptyState}
                 />
-              ) : <MoneyStatementRowsSkeleton />}
+              ) : <MoneyTransactionStreamSkeleton compact showFilters={false} />}
             </div>
           </section>
         ) : null}
@@ -761,6 +762,7 @@ export function MoneyCommandCenter({
                         </p>
                       </div>
                       <span
+                        title={formatMinor(acc.balanceMinor, acc.currency)}
                         className={cn(
                           "max-w-[min(35cqi,16ch)] text-end font-medium [overflow-wrap:anywhere]",
                           acc.balanceMinor >= 0
@@ -768,7 +770,7 @@ export function MoneyCommandCenter({
                             : "text-signal-debt",
                         )}
                       >
-                        {formatMinor(acc.balanceMinor, acc.currency)}
+                        {formatCompactMinor(acc.balanceMinor, acc.currency)}
                       </span>
                     </button>
                   </li>
@@ -983,7 +985,7 @@ export function MoneyCommandCenter({
                                     </p>
                                   </div>
                                   <span title={formatMinor(totalMinor, defaultCurrency)} className="max-w-[min(35cqi,16ch)] text-end font-medium [overflow-wrap:anywhere]">
-                                    {formatMinor(totalMinor, defaultCurrency)}
+                                    {formatCompactMinor(totalMinor, defaultCurrency)}
                                   </span>
                                 </div>
                                 {budget ? (
@@ -1168,7 +1170,7 @@ export function MoneyCommandCenter({
                   id: a.id,
                   name: a.name,
                   type: a.type,
-                  balanceLabel: formatMinor(a.balanceMinor, a.currency),
+                  balanceLabel: formatCompactMinor(a.balanceMinor, a.currency),
                   usageCount: a.usageCount,
                 }))}
                 selectedAccountId={effectiveAccountId}

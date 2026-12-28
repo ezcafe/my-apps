@@ -30,7 +30,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatMoneyEntryAmount, parseMoneyEntryAmount } from "@/lib/money-entry-amount";
-import { formatMinor, minorToMajorInput, parseMajorToMinor } from "@/lib/format-money";
+import { formatCompactMinor, formatMinor, minorToMajorInput, parseMajorToMinor } from "@/lib/format-money";
 import { useFormatDate } from "@/lib/format-date";
 import {
   buildAmortizationSchedule,
@@ -640,8 +640,8 @@ export function LoanCreateForm({
                   {downPaymentMinor != null ? (
                     <div className="border-t border-border pt-3">
                       <p className="text-sm text-muted">Down payment</p>
-                      <p className="mt-0.5 text-sm font-medium tabular-nums">
-                        {formatMinor(downPaymentMinor, currency)}
+                      <p title={formatMinor(downPaymentMinor, currency)} className="mt-0.5 text-sm font-medium tabular-nums">
+                        {formatCompactMinor(downPaymentMinor, currency)}
                       </p>
                     </div>
                   ) : null}
@@ -697,7 +697,7 @@ export function LoanCreateForm({
                   onChange={() => setUseCustomPayment((value) => !value)}
                   label="Custom monthly payment"
                   description={computedPaymentMinor != null
-                    ? `Calculated payment: ${formatMinor(computedPaymentMinor, currency)}`
+                    ? `Calculated payment: ${formatCompactMinor(computedPaymentMinor, currency)}`
                     : "Enter principal, rate, and term to see the calculated payment."}
                 />
                 {useCustomPayment && (
@@ -761,23 +761,23 @@ export function LoanCreateForm({
           {computedPaymentMinor != null ? (
             <div className="border-t border-border pt-4">
               <p className="text-sm text-muted">Estimated monthly payment</p>
-              <p className="mt-1 break-words text-2xl font-medium">
-                {formatMinor(computedPaymentMinor, currency)}
+              <p title={formatMinor(computedPaymentMinor, currency)} className="mt-1 break-words text-2xl font-medium">
+                {formatCompactMinor(computedPaymentMinor, currency)}
               </p>
               <div className="mt-3 grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))]">
                 {firstMonthInterestMinor != null ? (
                   <div>
                     <p className="text-sm text-muted">First-month interest</p>
-                    <p className="mt-1 break-words text-base font-medium">
-                      {formatMinor(firstMonthInterestMinor, currency)}
+                    <p title={formatMinor(firstMonthInterestMinor, currency)} className="mt-1 break-words text-base font-medium">
+                      {formatCompactMinor(firstMonthInterestMinor, currency)}
                     </p>
                   </div>
                 ) : null}
                 {firstMonthPrincipalMinor != null ? (
                   <div>
                     <p className="text-sm text-muted">First-month principal</p>
-                    <p className="mt-1 break-words text-base font-medium">
-                      {formatMinor(firstMonthPrincipalMinor, currency)}
+                    <p title={formatMinor(firstMonthPrincipalMinor, currency)} className="mt-1 break-words text-base font-medium">
+                      {formatCompactMinor(firstMonthPrincipalMinor, currency)}
                     </p>
                   </div>
                 ) : null}
@@ -826,37 +826,36 @@ export function LoanCreateForm({
                                 numeric
                                 className="whitespace-nowrap"
                               >
-                                {formatMinor(row.paymentMinor, currency)}
+                                <span title={formatMinor(row.paymentMinor, currency)}>
+                                  {formatCompactMinor(row.paymentMinor, currency)}
+                                </span>
                               </TableCell>
                               <TableCell
                                 align="end"
                                 numeric
                                 className="whitespace-nowrap text-muted"
                               >
-                                {formatMinor(
-                                  row.interestMinor,
-                                  currency,
-                                )}
+                                <span title={formatMinor(row.interestMinor, currency)}>
+                                  {formatCompactMinor(row.interestMinor, currency)}
+                                </span>
                               </TableCell>
                               <TableCell
                                 align="end"
                                 numeric
                                 className="whitespace-nowrap"
                               >
-                                {formatMinor(
-                                  row.principalMinor,
-                                  currency,
-                                )}
+                                <span title={formatMinor(row.principalMinor, currency)}>
+                                  {formatCompactMinor(row.principalMinor, currency)}
+                                </span>
                               </TableCell>
                               <TableCell
                                 align="end"
                                 numeric
                                 className="whitespace-nowrap text-muted"
                               >
-                                {formatMinor(
-                                  row.balanceAfterMinor,
-                                  currency,
-                                )}
+                                <span title={formatMinor(row.balanceAfterMinor, currency)}>
+                                  {formatCompactMinor(row.balanceAfterMinor, currency)}
+                                </span>
                               </TableCell>
                             </TableRow>
                           ))}

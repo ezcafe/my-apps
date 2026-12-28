@@ -92,6 +92,15 @@ export function filterStreamMode<T extends StreamRowInput>(
   });
 }
 
+export function formatStreamTime(occurredAt: string): string {
+  const timestamp = Date.parse(occurredAt);
+  if (!Number.isFinite(timestamp)) return "";
+  const dt = new Date(timestamp);
+  const hh = String(dt.getUTCHours()).padStart(2, "0");
+  const mm = String(dt.getUTCMinutes()).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
+
 export function groupTransactionsByDate<T extends StreamRowInput>(
   rows: readonly T[],
   todayKey: string = utcTodayKey(),

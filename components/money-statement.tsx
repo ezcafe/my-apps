@@ -4,9 +4,10 @@ import { useRef, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { MONEY_STATEMENT_COLUMNS, MONEY_STATEMENT_DIVIDER, MONEY_STATEMENT_LIST, moneyStatementMonth } from "@/lib/money-statement";
+import { MONEY_RECORD_HEADER, MONEY_RECORD_LIST, MONEY_RECORD_ROW, MONEY_RECORD_SURFACE } from "@/lib/money-record-styles";
+import { MONEY_STATEMENT_COLUMNS, MONEY_STATEMENT_DIVIDER, moneyStatementMonth } from "@/lib/money-statement";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatMinor, getCurrencyFractionDigits } from "@/lib/format-money";
+import { formatCompactMinor, formatMinor } from "@/lib/format-money";
 import { moneyAnalyticsSummaryQueryOptions } from "@/lib/money-query-options";
 
 const amountStyle = "min-w-0 break-all text-[clamp(2.625rem,13cqi,7rem)] leading-none font-light tracking-[-0.065em]";
@@ -76,9 +77,23 @@ export function MoneyStatementTotals({ workspaceId, query, currency, ready, hasA
   if (!ready || budgetLoading || (hasAccounts && !stats)) return <MoneyStatementTotalsSkeleton showBudget={Boolean(workspaceBudget)} />;
   return (
     <MoneyStatementFigures amountMinor={Math.abs(hasAccounts ? stats?.expenseMinor ?? 0 : 0)} currency={currency}>
-      <MoneyStatementMetric label="Income" value={formatMinor(hasAccounts ? stats?.incomeMinor ?? 0 : 0, currency)} />
+      <MoneyStatementMetric
+        label="Income"
+        value={
+          <span title={formatMinor(hasAccounts ? stats?.incomeMinor ?? 0 : 0, currency)}>
+            {formatCompactMinor(hasAccounts ? stats?.incomeMinor ?? 0 : 0, currency)}
+          </span>
+        }
+      />
       {workspaceBudget ? (
-        <MoneyStatementMetric label="Budget" value={formatMinor(workspaceBudget.limitAmountMinor, workspaceBudget.currency)} />
+        <MoneyStatementMetric
+          label="Budget"
+          value={
+            <span title={formatMinor(workspaceBudget.limitAmountMinor, workspaceBudget.currency)}>
+              {formatCompactMinor(workspaceBudget.limitAmountMinor, workspaceBudget.currency)}
+            </span>
+          }
+        />
       ) : null}
     </MoneyStatementFigures>
   );
@@ -89,14 +104,11 @@ export function MoneyStatementFigures({ amountMinor, currency, children }: {
   currency: string;
   children: ReactNode;
 }) {
-  const places = getCurrencyFractionDigits(currency);
-  const amount = new Intl.NumberFormat("en-US", { minimumFractionDigits: places, maximumFractionDigits: places })
-    .format(amountMinor / 10 ** places);
+  const amount = formatCompactMinor(amountMinor, currency);
   return (
     <div className="grid min-w-0 gap-3" aria-live="polite">
       <div className="flex flex-wrap items-baseline gap-x-3">
-        <p className={amountStyle}>{amount}</p>
-        <span className="text-sm font-medium text-muted">{currency}</span>
+        <p className={amountStyle} title={formatMinor(amountMinor, currency)}>{amount}</p>
       </div>
       <div className="text-sm">{children}</div>
     </div>
@@ -119,12 +131,36 @@ export function MoneyStatementTotalsSkeleton({ showBudget = false, metricCount =
 }
 
 export function MoneyStatementRowsSkeleton({ accountRows = false, label }: { accountRows?: boolean; label?: string } = {}) {
-  const columns = accountRows ? "grid-cols-[minmax(0,1fr)_5rem]" : MONEY_STATEMENT_COLUMNS;
-  return <div className={accountRows ? undefined : MONEY_STATEMENT_LIST} role={label ? "status" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
-    {[0, 1, 2].map((row) => <div key={row} className={`grid min-h-12 items-center gap-3 ${MONEY_STATEMENT_DIVIDER} ${columns}`}>
-      {accountRows ? null : <Skeleton className="h-3 w-9 rounded-[var(--radius-sm)]" />}
-      <Skeleton className="h-4 w-24 max-w-full rounded-[var(--radius-sm)]" />
-      <Skeleton className="h-4 w-16 max-w-full justify-self-end rounded-[var(--radius-sm)]" />
-    </div>)}
-  </div>;
+  if (accountRows) {
+    return (
+      <div role={label ? "status" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+        {[0, 1, 2].map((row) => (
+          <div key={row} className={`grid min-h-12 items-center gap-3 ${MONEY_STATEMENT_DIVIDER} grid-cols-[minmax(0,1fr)_5rem]`}>
+            <Skeleton className="h-4 w-24 max-w-full rounded-[var(--radius-sm)]" />
+            <Skeleton className="h-4 w-16 max-w-full justify-self-end rounded-[var(--radius-sm)]" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div className="grid min-w-0 grid-cols-1 gap-6" role={label ? "status" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+      {[0, 1].map((g) => (
+        <div key={g} className={MONEY_RECORD_SURFACE}>
+          <div className={MONEY_RECORD_HEADER}>
+            <Skeleton className="h-4 w-16 rounded-[var(--radius-sm)]" />
+          </div>
+          <div className={MONEY_RECORD_LIST}>
+            {[0, 1, 2].map((row) => (
+              <div key={row} className={`grid min-h-12 items-center gap-3 ${MONEY_RECORD_ROW} ${MONEY_STATEMENT_COLUMNS}`}>
+                <Skeleton className="h-4 w-11 rounded-[var(--radius-sm)]" />
+                <Skeleton className="h-4 w-24 max-w-full rounded-[var(--radius-sm)]" />
+                <Skeleton className="h-4 w-16 max-w-full justify-self-end rounded-[var(--radius-sm)]" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 }

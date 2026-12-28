@@ -8,8 +8,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { MoneyStatementRowsSkeleton } from "@/components/money-statement";
 import {
-  formatStatementDate, MONEY_STATEMENT_DESCRIPTION, MONEY_STATEMENT_DIVIDER,
-  MONEY_STATEMENT_LIST, MONEY_STATEMENT_ROW, MONEY_STATEMENT_ROW_AMOUNT,
+  MONEY_STATEMENT_DESCRIPTION, MONEY_STATEMENT_ROW, MONEY_STATEMENT_ROW_AMOUNT,
   moneyDetailReturn, moneyLedgerPage, moneyLedgerPageHref,
 } from "@/lib/money-statement";
 import { useRouter } from "next/navigation";
@@ -58,6 +57,7 @@ import {
 import { moneyCompactChipCls, moneyQuickPickChipCls } from "@/lib/money-quick-pick-chip-cls";
 import {
   filterStreamMode,
+  formatStreamTime,
   groupTransactionsByDate,
   type StreamFilterMode,
 } from "@/lib/money-stream-group";
@@ -121,6 +121,7 @@ export function MoneyTransactionStream({
   deferFetchUntilVisible = false,
   compact = false,
   statement = false,
+  maxRows,
   emptyState,
   filters,
   onExportCsv,
@@ -142,6 +143,7 @@ export function MoneyTransactionStream({
   deferFetchUntilVisible?: boolean;
   compact?: boolean;
   statement?: boolean | "full-list";
+  maxRows?: number;
   emptyState?: MoneyLedgerEmptyState;
   filters?: MoneyStreamFiltersProps;
   onExportCsv?: () => void;
@@ -296,10 +298,15 @@ export function MoneyTransactionStream({
   );
 
   const todayKey = new Date().toISOString().slice(0, 10);
-  const groups = useMemo(
-    () => groupTransactionsByDate(filteredRows, todayKey),
-    [filteredRows, todayKey],
-  );
+  const rowLimit = maxRows ?? (statement === true ? 5 : undefined);
+  const groups = useMemo(() => {
+    const visibleRows = rowLimit != null
+      ? [...filteredRows]
+          .sort((a, b) => (Date.parse(b.occurredAt) - Date.parse(a.occurredAt)) || b.id.localeCompare(a.id))
+          .slice(0, rowLimit)
+      : filteredRows;
+    return groupTransactionsByDate(visibleRows, todayKey);
+  }, [filteredRows, maxRows, rowLimit, todayKey]);
 
   const clearSelection = useCallback(() => {
     setSelected(new Map());
@@ -583,24 +590,39 @@ export function MoneyTransactionStream({
       {(transactionsQuery.isLoading || transactionsQuery.isPlaceholderData) && !editQuery.data ? (
         statement ? <MoneyStatementRowsSkeleton /> : <MoneyTransactionStreamSkeleton compact={compact} showFilters={false} showPaging={page > 1 && !transactionsQuery.isPlaceholderData} />
       ) : statement && filteredRows.length > 0 ? (
-        <ul className={MONEY_STATEMENT_LIST}>
-          {groups.flatMap((group) => group.items.map((row) => {
-            const account = accounts.find(({ id }) => id === row.accountId);
-            const category = row.categoryId ? categoryById.get(row.categoryId) : undefined;
-            const title = row.notes?.trim() || (category ? moneyCategoryLabel(category, categoryById) : row.kind === "transfer" ? "Transfer" : "Uncategorized");
-            const sign = row.kind === "expense" ? "−" : row.kind === "income" ? "+" : "";
-            const date = formatStatementDate(group.dateKey);
-            const returnTo = detailReturnTo ?? `/money?${new URLSearchParams({ month: group.dateKey.slice(0, 7) })}`;
-            const href = `/money/transactions/${row.id}?${new URLSearchParams({ returnTo })}`;
-            return <li key={row.id} className={MONEY_STATEMENT_DIVIDER}>
-              <Link href={href} className={MONEY_STATEMENT_ROW}>
-                <time dateTime={group.dateKey} className="text-sm text-muted">{date}</time>
-                <span className={MONEY_STATEMENT_DESCRIPTION}>{title}</span>
-                <span className={MONEY_STATEMENT_ROW_AMOUNT}>{sign}{formatMinor(row.amountMinor, account?.currency ?? currency)}</span>
-              </Link>
-            </li>;
-          })).slice(0, statement === true ? 5 : undefined)}
-        </ul>
+        <div className="grid min-w-0 grid-cols-1 gap-6">
+          {groups.map((group) => (
+            <section key={group.dateKey} aria-label={group.label} className={MONEY_RECORD_SURFACE}>
+              <header className={cn(MONEY_RECORD_HEADER, "sticky top-0 z-10 flex items-center justify-between backdrop-blur-sm")}>
+                <span className="text-muted">{group.label}</span>
+              </header>
+              <ul className={MONEY_RECORD_LIST}>
+                {group.items.map((row) => {
+                  const account = accounts.find(({ id }) => id === row.accountId);
+                  const category = row.categoryId ? categoryById.get(row.categoryId) : undefined;
+                  const title = row.notes?.trim() || (category ? moneyCategoryLabel(category, categoryById) : row.kind === "transfer" ? "Transfer" : "Uncategorized");
+                  const sign = row.kind === "expense" ? "−" : row.kind === "income" ? "+" : "";
+                  const returnTo = detailReturnTo ?? `/money?${new URLSearchParams({ month: group.dateKey.slice(0, 7) })}`;
+                  const href = `/money/transactions/${row.id}?${new URLSearchParams({ returnTo })}`;
+                  return (
+                    <li key={row.id} className={MONEY_RECORD_ROW}>
+                      <Link href={href} className={MONEY_STATEMENT_ROW}>
+                        <time dateTime={row.occurredAt} className="shrink-0 text-sm text-muted tabular-nums">{formatStreamTime(row.occurredAt)}</time>
+                        <span className={MONEY_STATEMENT_DESCRIPTION}>{title}</span>
+                        <span
+                          title={formatMinor(row.amountMinor, account?.currency ?? currency)}
+                          className={MONEY_STATEMENT_ROW_AMOUNT}
+                        >
+                          {sign}{formatCompactMinor(row.amountMinor, account?.currency ?? currency)}
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
       ) : groups.length === 0 && (loadErr || !transactionsQuery.isSuccess) ? null
       : groups.length === 0 && canClear ? (
         <div className="grid justify-items-start gap-2">
@@ -658,6 +680,12 @@ export function MoneyTransactionStream({
                   const rowContent = (
                     <>
                       <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <time
+                          dateTime={row.occurredAt}
+                          className="shrink-0 text-sm text-muted tabular-nums"
+                        >
+                          {formatStreamTime(row.occurredAt)}
+                        </time>
                         <span
                           className="h-2.5 w-2.5 shrink-0 rounded-full"
                           style={{ backgroundColor: dotColor }}

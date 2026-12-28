@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { LoanPayActions } from "@/components/loan-pay-actions";
 import { Alert } from "@/components/ui/alert";
-import { formatMinor } from "@/lib/format-money";
+import { formatCompactMinor, formatMinor } from "@/lib/format-money";
 import { useFormatDate } from "@/lib/format-date";
 import { loansDueQueryOptions } from "@/lib/loans-query-options";
 import { useLoansWorkspace } from "@/components/loans-workspace-provider";
@@ -44,7 +44,9 @@ export function LoansDueBanner() {
                 </span>
               </span>
               <span className="flex flex-wrap items-center gap-3 tabular-nums">
-                {formatMinor(item.paymentMinor, item.currency)}
+                <span title={formatMinor(item.paymentMinor, item.currency)}>
+                  {formatCompactMinor(item.paymentMinor, item.currency)}
+                </span>
                 <LoanPayActions
                   variant="compact"
                   scheduleInstallmentId={item.scheduleInstallmentId}

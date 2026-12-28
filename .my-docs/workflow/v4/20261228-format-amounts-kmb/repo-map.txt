@@ -1,0 +1,12 @@
+Tracked directories: .cursor, .my-docs, actions, app, auth, components, db, docker, docs, e2e, features, lib, messages, public, scripts, types
+AGENTS.md
+CLAUDE.md
+README.md
+package.json
+pnpm-workspace.yaml
+tsconfig.json
+docs/DESIGN_GUIDE.md
+features/foods/README.md
+features/investment/README.md
+features/loans/README.md
+features/money/README.md

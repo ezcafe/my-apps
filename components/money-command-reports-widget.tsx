@@ -249,8 +249,11 @@ export function MoneyCommandReportsWidget({
               ] as const).map(([label, amount, amountColor]) => (
                 <div key={label} className={MONEY_REPORT_TOTAL_CELL}>
                   <dt className="text-sm font-medium text-muted">{label}</dt>
-                  <dd className={cn("mt-1 break-words text-xl font-semibold tracking-tight", amountColor)}>
-                    {formatMinor(amount, currency)}
+                  <dd
+                    title={formatMinor(amount, currency)}
+                    className={cn("mt-1 break-words text-xl font-semibold tracking-tight", amountColor)}
+                  >
+                    {formatCompactMinor(amount, currency)}
                   </dd>
                 </div>
               ))}
@@ -348,8 +351,8 @@ export function MoneyCommandReportsWidget({
               <PredictiveHorizonChart series={horizonSeries} currency={currency} />
             </div>
             <div className="flex flex-wrap gap-x-6 gap-y-2 border-t border-border px-4 py-3 text-sm text-muted">
-              <p>Actual (solid) <strong className="text-foreground">{formatMinor(summary.stats.netMinor, currency)}</strong></p>
-              <p>Estimate (dashed) <strong className="text-foreground">{formatMinor(projectedEnd.valueMinor, currency)}</strong></p>
+              <p>Actual (solid) <strong title={formatMinor(summary.stats.netMinor, currency)} className="text-foreground">{formatCompactMinor(summary.stats.netMinor, currency)}</strong></p>
+              <p>Estimate (dashed) <strong title={formatMinor(projectedEnd.valueMinor, currency)} className="text-foreground">{formatCompactMinor(projectedEnd.valueMinor, currency)}</strong></p>
             </div>
           </>
         ) : hasSectionError("overview") || hasSectionError("summary") ? (

@@ -13,6 +13,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { MoneyChipSelect } from "@/components/money-chip-select";
 import {
+  formatCompactMinor,
   formatMinor,
   minorToMajorInput,
   parseMajorToMinor,
@@ -447,12 +448,12 @@ export function MoneySettingsBudgetsSection() {
                   ) : (
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className={overBudget ? "text-[color:var(--danger)]" : ""}>
-                        <span className="tabular-nums font-medium text-foreground">
-                          {formatMinor(spentMinor, defaultCurrency)}
+                        <span title={formatMinor(spentMinor, defaultCurrency)} className="tabular-nums font-medium text-foreground">
+                          {formatCompactMinor(spentMinor, defaultCurrency)}
                         </span>
                         <span className="text-muted"> spent of </span>
-                        <span className="tabular-nums font-medium text-foreground">
-                          {formatMinor(b.limitAmountMinor, defaultCurrency)}
+                        <span title={formatMinor(b.limitAmountMinor, defaultCurrency)} className="tabular-nums font-medium text-foreground">
+                          {formatCompactMinor(b.limitAmountMinor, defaultCurrency)}
                         </span>
                         <span className="text-muted"> / month</span>
                         <span className="text-muted"> · {budgetRowLabel(b, categoryById, accountById, tagById)}</span>

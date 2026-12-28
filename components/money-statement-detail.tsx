@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { TransactionEditForm } from "@/components/transaction-edit-form";
 import { useWorkspaceCurrency } from "@/components/money-workspace-provider";
 import { moneyAnalyticsChartLookupsQueryOptions, moneyTransactionQueryOptions } from "@/lib/money-query-options";
-import { formatMinor } from "@/lib/format-money";
+import { formatCompactMinor, formatMinor } from "@/lib/format-money";
 import { SHELL_FULL_SPAN } from "@/lib/shell-layout";
 import { cn } from "@/lib/cn";
 
@@ -43,12 +43,18 @@ export function MoneyStatementDetail({ id, returnTo }: { id: string; returnTo: s
 
   const account = lookups.data?.moneyAccounts.find(({ id }) => id === row.accountId);
   const category = lookups.data?.moneyCategories.find(({ id }) => id === row.categoryId);
-  const amount = formatMinor(row.amountMinor, account?.currency ?? defaultCurrency);
+  const accountCurrency = account?.currency ?? defaultCurrency;
+  const amount = formatCompactMinor(row.amountMinor, accountCurrency);
   const sign = row.kind === "expense" ? "−" : row.kind === "income" ? "+" : "";
   return (
     <section className={layout} aria-label="Transaction details">
       <div className="grid gap-3">
-        <p className="text-[clamp(2.625rem,10cqi,6rem)] font-light leading-none tracking-tight [overflow-wrap:anywhere]">{sign}{amount}</p>
+        <p
+          title={formatMinor(row.amountMinor, accountCurrency)}
+          className="text-[clamp(2.625rem,10cqi,6rem)] font-light leading-none tracking-tight [overflow-wrap:anywhere]"
+        >
+          {sign}{amount}
+        </p>
         {row.notes ? <p>{row.notes}</p> : null}
       </div>
       <dl>

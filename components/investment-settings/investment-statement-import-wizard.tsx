@@ -22,7 +22,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cn } from "@/lib/cn";
-import { formatMinor } from "@/lib/format-money";
+import { formatCompactMinor, formatMinor } from "@/lib/format-money";
 import { SHELL_FULL_SPAN } from "@/lib/shell-layout";
 import {
   moneyQuickPickChipCls,
@@ -435,10 +435,17 @@ export function InvestmentStatementImportWizard() {
                         : "text-rose-600 dark:text-rose-400"
                     }`}
                   >
-                    {formatMinor(
-                      previewData.parseResult.summary.totalNetPnlMinor,
-                      previewData.parseResult.summary.currency,
-                    )}
+                    <span
+                      title={formatMinor(
+                        previewData.parseResult.summary.totalNetPnlMinor,
+                        previewData.parseResult.summary.currency,
+                      )}
+                    >
+                      {formatCompactMinor(
+                        previewData.parseResult.summary.totalNetPnlMinor,
+                        previewData.parseResult.summary.currency,
+                      )}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -600,7 +607,9 @@ export function InvestmentStatementImportWizard() {
                               {trade.closePrice}
                             </TableCell>
                             <TableCell className="text-right text-xs tabular-nums text-muted">
-                              {formatMinor(trade.commissionMinor + trade.swapMinor, trade.currency)}
+                              <span title={formatMinor(trade.commissionMinor + trade.swapMinor, trade.currency)}>
+                                {formatCompactMinor(trade.commissionMinor + trade.swapMinor, trade.currency)}
+                              </span>
                             </TableCell>
                             <TableCell
                               className={`text-right font-semibold tabular-nums ${
@@ -609,7 +618,9 @@ export function InvestmentStatementImportWizard() {
                                   : "text-rose-600 dark:text-rose-400"
                               }`}
                             >
-                              {formatMinor(trade.netPnlMinor, trade.currency)}
+                              <span title={formatMinor(trade.netPnlMinor, trade.currency)}>
+                                {formatCompactMinor(trade.netPnlMinor, trade.currency)}
+                              </span>
                             </TableCell>
                           </TableRow>
                         );
@@ -722,7 +733,9 @@ export function InvestmentStatementImportWizard() {
                           </TableCell>
                           <TableCell className="text-xs text-foreground">{m.notes}</TableCell>
                           <TableCell className="text-right font-semibold tabular-nums">
-                            {formatMinor(m.amountMinor, m.currency)}
+                            <span title={formatMinor(m.amountMinor, m.currency)}>
+                              {formatCompactMinor(m.amountMinor, m.currency)}
+                            </span>
                           </TableCell>
                         </TableRow>
                       ))

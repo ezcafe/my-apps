@@ -108,7 +108,8 @@ for (const width of [320, 1280]) {
 
       const summary = page.getByRole("region", { name: "Loan summary" });
       await expect(summary.getByText("Remaining balance")).toBeVisible();
-      await expect(summary.getByText("720.123.456₫", { exact: true })).toBeVisible();
+      await expect(summary.getByText("720m ₫", { exact: true })).toBeVisible();
+      await expect(summary.locator("[title='720.123.456₫']")).toBeVisible();
       await expect(page.locator("html.dark")).toHaveCount(theme === "dark" ? 1 : 0);
 
       const payment = page.getByRole("region", { name: "Next installment" });

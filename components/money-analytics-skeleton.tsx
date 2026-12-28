@@ -581,6 +581,7 @@ export function MoneyTransactionStreamSkeleton({
                 className={cn(MONEY_RECORD_ROW, "flex min-w-0 items-center justify-between gap-3")}
               >
                 <div className="flex min-w-0 items-center gap-3">
+                  <Skeleton className="h-4 w-11 shrink-0 rounded-[var(--radius-sm)]" />
                   <Skeleton className="h-2.5 w-2.5 shrink-0 rounded-full" />
                   <Skeleton className="h-4 w-36 min-w-0 rounded-[var(--radius-sm)]" />
                   <Skeleton className="hidden h-5 w-20 rounded-[var(--radius-sm)] sm:block" />

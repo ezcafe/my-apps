@@ -21,7 +21,7 @@ import {
   moneyQuickPickGroupCls,
 } from "@/lib/money-quick-pick-chip-cls";
 import { moneyCategoryById } from "@/lib/money-category-ui";
-import { formatMinor, minorToMajorInput } from "@/lib/format-money";
+import { formatCompactMinor, minorToMajorInput } from "@/lib/format-money";
 import {
   formatMoneyEntryAmount,
   parseMoneyEntryAmount,
@@ -416,7 +416,7 @@ export function TransactionEditForm({
               id: account.id,
               name: account.name,
               type: account.type,
-              balanceLabel: formatMinor(account.balanceMinor, account.currency),
+              balanceLabel: formatCompactMinor(account.balanceMinor, account.currency),
             }))}
             selectedAccountId={accountId}
             destinationAccount={{ selectedId: effectiveToAccountId, onSelect: setToAccountId }}

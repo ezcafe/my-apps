@@ -14,7 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatMinor } from "@/lib/format-money";
+import { formatCompactMinor, formatMinor } from "@/lib/format-money";
 import { useFormatDate } from "@/lib/format-date";
 import { queryErrorMessage } from "@/lib/user-facing-error";
 import type { LoansChartDrilldownPayload } from "@/lib/loans-chart-drilldown";
@@ -113,7 +113,9 @@ export function LoansChartDrilldownModal({
                     </TableCell>
                     <TableCell className="capitalize">{row.status}</TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {formatMinor(row.paymentMinor, currency)}
+                      <span title={formatMinor(row.paymentMinor, currency)}>
+                        {formatCompactMinor(row.paymentMinor, currency)}
+                      </span>
                     </TableCell>
                   </TableRow>
                 ))}

@@ -10,7 +10,7 @@ import { MoneyQueryErrorAlert } from "@/components/money-feedback";
 import { MoneyStatementFigures, MoneyStatementMetric, MoneyStatementPeriod } from "@/components/money-statement";
 import { MoneyTransactionsPage } from "@/components/money-transactions-page";
 import { useInvestmentWorkspace } from "@/components/investment-workspace-provider";
-import { formatMinor } from "@/lib/format-money";
+import { formatCompactMinor, formatMinor } from "@/lib/format-money";
 import { investmentInsightsAtfQueryOptions } from "@/lib/investment-query-options";
 import { moneyLedgerFilters } from "@/lib/money-statement";
 import { MONEY_LEDGER_INVESTMENT } from "@/lib/money-ledger-presets";
@@ -44,8 +44,22 @@ export function InvestmentOverviewPage({
           <>
             <MoneyStatementPeriod {...statement.range} label="Results" scope="Investments" />
             <MoneyStatementFigures amountMinor={statement.summary.resultsMinor} currency={defaultCurrency}>
-              <MoneyStatementMetric label="Open notional" value={formatMinor(statement.summary.openNotionalMinor, defaultCurrency)} />
-              <MoneyStatementMetric label="Realized P&L" value={formatMinor(statement.summary.realizedPnlMinor, defaultCurrency)} />
+              <MoneyStatementMetric
+                label="Open notional"
+                value={
+                  <span title={formatMinor(statement.summary.openNotionalMinor, defaultCurrency)}>
+                    {formatCompactMinor(statement.summary.openNotionalMinor, defaultCurrency)}
+                  </span>
+                }
+              />
+              <MoneyStatementMetric
+                label="Realized P&L"
+                value={
+                  <span title={formatMinor(statement.summary.realizedPnlMinor, defaultCurrency)}>
+                    {formatCompactMinor(statement.summary.realizedPnlMinor, defaultCurrency)}
+                  </span>
+                }
+              />
               <MoneyStatementMetric label="Open lots" value={String(statement.summary.openLotsCount)} />
             </MoneyStatementFigures>
           </>

@@ -59,7 +59,7 @@ export function LoanDetailStats({ loan }: { loan: LoanDetail }) {
         >
           <AnimatedNumber
             value={loan.summary.remainingMinor}
-            format={(n) => formatMinor(Math.round(n), loan.currency)}
+            format={(n) => formatCompactMinor(Math.round(n), loan.currency)}
             animationKey={loan.id}
           />
         </p>

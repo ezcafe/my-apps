@@ -48,7 +48,17 @@ describe("Money statement loading and content", () => {
     assert.match(html, /@container/);
     assert.match(html, /max-w-4xl/);
     assert.match(loadingSrc, /<MoneyStatementTotalsSkeleton/);
-    assert.match(loadingSrc, /<MoneyStatementRowsSkeleton/);
+    assert.match(loadingSrc, /<MoneyTransactionStreamSkeleton/);
+  });
+
+  it("reuses grouped MoneyTransactionStream (no statement prop, maxRows={5}) and matches MoneyTransactionStreamSkeleton in Activity", () => {
+    const activityStart = commandCenterSrc.indexOf('aria-label="Monthly statement"');
+    const activityEnd = commandCenterSrc.indexOf('intent.mode === "accounts"', activityStart);
+    const activitySrc = commandCenterSrc.slice(activityStart, activityEnd);
+    const streamTag = activitySrc.match(/<MoneyTransactionStream[\s\S]*?\/>/)?.[0] ?? "";
+    assert.match(streamTag, /maxRows=\{5\}/);
+    assert.doesNotMatch(streamTag, /\bstatement\b/);
+    assert.match(activitySrc, /<MoneyTransactionStreamSkeleton\s+compact\s+showFilters=\{false\}\s*\/>/);
   });
 
   it("puts the period and totals before activity", () => {

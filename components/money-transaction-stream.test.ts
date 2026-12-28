@@ -107,3 +107,22 @@ it("keeps long notes inside the stream and removes the duplicate action", () => 
   assert.match(streamSrc, /className="grid min-w-0 grid-cols-1 gap-6"/);
   assert.doesNotMatch(streamSrc, /handleDuplicate/);
 });
+
+it("supports maxRows, renders row time, and groups statement mode with formatCompactMinor", () => {
+  assert.match(streamSrc, /\bmaxRows\??:\s*number/);
+  assert.match(streamSrc, /formatStreamTime\(row\.occurredAt\)/);
+  assert.match(streamSrc, /<time[\s\S]*dateTime=\{row\.occurredAt\}[\s\S]*formatStreamTime\(row\.occurredAt\)/);
+  assert.doesNotMatch(streamSrc, /groups\.flatMap\(/);
+  assert.match(streamSrc, /title=\{formatMinor\(row\.amountMinor,\s*account\?\.currency \?\? currency\)\}/);
+  assert.match(streamSrc, /formatCompactMinor\(row\.amountMinor,\s*account\?\.currency \?\? currency\)/);
+  assert.match(streamSrc, /slice\(0,\s*(?:maxRows|rowLimit)\)/);
+});
+
+it("MoneyTransactionStreamSkeleton includes time placeholder matching live stream rows", () => {
+  const fnStart = skeletonSrc.indexOf(
+    "export function MoneyTransactionStreamSkeleton",
+  );
+  assert.ok(fnStart >= 0, "MoneyTransactionStreamSkeleton exported");
+  const fnBody = skeletonSrc.slice(fnStart, fnStart + 2000);
+  assert.match(fnBody, /w-11/);
+});

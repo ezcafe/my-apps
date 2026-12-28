@@ -1,14 +1,15 @@
 "use client";
 
 import { presentClientError, queryErrorMessage } from "@/lib/user-facing-error";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AnalyticsLookupAccount } from "@/components/analytics-filters";
 import { colorByIndex } from "@/components/charts/chart-colors";
 import { useTheme } from "@/components/theme-provider";
 import { TransactionEditModal } from "@/components/transaction-edit-modal";
 import { TransactionSelectionBar } from "@/components/transaction-selection-bar";
-import { formatMinor } from "@/lib/format-money";
+import { formatCompactMinor, formatMinor } from "@/lib/format-money";
+import { formatStreamTime, groupTransactionsByDate } from "@/lib/money-stream-group";
 import { useFormatDate } from "@/lib/format-date";
 import { MONEY_COLD_INSIGHTS_TRANSACTIONS_EMPTY } from "@/lib/money-cold-path-copy";
 import { AnalyticsEmptyState } from "@/components/analytics-empty-state";
@@ -75,6 +76,27 @@ function truncateNote(s: string | null, max = 72): string {
   const t = s.trim();
   if (t.length <= max) return t;
   return `${t.slice(0, max - 1)}…`;
+}
+
+function FragmentRows({
+  label,
+  colSpan,
+  children,
+}: {
+  label: string;
+  colSpan: number;
+  children: ReactNode;
+}) {
+  return (
+    <Fragment>
+      <TableRow className="bg-muted-surface/50">
+        <TableCell colSpan={colSpan} className="py-1.5 text-sm font-medium text-muted">
+          {label}
+        </TableCell>
+      </TableRow>
+      {children}
+    </Fragment>
+  );
 }
 
 export function AnalyticsTransactionsTable({
@@ -186,6 +208,17 @@ export function AnalyticsTransactionsTable({
   }
 
   const pageRows = useMemo(() => payload?.data ?? [], [payload?.data]);
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const groupedRows = useMemo(() => {
+    if (sort !== "occurredAt") return null;
+    const groups = groupTransactionsByDate(pageRows, todayKey);
+    if (dir === "asc") {
+      return [...groups]
+        .reverse()
+        .map((group) => ({ ...group, items: [...group.items].reverse() }));
+    }
+    return groups;
+  }, [dir, pageRows, sort, todayKey]);
   const selectableRows = useMemo(() => pageRows.filter((row) => !row.needsReview), [pageRows]);
   const allPageSelected = selectableRows.length > 0 && selectableRows.every((row) => selected.has(row.id));
   const somePageSelected = !allPageSelected && selectableRows.some((row) => selected.has(row.id));
@@ -302,7 +335,8 @@ export function AnalyticsTransactionsTable({
     const cat = tx.categoryId ? categoryById.get(tx.categoryId) : null;
     const categoryLabel =
       cat != null ? moneyCategoryLabel(cat, categoryById) : "—";
-    const amountLabel = formatMinor(tx.amountMinor, currency);
+    const amountLabel = formatCompactMinor(tx.amountMinor, currency);
+    const timeLabel = formatStreamTime(tx.occurredAt);
     const dateLabel = formatDate(tx.occurredAt, {
       omitYearIfCurrent: true,
       relativeDay: true,
@@ -327,7 +361,12 @@ export function AnalyticsTransactionsTable({
           freeze={dateFreeze}
           className="whitespace-nowrap text-muted"
         >
-          {dateLabel}
+          <span>{dateLabel}</span>
+          {timeLabel ? (
+            <time dateTime={tx.occurredAt} className="ms-1.5 text-sm text-muted tabular-nums">
+              {timeLabel}
+            </time>
+          ) : null}
         </TableCell>
         <TableCell className="max-w-[10rem] truncate">
           {acc?.name ?? "—"}
@@ -348,7 +387,9 @@ export function AnalyticsTransactionsTable({
             tx.kind === "income" ? { color: incomeAmountColor } : undefined
           }
         >
-          {amountLabel}
+          <span title={formatMinor(tx.amountMinor, currency)}>
+            {amountLabel}
+          </span>
         </TableCell>
         <TableCell className="max-w-[14rem] truncate text-muted">
           {truncateNote(tx.notes)}
@@ -376,7 +417,8 @@ export function AnalyticsTransactionsTable({
     const cat = tx.categoryId ? categoryById.get(tx.categoryId) : null;
     const categoryLabel =
       cat != null ? moneyCategoryLabel(cat, categoryById) : "—";
-    const amountLabel = formatMinor(tx.amountMinor, currency);
+    const amountLabel = formatCompactMinor(tx.amountMinor, currency);
+    const timeLabel = formatStreamTime(tx.occurredAt);
     const dateLabel = formatDate(tx.occurredAt, {
       omitYearIfCurrent: true,
       relativeDay: true,
@@ -407,13 +449,18 @@ export function AnalyticsTransactionsTable({
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className="font-medium tabular-nums">{amountLabel}</p>
+              <p className="font-medium tabular-nums" title={formatMinor(tx.amountMinor, currency)}>{amountLabel}</p>
               <p className="mt-0.5 truncate text-base text-muted">
                 {acc?.name ?? "—"}
               </p>
             </div>
             <span className="shrink-0 text-sm text-muted tabular-nums">
               {dateLabel}
+              {timeLabel ? (
+                <time dateTime={tx.occurredAt} className="ms-1.5 text-sm text-muted tabular-nums">
+                  {timeLabel}
+                </time>
+              ) : null}
             </span>
           </div>
           <p className="mt-1 truncate text-base">{categoryLabel}</p>
@@ -600,11 +647,26 @@ export function AnalyticsTransactionsTable({
                           ) : null}
                         </TableRow>
                       </TableHeader>
-                      <TableBody>{pageRows.map(renderRow)}</TableBody>
+                      <TableBody>
+                        {groupedRows
+                          ? groupedRows.map((group) => (
+                              <FragmentRows key={group.dateKey} label={group.label} colSpan={columnCount}>
+                                {group.items.map(renderRow)}
+                              </FragmentRows>
+                            ))
+                          : pageRows.map(renderRow)}
+                      </TableBody>
                     </Table>
                   </div>
-                  <div className="space-y-2 @md:hidden">
-                    {pageRows.map(renderMobileCard)}
+                  <div className="space-y-3 @md:hidden">
+                    {groupedRows
+                      ? groupedRows.map((group) => (
+                          <section key={group.dateKey} aria-label={group.label} className="space-y-2">
+                            <p className="text-sm font-medium text-muted">{group.label}</p>
+                            {group.items.map(renderMobileCard)}
+                          </section>
+                        ))
+                      : pageRows.map(renderMobileCard)}
                   </div>
                 </>
               ) : null}

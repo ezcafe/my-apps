@@ -18,7 +18,7 @@ import { LoanStatementTable, LoanStatementTableRow } from "@/components/loans-ho
 import { cn } from "@/lib/cn";
 import { MoneyPickerCheck } from "@/components/money-filter-chrome";
 import { moneyCompactChipCls } from "@/lib/money-quick-pick-chip-cls";
-import { formatMinor } from "@/lib/format-money";
+import { formatCompactMinor, formatMinor } from "@/lib/format-money";
 import { useFormatDate } from "@/lib/format-date";
 import { loanInstallmentsFilterToStatus } from "@/lib/loans-installment-filter-map";
 import {
@@ -133,10 +133,18 @@ export function LoanInstallmentsTable({
           <time key="due" dateTime={row.dueDate} className="text-sm text-muted">
             {formatDueDate(row.dueDate)}
           </time>,
-          formatMinor(row.paymentMinor, loan.currency),
-          formatMinor(row.interestMinor, loan.currency),
-          formatMinor(row.principalMinor, loan.currency),
-          formatMinor(row.balanceAfterMinor, loan.currency),
+          <span key="payment" title={formatMinor(row.paymentMinor, loan.currency)}>
+            {formatCompactMinor(row.paymentMinor, loan.currency)}
+          </span>,
+          <span key="interest" title={formatMinor(row.interestMinor, loan.currency)}>
+            {formatCompactMinor(row.interestMinor, loan.currency)}
+          </span>,
+          <span key="principal" title={formatMinor(row.principalMinor, loan.currency)}>
+            {formatCompactMinor(row.principalMinor, loan.currency)}
+          </span>,
+          <span key="balance" title={formatMinor(row.balanceAfterMinor, loan.currency)}>
+            {formatCompactMinor(row.balanceAfterMinor, loan.currency)}
+          </span>,
           <span key="status" className="text-sm text-muted">
             {statusLabel(row)}
             {row.paidWithoutTransaction && row.status === "paid" ? (

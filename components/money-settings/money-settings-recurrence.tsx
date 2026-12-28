@@ -19,7 +19,7 @@ import { Button, buttonClassName } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { MoneyChipSelect } from "@/components/money-chip-select";
-import { formatMinor, minorToMajorInput, parseMajorToMinor } from "@/lib/format-money";
+import { formatCompactMinor, formatMinor, minorToMajorInput, parseMajorToMinor } from "@/lib/format-money";
 import { useFormatDate } from "@/lib/format-date";
 import { moneyGraphQLRequest } from "@/lib/gql-client";
 import {
@@ -374,7 +374,9 @@ export function MoneySettingsRecurrenceSection() {
                           </Badge>
                         </div>
                         <p className="text-muted">
-                          {formatMinor(r.template.amountMinor, defaultCurrency)} ·{" "}
+                          <span title={formatMinor(r.template.amountMinor, defaultCurrency)}>
+                            {formatCompactMinor(r.template.amountMinor, defaultCurrency)}
+                          </span> ·{" "}
                           {accountNameById.get(r.template.accountId) ?? "Unknown account"} ·{" "}
                           {cadenceLabel(r.cadence)} · next{" "}
                           {formatDateTime(r.nextRunAt)}

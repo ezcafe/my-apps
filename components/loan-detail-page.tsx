@@ -259,7 +259,9 @@ function LoanDetailInner({ loanId }: { loanId: string }) {
         </time>
         {" · "}
         <MoneyStatusEmphasis>
-          {formatMinor(nextPending.paymentMinor, loan.currency)}
+          <span title={formatMinor(nextPending.paymentMinor, loan.currency)}>
+            {formatCompactMinor(nextPending.paymentMinor, loan.currency)}
+          </span>
         </MoneyStatusEmphasis>
       </MoneyStatusStrip>
       <LoanPayActions

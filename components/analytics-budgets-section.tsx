@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { formatMinor } from "@/lib/format-money";
+import { formatCompactMinor, formatMinor } from "@/lib/format-money";
 import { cn } from "@/lib/cn";
 import { moneyCategoryById, type MoneyCategoryRow } from "@/lib/money-category-ui";
 import { analyticsBudgetLabel } from "@/lib/analytics-budget-label";
@@ -100,8 +100,13 @@ export function AnalyticsBudgetsSection({
                     budget.overBudget ? "text-destructive" : "text-muted",
                   )}
                 >
-                  {formatMinor(budget.spentAmountMinor, currency)} /{" "}
-                  {formatMinor(limitMinor, currency)}
+                  <span title={formatMinor(budget.spentAmountMinor, currency)}>
+                    {formatCompactMinor(budget.spentAmountMinor, currency)}
+                  </span>{" "}
+                  /{" "}
+                  <span title={formatMinor(limitMinor, currency)}>
+                    {formatCompactMinor(limitMinor, currency)}
+                  </span>
                 </p>
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-[color-mix(in_oklab,var(--foreground)_12%,transparent)]">
                   <div

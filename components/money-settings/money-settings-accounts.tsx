@@ -15,6 +15,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { MoneyChipSelect } from "@/components/money-chip-select";
 import {
+  formatCompactMinor,
   formatMinor,
   minorToMajorInput,
   parseMajorToMinor,
@@ -273,8 +274,8 @@ export function MoneySettingsAccountsSection() {
                         <p className="font-medium text-foreground">{a.name}</p>
                         <p className="mt-0.5 text-sm text-muted">
                           {a.type} · {a.currency} ·{" "}
-                          <span className="tabular-nums">
-                            {formatMinor(a.balanceMinor, a.currency)}
+                          <span title={formatMinor(a.balanceMinor, a.currency)} className="tabular-nums">
+                            {formatCompactMinor(a.balanceMinor, a.currency)}
                           </span>
                         </p>
                       </div>

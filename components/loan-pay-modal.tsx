@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/input-group";
 import { Modal } from "@/components/ui/modal";
 import {
+  formatCompactMinor,
   formatMinor,
   getCurrencySymbol,
   minorToMajorInput,
@@ -70,7 +71,7 @@ export function LoanPayModal({
       id: account.id,
       label: account.name,
       group: account.type,
-      detail: formatMinor(account.balanceMinor, account.currency),
+      detail: formatCompactMinor(account.balanceMinor, account.currency),
     })),
     [accounts],
   );
@@ -179,7 +180,9 @@ export function LoanPayModal({
     <Modal open={open} onClose={onClose} title="Add payment to Money">
       <p className="mb-4 text-sm text-muted">
         {loanName} · installment #{installmentNumber} · scheduled{" "}
-        {formatMinor(paymentMinor, currency)}
+        <span title={formatMinor(paymentMinor, currency)}>
+          {formatCompactMinor(paymentMinor, currency)}
+        </span>
       </p>
       <div className="space-y-4">
         <Field label="Amount" required>

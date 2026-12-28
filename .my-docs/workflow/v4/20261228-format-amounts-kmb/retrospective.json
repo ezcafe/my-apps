@@ -1,0 +1,92 @@
+{
+  "mode": "simple",
+  "status": "done",
+  "workers": 6,
+  "coverage": {
+    "workers": 6,
+    "measured_workers": 0,
+    "parent_intervals": 0,
+    "measured_parents": 0,
+    "complete": false
+  },
+  "stages": {
+    "ideation": {
+      "attempts": 1,
+      "measured": 0,
+      "observed_tokens": null,
+      "releases": 0,
+      "verify_failures": 0,
+      "findings": 0
+    },
+    "design-phase": {
+      "attempts": 1,
+      "measured": 0,
+      "observed_tokens": null,
+      "releases": 0,
+      "verify_failures": 0,
+      "findings": 0
+    },
+    "design-verify-phase": {
+      "attempts": 1,
+      "measured": 0,
+      "observed_tokens": null,
+      "releases": 0,
+      "verify_failures": 0,
+      "findings": 0
+    },
+    "build": {
+      "attempts": 1,
+      "measured": 0,
+      "observed_tokens": null,
+      "releases": 0,
+      "verify_failures": 0,
+      "findings": 0
+    },
+    "code-review-phase": {
+      "attempts": 1,
+      "measured": 0,
+      "observed_tokens": null,
+      "releases": 0,
+      "verify_failures": 0,
+      "findings": 0
+    },
+    "test-lite": {
+      "attempts": 1,
+      "measured": 0,
+      "observed_tokens": null,
+      "releases": 0,
+      "verify_failures": 0,
+      "findings": 0
+    }
+  },
+  "models": {
+    "gemini-helium-medium": 3,
+    "gemini-hydrogen-medium": 3
+  },
+  "rework": {
+    "design-backloop ·": 0,
+    "design-update —": 0,
+    "upgrade to full ·": 0,
+    "has-flip (": 0
+  },
+  "model_outcomes": {
+    "gemini-helium-medium": {
+      "settled": 3
+    },
+    "gemini-hydrogen-medium": {
+      "settled": 3
+    }
+  },
+  "review_failures": 0,
+  "recurring_candidates": {},
+  "repeat_candidates": {},
+  "navigation": {
+    "prepared": 5,
+    "selected_bytes": 13849,
+    "indexed_files": 33,
+    "scanned_files": 22
+  },
+  "suggestions": [
+    "Complete missing launcher measurements before comparing token costs."
+  ]
+}

@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { MoneyLookupQuickPickSkeleton } from "@/components/money-dashboard-skeleton";
 import { MoneyUsageQuickPick } from "@/components/money-usage-quick-pick";
 import { Alert } from "@/components/ui/alert";
-import { formatMinor, minorToMajorInput } from "@/lib/format-money";
+import { formatCompactMinor, formatMinor, minorToMajorInput } from "@/lib/format-money";
 import { useFormatDate } from "@/lib/format-date";
 import {
   loansListQueryOptions,
@@ -123,7 +123,7 @@ export function LoanPaymentFields({
         renderPickerRow={(item) => {
           const loan = loanById.get(item.id);
           if (!loan) return null;
-          return formatMinor(loan.paymentMinor, loan.currency || currency);
+          return formatCompactMinor(loan.paymentMinor, loan.currency || currency);
         }}
       />
       {selected ? (
@@ -133,7 +133,9 @@ export function LoanPaymentFields({
             ? ` · due ${formatDate(selected.nextDueDate, { omitYearIfCurrent: true })}`
             : ""}
           {" · scheduled "}
-          {formatMinor(selected.paymentMinor, selected.currency || currency)}
+          <span title={formatMinor(selected.paymentMinor, selected.currency || currency)}>
+            {formatCompactMinor(selected.paymentMinor, selected.currency || currency)}
+          </span>
         </p>
       ) : null}
     </div>
