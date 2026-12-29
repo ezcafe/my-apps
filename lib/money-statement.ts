@@ -26,9 +26,9 @@ function formatStatementMonthChoice(year: number, monthIndex: number): UsageRank
   };
 }
 
-export const MONEY_YESTERDAY_ACTIVITY_EMPTY: MoneyLedgerEmptyState = {
-  title: "No transactions yesterday",
-  description: "Clean slate — zero spending activity yesterday.",
+export const MONEY_TODAY_ACTIVITY_EMPTY: MoneyLedgerEmptyState = {
+  title: "No transactions today",
+  description: "Clean slate — zero spending activity today.",
   icon: "achievement",
   accentChartIndex: 0,
   tone: "achievement",
@@ -55,17 +55,16 @@ export function moneyStatementMonthChoices(
   return choices;
 }
 
-export function moneyYesterdayBounds(now = new Date()): {
+export function moneyTodayBounds(now = new Date()): {
   fromDate: string;
   toDate: string;
 } {
-  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-  const day = `${yesterday.getFullYear()}-${pad2(yesterday.getMonth() + 1)}-${pad2(yesterday.getDate())}`;
+  const day = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
   return { fromDate: day, toDate: day };
 }
 
-export function moneyYesterdayActivityQuery(now = new Date()): string {
-  const { fromDate, toDate } = moneyYesterdayBounds(now);
+export function moneyTodayActivityQuery(now = new Date()): string {
+  const { fromDate, toDate } = moneyTodayBounds(now);
   return mergeLedgerPresetQuery(
     buildQuery({ ...defaultAnalyticsFilters(now), fromDate, toDate }),
     MONEY_LEDGER_SPENDING,

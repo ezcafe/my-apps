@@ -90,35 +90,35 @@ test("[unit] moneyStatementMonthChoices builds 24 months descending and appends 
   }
 });
 
-test("[unit] moneyYesterdayBounds and moneyYesterdayActivityQuery target local yesterday across month/year rollover with spending scope", async () => {
+test("[unit] moneyTodayBounds and moneyTodayActivityQuery target local today with spending scope", async () => {
   const {
-    moneyYesterdayBounds,
-    moneyYesterdayActivityQuery,
-    MONEY_YESTERDAY_ACTIVITY_EMPTY,
+    moneyTodayBounds,
+    moneyTodayActivityQuery,
+    MONEY_TODAY_ACTIVITY_EMPTY,
   } = await import("./money-statement");
 
-  assert.deepEqual(moneyYesterdayBounds(new Date(2027, 0, 1, 0, 15)), {
-    fromDate: "2026-12-31",
-    toDate: "2026-12-31",
+  assert.deepEqual(moneyTodayBounds(new Date(2027, 0, 1, 0, 15)), {
+    fromDate: "2027-01-01",
+    toDate: "2027-01-01",
   });
-  assert.deepEqual(moneyYesterdayBounds(new Date(2026, 2, 1, 12, 0)), {
-    fromDate: "2026-02-28",
-    toDate: "2026-02-28",
+  assert.deepEqual(moneyTodayBounds(new Date(2026, 2, 1, 12, 0)), {
+    fromDate: "2026-03-01",
+    toDate: "2026-03-01",
   });
 
-  const query = moneyYesterdayActivityQuery(new Date(2026, 11, 29, 9, 0));
+  const query = moneyTodayActivityQuery(new Date(2026, 11, 29, 9, 0));
   const params = new URLSearchParams(query);
-  assert.equal(params.get("from"), new Date(2026, 11, 28, 0, 0, 0, 0).toISOString());
-  assert.equal(params.get("to"), new Date(2026, 11, 28, 23, 59, 59, 999).toISOString());
+  assert.equal(params.get("from"), new Date(2026, 11, 29, 0, 0, 0, 0).toISOString());
+  assert.equal(params.get("to"), new Date(2026, 11, 29, 23, 59, 59, 999).toISOString());
   assert.deepEqual(params.getAll("excludeAccountTypes"), [
     "savings",
     "investment",
     "loan",
   ]);
 
-  assert.deepEqual(MONEY_YESTERDAY_ACTIVITY_EMPTY, {
-    title: "No transactions yesterday",
-    description: "Clean slate — zero spending activity yesterday.",
+  assert.deepEqual(MONEY_TODAY_ACTIVITY_EMPTY, {
+    title: "No transactions today",
+    description: "Clean slate — zero spending activity today.",
     icon: "achievement",
     accentChartIndex: 0,
     tone: "achievement",

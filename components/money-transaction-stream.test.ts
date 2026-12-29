@@ -135,8 +135,8 @@ describe("AnalyticsEmptyState achievement tone & MoneyTransactionStream emptySta
   it("[component] renders achievement state without New transaction CTA when achievement emptyState is passed", () => {
     const achievementHtml = renderToStaticMarkup(
       createElement(AnalyticsEmptyState, {
-        title: "No transactions yesterday",
-        description: "Clean slate — zero spending activity yesterday.",
+        title: "No transactions today",
+        description: "Clean slate — zero spending activity today.",
         icon: "achievement",
         tone: "achievement",
         accentChartIndex: 0,
@@ -144,8 +144,8 @@ describe("AnalyticsEmptyState achievement tone & MoneyTransactionStream emptySta
     );
 
     assert.match(achievementHtml, /role="status"/);
-    assert.match(achievementHtml, /No transactions yesterday/);
-    assert.match(achievementHtml, /Clean slate — zero spending activity yesterday\./);
+    assert.match(achievementHtml, /No transactions today/);
+    assert.match(achievementHtml, /Clean slate — zero spending activity today\./);
     assert.match(achievementHtml, /<svg/);
     assert.match(achievementHtml, /border-solid/);
     assert.match(achievementHtml, /var\(--accent\)/);

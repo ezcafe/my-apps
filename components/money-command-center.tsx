@@ -32,14 +32,14 @@ import {
 } from "@/components/money-analytics-skeleton";
 import { MoneyStatementPeriod, MoneyStatementTotals, MoneyStatementRowsSkeleton } from "@/components/money-statement";
 import {
-  MONEY_YESTERDAY_ACTIVITY_EMPTY,
+  MONEY_TODAY_ACTIVITY_EMPTY,
   moneyCurrencyAccountScope,
   moneyLedgerFilters,
   moneyLedgerPage,
   moneyLedgerReturnHref,
   moneyStatementLedgerHref,
   moneyStatementMonth,
-  moneyYesterdayActivityQuery,
+  moneyTodayActivityQuery,
 } from "@/lib/money-statement";
 import { MoneyDashboardSkeleton } from "@/components/money-dashboard-skeleton";
 import { MoneyQuickEntryFields } from "@/components/money-quick-entry-fields";
@@ -312,8 +312,8 @@ export function MoneyCommandCenter({
     [applied],
   );
 
-  const yesterdayActivityQuery = useMemo(
-    () => moneyYesterdayActivityQuery(),
+  const todayActivityQuery = useMemo(
+    () => moneyTodayActivityQuery(),
     [],
   );
 
@@ -705,7 +705,7 @@ export function MoneyCommandCenter({
               </div>
               {accountReady ? (
                 <MoneyTransactionStream
-                  filterQuery={yesterdayActivityQuery}
+                  filterQuery={todayActivityQuery}
                   activeWorkspaceId={activeWorkspaceId}
                   accounts={accounts}
                   categories={categories}
@@ -714,7 +714,7 @@ export function MoneyCommandCenter({
                   maxRows={5}
                   skeletonGroupCount={1}
                   detailReturnTo={`/money?${new URLSearchParams({ month: applied.fromDate.slice(0, 7) })}`}
-                  emptyState={MONEY_YESTERDAY_ACTIVITY_EMPTY}
+                  emptyState={MONEY_TODAY_ACTIVITY_EMPTY}
                 />
               ) : <MoneyTransactionStreamSkeleton compact showFilters={false} groupCount={1} />}
             </div>

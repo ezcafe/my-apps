@@ -15,18 +15,17 @@ test("Spending shows a monthly statement and keeps the selected scope on View al
     needsCurrencySetup: false, accounts, categories, tags: [],
     workspaces: [{ id: workspaceId, name: "Test workspace", kind: "personal", defaultCurrency: "VND", role: "owner", isDefault: true }],
   };
-  const now = new Date();
-  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-  const yesterdayFrom = new Date(yesterday.getFullYear(), yesterday.getMonth(), yesterday.getDate(), 0, 0, 0, 0).toISOString();
-  const yesterdayTo = new Date(yesterday.getFullYear(), yesterday.getMonth(), yesterday.getDate(), 23, 59, 59, 999).toISOString();
-  const yesterdayNoon = new Date(yesterday.getFullYear(), yesterday.getMonth(), yesterday.getDate(), 12, 0, 0, 0).toISOString();
-  const yesterdayMorning = new Date(yesterday.getFullYear(), yesterday.getMonth(), yesterday.getDate(), 8, 0, 0, 0).toISOString();
+  const today = new Date();
+  const todayFrom = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 0, 0, 0, 0).toISOString();
+  const todayTo = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 23, 59, 59, 999).toISOString();
+  const todayNoon = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12, 0, 0, 0).toISOString();
+  const todayMorning = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 8, 0, 0, 0).toISOString();
   const row = {
-    id: transactionId, accountId, kind: "expense", amountMinor: 50000, occurredAt: yesterdayNoon,
+    id: transactionId, accountId, kind: "expense", amountMinor: 50000, occurredAt: todayNoon,
     categoryId: null, merchantId: null, notes: "Lunch", tagIds: [], excludeFromAnalyticsAndBudget: false,
   };
   let workspaceBudgetSet = true;
-  let emptyYesterdayActivity = false;
+  let emptyTodayActivity = false;
   const capturedTransactionsQueries: Array<Record<string, unknown>> = [];
   const capturedBudgetsQueries: Array<Record<string, unknown>> = [];
   await page.route("**/api/graphql", async (route) => {
@@ -52,10 +51,10 @@ test("Spending shows a monthly statement and keeps the selected scope on View al
       const { page: requestedPage, sort, dir, from, to } = varsQuery;
       expect(sort).toBe("occurredAt");
       expect(dir).toBe("desc");
-      if (emptyYesterdayActivity && from === yesterdayFrom && to === yesterdayTo) {
+      if (emptyTodayActivity && from === todayFrom && to === todayTo) {
         data = { moneyTransactions: { data: [], total: 0, hasMore: false } };
       } else {
-        const older = { ...row, id: "00000000-0000-4000-8000-000000000004", notes: "Earlier coffee", occurredAt: yesterdayMorning };
+        const older = { ...row, id: "00000000-0000-4000-8000-000000000004", notes: "Earlier coffee", occurredAt: todayMorning };
         data = { moneyTransactions: { data: requestedPage === 2 ? [older] : [row], total: 2, hasMore: requestedPage === 1 } };
       }
     }
@@ -101,20 +100,20 @@ test("Spending shows a monthly statement and keeps the selected scope on View al
   await expect(page).toHaveURL(/\/money\?month=2026-11(?:&|$)/);
   await expect(activity.getByRole("link", { name: "View all" })).toHaveAttribute("href", "/money/transactions?scope=spending&month=2026-11");
   const novTxQuery = capturedTransactionsQueries.at(-1);
-  expect(novTxQuery?.from).toBe(yesterdayFrom);
-  expect(novTxQuery?.to).toBe(yesterdayTo);
+  expect(novTxQuery?.from).toBe(todayFrom);
+  expect(novTxQuery?.to).toBe(todayTo);
   expect(novTxQuery?.excludeAccountTypes).toEqual(["savings", "investment", "loan"]);
   const expectedNovFrom = new Date(2026, 10, 1, 0, 0, 0, 0).toISOString();
   const expectedNovTo = new Date(2026, 10, 30, 23, 59, 59, 999).toISOString();
   await expect.poll(() => capturedBudgetsQueries.at(-1)?.from).toBe(expectedNovFrom);
   await expect.poll(() => capturedBudgetsQueries.at(-1)?.to).toBe(expectedNovTo);
-  emptyYesterdayActivity = true;
+  emptyTodayActivity = true;
   await page.reload();
   const achievementStatus = activity.getByRole("status");
-  await expect(achievementStatus).toContainText("No transactions yesterday");
-  await expect(achievementStatus).toContainText("Clean slate — zero spending activity yesterday.");
+  await expect(achievementStatus).toContainText("No transactions today");
+  await expect(achievementStatus).toContainText("Clean slate — zero spending activity today.");
   await expect(activity.getByRole("link", { name: "New transaction" })).toHaveCount(0);
-  emptyYesterdayActivity = false;
+  emptyTodayActivity = false;
   await gotoAppPath(page, "/money?month=2026-12");
   await expect(activity.getByRole("link", { name: /Lunch/ })).toBeVisible();
   await activity.getByRole("link", { name: "View all" }).click();

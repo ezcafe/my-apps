@@ -64,7 +64,7 @@ describe("Money statement loading and content", () => {
     );
   });
 
-  it("[component] scopes Activity to yesterdayActivityQuery while keeping budgetsQuery and totals on selected month, with 1-group skeleton parity", () => {
+  it("[component] scopes Activity to todayActivityQuery while keeping budgetsQuery and totals on selected month, with 1-group skeleton parity", () => {
     const html = renderToStaticMarkup(createElement(MoneyTabsLoading));
     const skeletonGroups = html.match(/min-w-0 border-y border-border/g) ?? [];
     assert.equal(skeletonGroups.length, 1);
@@ -73,10 +73,10 @@ describe("Money statement loading and content", () => {
     const activityStart = commandCenterSrc.indexOf('aria-label="Monthly statement"');
     const activityEnd = commandCenterSrc.indexOf('intent.mode === "accounts"', activityStart);
     const activitySrc = commandCenterSrc.slice(activityStart, activityEnd);
-    assert.match(commandCenterSrc, /moneyYesterdayActivityQuery/);
-    assert.match(commandCenterSrc, /MONEY_YESTERDAY_ACTIVITY_EMPTY/);
-    assert.match(activitySrc, /filterQuery=\{yesterdayActivityQuery\}/);
-    assert.match(activitySrc, /emptyState=\{MONEY_YESTERDAY_ACTIVITY_EMPTY\}/);
+    assert.match(commandCenterSrc, /moneyTodayActivityQuery/);
+    assert.match(commandCenterSrc, /MONEY_TODAY_ACTIVITY_EMPTY/);
+    assert.match(activitySrc, /filterQuery=\{todayActivityQuery\}/);
+    assert.match(activitySrc, /emptyState=\{MONEY_TODAY_ACTIVITY_EMPTY\}/);
     assert.match(activitySrc, /skeletonGroupCount=\{1\}/);
     assert.match(commandCenterSrc, /moneyAnalyticsBudgetsQueryOptions\([\s\S]*homeFilterQuery/);
     assert.match(activitySrc, /query=\{statementTotalsQuery\}/);
