@@ -1,0 +1,5 @@
+{"attempt":"1f50df6cbc224003854792cc41ef97ab","stage":"design-phase","model":"gemini-hydrogen-high","effort":"high","outcome":"settled","reservation_ms":199806,"failure_id":null,"failure_key":null,"verify":null}
+{"attempt":"d532b0f85e074c17a9a6fb0c9e06a8ba","stage":"design-verify-phase","model":"gemini-helium-high","effort":"high","outcome":"settled","reservation_ms":139326,"failure_id":null,"failure_key":null,"verify":null}
+{"attempt":"716a8f32faeb4fc0aa4d25ca1d15dad4","stage":"build","model":"gemini-hydrogen-high","effort":"high","outcome":"settled","reservation_ms":356337,"failure_id":null,"failure_key":null,"verify":"pass"}
+{"attempt":"04a6c53949cb435ebf53fd75cef3189d","stage":"code-review-phase","model":"gemini-helium-high","effort":"high","outcome":"settled","reservation_ms":137922,"failure_id":null,"failure_key":null,"verify":null}
+{"attempt":"1ccc5d727bdb4d15b0fa2ad276585da1","stage":"code-review-phase","model":"gemini-helium-high","effort":"high","outcome":"settled","reservation_ms":96566,"failure_id":null,"failure_key":null,"verify":null}

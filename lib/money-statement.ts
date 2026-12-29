@@ -1,4 +1,76 @@
+import { buildQuery } from "./analytics-build-query";
 import { defaultAnalyticsFilters } from "./analytics-default-filters";
+import {
+  MONEY_LEDGER_SPENDING,
+  mergeLedgerPresetQuery,
+  type MoneyLedgerEmptyState,
+} from "./money-ledger-presets";
+import type { UsageRankedItem } from "./money-usage-quick-pick";
+
+const STATEMENT_MONTH_RE = /^[1-9]\d{3}-(0[1-9]|1[0-2])$/;
+const STATEMENT_MONTH_FORMATTER = new Intl.DateTimeFormat("en", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+function pad2(n: number): string {
+  return String(n).padStart(2, "0");
+}
+
+function formatStatementMonthChoice(year: number, monthIndex: number): UsageRankedItem {
+  const utc = new Date(Date.UTC(year, monthIndex, 1));
+  return {
+    id: `${utc.getUTCFullYear()}-${pad2(utc.getUTCMonth() + 1)}`,
+    label: STATEMENT_MONTH_FORMATTER.format(utc),
+  };
+}
+
+export const MONEY_YESTERDAY_ACTIVITY_EMPTY: MoneyLedgerEmptyState = {
+  title: "No transactions yesterday",
+  description: "Clean slate — zero spending activity yesterday.",
+  icon: "achievement",
+  accentChartIndex: 0,
+  tone: "achievement",
+};
+
+export function moneyStatementMonthChoices(
+  selectedMonth?: string | null,
+  now = new Date(),
+  count = 24,
+): UsageRankedItem[] {
+  const baseYear = now.getFullYear();
+  const baseMonthIndex = now.getMonth();
+  const choices = Array.from({ length: count }, (_, i) =>
+    formatStatementMonthChoice(baseYear, baseMonthIndex - i),
+  );
+  if (
+    selectedMonth &&
+    STATEMENT_MONTH_RE.test(selectedMonth) &&
+    !choices.some((choice) => choice.id === selectedMonth)
+  ) {
+    const [year, monthNumber] = selectedMonth.split("-").map(Number);
+    choices.push(formatStatementMonthChoice(year, monthNumber - 1));
+  }
+  return choices;
+}
+
+export function moneyYesterdayBounds(now = new Date()): {
+  fromDate: string;
+  toDate: string;
+} {
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  const day = `${yesterday.getFullYear()}-${pad2(yesterday.getMonth() + 1)}-${pad2(yesterday.getDate())}`;
+  return { fromDate: day, toDate: day };
+}
+
+export function moneyYesterdayActivityQuery(now = new Date()): string {
+  const { fromDate, toDate } = moneyYesterdayBounds(now);
+  return mergeLedgerPresetQuery(
+    buildQuery({ ...defaultAnalyticsFilters(now), fromDate, toDate }),
+    MONEY_LEDGER_SPENDING,
+  );
+}
 
 export const MONEY_STATEMENT_LIST = "border-t border-border";
 export const MONEY_STATEMENT_DIVIDER = "border-b border-border";
@@ -19,7 +91,7 @@ export function formatStatementDate(date: string) {
 }
 
 export function moneyStatementMonth(month?: string | null, now = new Date()) {
-  if (!month || !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month)) return defaultAnalyticsFilters(now);
+  if (!month || !STATEMENT_MONTH_RE.test(month)) return defaultAnalyticsFilters(now);
   const [year, monthNumber] = month.split("-").map(Number);
   return defaultAnalyticsFilters(new Date(year, monthNumber - 1, 1));
 }

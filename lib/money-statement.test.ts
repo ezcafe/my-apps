@@ -67,3 +67,60 @@ test("investment activity details return to the investments home", async () => {
   assert.equal(moneyDetailReturn("/investments/settings"), "/money/transactions");
   assert.equal(moneyDetailReturn("/investments-extra"), "/money/transactions");
 });
+
+test("[unit] moneyStatementMonthChoices builds 24 months descending and appends older selected month", async () => {
+  const { moneyStatementMonthChoices } = await import("./money-statement");
+
+  const now = new Date(2026, 11, 29);
+  const withOlder = moneyStatementMonthChoices("2022-05", now);
+  assert.equal(withOlder.length, 25);
+  assert.deepEqual(withOlder[0], { id: "2026-12", label: "December 2026" });
+  assert.deepEqual(withOlder[23], { id: "2025-01", label: "January 2025" });
+  assert.deepEqual(withOlder[24], { id: "2022-05", label: "May 2022" });
+
+  const withRecent = moneyStatementMonthChoices("2026-10", now);
+  assert.equal(withRecent.length, 24);
+  assert.deepEqual(withRecent[2], { id: "2026-10", label: "October 2026" });
+  assert.equal(withRecent.filter((item) => item.id === "2026-10").length, 1);
+
+  for (const invalid of [null, undefined, "", "2026-13", "2026-00", "bad"]) {
+    const fallback = moneyStatementMonthChoices(invalid, now);
+    assert.equal(fallback.length, 24);
+    assert.deepEqual(fallback[0], { id: "2026-12", label: "December 2026" });
+  }
+});
+
+test("[unit] moneyYesterdayBounds and moneyYesterdayActivityQuery target local yesterday across month/year rollover with spending scope", async () => {
+  const {
+    moneyYesterdayBounds,
+    moneyYesterdayActivityQuery,
+    MONEY_YESTERDAY_ACTIVITY_EMPTY,
+  } = await import("./money-statement");
+
+  assert.deepEqual(moneyYesterdayBounds(new Date(2027, 0, 1, 0, 15)), {
+    fromDate: "2026-12-31",
+    toDate: "2026-12-31",
+  });
+  assert.deepEqual(moneyYesterdayBounds(new Date(2026, 2, 1, 12, 0)), {
+    fromDate: "2026-02-28",
+    toDate: "2026-02-28",
+  });
+
+  const query = moneyYesterdayActivityQuery(new Date(2026, 11, 29, 9, 0));
+  const params = new URLSearchParams(query);
+  assert.equal(params.get("from"), new Date(2026, 11, 28, 0, 0, 0, 0).toISOString());
+  assert.equal(params.get("to"), new Date(2026, 11, 28, 23, 59, 59, 999).toISOString());
+  assert.deepEqual(params.getAll("excludeAccountTypes"), [
+    "savings",
+    "investment",
+    "loan",
+  ]);
+
+  assert.deepEqual(MONEY_YESTERDAY_ACTIVITY_EMPTY, {
+    title: "No transactions yesterday",
+    description: "Clean slate — zero spending activity yesterday.",
+    icon: "achievement",
+    accentChartIndex: 0,
+    tone: "achievement",
+  });
+});

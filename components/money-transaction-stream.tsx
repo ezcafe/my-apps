@@ -123,6 +123,7 @@ export function MoneyTransactionStream({
   statement = false,
   maxRows,
   emptyState,
+  skeletonGroupCount = 2,
   filters,
   onExportCsv,
   beforeRecords,
@@ -145,6 +146,7 @@ export function MoneyTransactionStream({
   statement?: boolean | "full-list";
   maxRows?: number;
   emptyState?: MoneyLedgerEmptyState;
+  skeletonGroupCount?: number;
   filters?: MoneyStreamFiltersProps;
   onExportCsv?: () => void;
   beforeRecords?: ReactNode;
@@ -588,7 +590,7 @@ export function MoneyTransactionStream({
       ) : null}
 
       {(transactionsQuery.isLoading || transactionsQuery.isPlaceholderData) && !editQuery.data ? (
-        statement ? <MoneyStatementRowsSkeleton /> : <MoneyTransactionStreamSkeleton compact={compact} showFilters={false} showPaging={page > 1 && !transactionsQuery.isPlaceholderData} />
+        statement ? <MoneyStatementRowsSkeleton /> : <MoneyTransactionStreamSkeleton compact={compact} showFilters={false} showPaging={page > 1 && !transactionsQuery.isPlaceholderData} groupCount={skeletonGroupCount} />
       ) : statement && filteredRows.length > 0 ? (
         <div className="grid min-w-0 grid-cols-1 gap-6">
           {groups.map((group) => (
@@ -642,12 +644,18 @@ export function MoneyTransactionStream({
             emptyState?.description ??
             MONEY_COLD_INSIGHTS_TRANSACTIONS_EMPTY.description
           }
+          icon={emptyState?.icon}
+          accentChartIndex={emptyState?.accentChartIndex}
+          tone={emptyState?.tone}
           action={
-            emptyState?.primaryAction ?? {
-              href: moneyHomeUrl("quick-add"),
-              label: "New transaction",
-            }
+            emptyState
+              ? emptyState.primaryAction
+              : {
+                  href: moneyHomeUrl("quick-add"),
+                  label: "New transaction",
+                }
           }
+          secondaryAction={emptyState?.secondaryAction}
         />
       ) : (
         <div className="grid min-w-0 grid-cols-1 gap-6">

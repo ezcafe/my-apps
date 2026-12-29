@@ -13,7 +13,7 @@ export default function MoneyTabsLoading() {
       </div>
       <div>
         <div className="flex h-11 items-center justify-between"><Skeleton className="h-5 w-20 rounded-[var(--radius-sm)]" /><Skeleton className="h-4 w-14 rounded-[var(--radius-sm)]" /></div>
-        <MoneyTransactionStreamSkeleton compact showFilters={false} />
+        <MoneyTransactionStreamSkeleton compact showFilters={false} groupCount={1} />
       </div>
     </div>
   );

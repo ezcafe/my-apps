@@ -10,7 +10,8 @@ export type AnalyticsEmptyStateIcon =
   | "bills"
   | "savings"
   | "loan"
-  | "investment";
+  | "investment"
+  | "achievement";
 
 const CHART_ICON_BG = [
   "bg-[color-mix(in_oklab,var(--chart-0)_22%,transparent)] text-chart-0",
@@ -41,6 +42,7 @@ export function AnalyticsEmptyState({
   primaryAction,
   icon = "chart",
   accentChartIndex,
+  tone = "default",
   className = "",
   descriptionClassName = "",
 }: {
@@ -53,16 +55,21 @@ export function AnalyticsEmptyState({
   primaryAction?: { href: string; label: string };
   icon?: AnalyticsEmptyStateIcon;
   accentChartIndex?: number;
+  tone?: "default" | "achievement";
   className?: string;
   /** Merged onto the description paragraph (e.g. line-clamp-1). */
   descriptionClassName?: string;
 }) {
   const linkAction = primaryAction ? undefined : action;
+  const isAchievement = tone === "achievement";
 
   return (
     <div
       className={cn(
-        "flex w-full items-center justify-center rounded-[var(--radius-md)] border border-dashed border-border bg-[color-mix(in_oklab,var(--foreground)_4%,transparent)] px-4 py-6 fx-fade-in",
+        "flex w-full items-center justify-center rounded-[var(--radius-md)] border px-4 py-6 fx-fade-in",
+        isAchievement
+          ? "border-solid border-[color-mix(in_oklab,var(--accent)_30%,var(--border))] bg-[color-mix(in_oklab,var(--accent)_7%,var(--surface))]"
+          : "border-dashed border-border bg-[color-mix(in_oklab,var(--foreground)_4%,transparent)]",
         minHeightClass,
         className,
       )}
@@ -71,8 +78,10 @@ export function AnalyticsEmptyState({
       <div className="fx-stagger-children max-w-sm text-center">
         <div
           className={cn(
-            "mx-auto flex size-9 items-center justify-center rounded-full ring-1 ring-border",
-            iconBgClass(accentChartIndex),
+            "mx-auto flex size-9 items-center justify-center rounded-full ring-1",
+            isAchievement
+              ? "bg-[color-mix(in_oklab,var(--accent)_16%,transparent)] text-accent ring-[color-mix(in_oklab,var(--accent)_28%,var(--border))]"
+              : cn("ring-border", iconBgClass(accentChartIndex)),
           )}
           aria-hidden
         >
@@ -142,6 +151,8 @@ function EmptyStateIcon({ id }: { id: AnalyticsEmptyStateIcon }) {
       return <IconLoan />;
     case "investment":
       return <IconInvestment />;
+    case "achievement":
+      return <IconAchievement />;
     default:
       return <IconChart />;
   }
@@ -238,6 +249,18 @@ function IconInvestment() {
         strokeLinecap="round"
         strokeLinejoin="round"
         d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941"
+      />
+    </svg>
+  );
+}
+
+function IconAchievement() {
+  return (
+    <svg className="size-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
       />
     </svg>
   );

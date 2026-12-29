@@ -31,7 +31,16 @@ import {
   MoneyWidgetReportsSkeleton,
 } from "@/components/money-analytics-skeleton";
 import { MoneyStatementPeriod, MoneyStatementTotals, MoneyStatementRowsSkeleton } from "@/components/money-statement";
-import { moneyCurrencyAccountScope, moneyLedgerFilters, moneyLedgerPage, moneyLedgerReturnHref, moneyStatementLedgerHref, moneyStatementMonth } from "@/lib/money-statement";
+import {
+  MONEY_YESTERDAY_ACTIVITY_EMPTY,
+  moneyCurrencyAccountScope,
+  moneyLedgerFilters,
+  moneyLedgerPage,
+  moneyLedgerReturnHref,
+  moneyStatementLedgerHref,
+  moneyStatementMonth,
+  moneyYesterdayActivityQuery,
+} from "@/lib/money-statement";
 import { MoneyDashboardSkeleton } from "@/components/money-dashboard-skeleton";
 import { MoneyQuickEntryFields } from "@/components/money-quick-entry-fields";
 import { parseMoneyFormKind, type MoneyFormKind } from "@/lib/money-form-kind-defaults";
@@ -301,6 +310,11 @@ export function MoneyCommandCenter({
   const homeFilterQuery = useMemo(
     () => mergeLedgerPresetQuery(buildQuery(applied), MONEY_LEDGER_SPENDING),
     [applied],
+  );
+
+  const yesterdayActivityQuery = useMemo(
+    () => moneyYesterdayActivityQuery(),
+    [],
   );
 
   const monthFilterQuery = useMemo(
@@ -691,17 +705,18 @@ export function MoneyCommandCenter({
               </div>
               {accountReady ? (
                 <MoneyTransactionStream
-                  filterQuery={homeFilterQuery}
+                  filterQuery={yesterdayActivityQuery}
                   activeWorkspaceId={activeWorkspaceId}
                   accounts={accounts}
                   categories={categories}
                   currency={defaultCurrency}
                   compact
                   maxRows={5}
+                  skeletonGroupCount={1}
                   detailReturnTo={`/money?${new URLSearchParams({ month: applied.fromDate.slice(0, 7) })}`}
-                  emptyState={MONEY_LEDGER_SPENDING.emptyState}
+                  emptyState={MONEY_YESTERDAY_ACTIVITY_EMPTY}
                 />
-              ) : <MoneyTransactionStreamSkeleton compact showFilters={false} />}
+              ) : <MoneyTransactionStreamSkeleton compact showFilters={false} groupCount={1} />}
             </div>
           </section>
         ) : null}

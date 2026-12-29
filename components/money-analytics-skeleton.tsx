@@ -543,11 +543,13 @@ export function MoneyTransactionStreamSkeleton({
   showFilters = !compact,
   showScopeCaption = false,
   showPaging = false,
+  groupCount = 2,
 }: {
   compact?: boolean;
   showFilters?: boolean;
   showScopeCaption?: boolean;
   showPaging?: boolean;
+  groupCount?: number;
 } = {}) {
   return (
     <div
@@ -569,7 +571,7 @@ export function MoneyTransactionStreamSkeleton({
         className="grid min-w-0 grid-cols-1 gap-6"
         aria-hidden
       >
-        {[0, 1].map((g) => (
+        {Array.from({ length: groupCount }, (_, g) => (
           <div key={g} className={MONEY_RECORD_SURFACE}>
             <div className={cn(MONEY_RECORD_HEADER, "flex items-center justify-between")}>
               <Skeleton className="h-4 w-16 shrink-0 rounded-[var(--radius-sm)]" />

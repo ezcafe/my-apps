@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it } from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { AnalyticsEmptyState } from "./analytics-empty-state";
+import { MoneyTransactionStreamSkeleton } from "./money-analytics-skeleton";
 
 const streamSrc = readFileSync(
   resolve("components/money-transaction-stream.tsx"),
@@ -125,4 +129,65 @@ it("MoneyTransactionStreamSkeleton includes time placeholder matching live strea
   assert.ok(fnStart >= 0, "MoneyTransactionStreamSkeleton exported");
   const fnBody = skeletonSrc.slice(fnStart, fnStart + 2000);
   assert.match(fnBody, /w-11/);
+});
+
+describe("AnalyticsEmptyState achievement tone & MoneyTransactionStream emptyState forwarding", () => {
+  it("[component] renders achievement state without New transaction CTA when achievement emptyState is passed", () => {
+    const achievementHtml = renderToStaticMarkup(
+      createElement(AnalyticsEmptyState, {
+        title: "No transactions yesterday",
+        description: "Clean slate — zero spending activity yesterday.",
+        icon: "achievement",
+        tone: "achievement",
+        accentChartIndex: 0,
+      }),
+    );
+
+    assert.match(achievementHtml, /role="status"/);
+    assert.match(achievementHtml, /No transactions yesterday/);
+    assert.match(achievementHtml, /Clean slate — zero spending activity yesterday\./);
+    assert.match(achievementHtml, /<svg/);
+    assert.match(achievementHtml, /border-solid/);
+    assert.match(achievementHtml, /var\(--accent\)/);
+    assert.doesNotMatch(achievementHtml, /border-dashed/);
+    assert.match(achievementHtml, /text-accent/);
+    assert.doesNotMatch(achievementHtml, /\bring-border\b/);
+    assert.doesNotMatch(achievementHtml, /<a\b/);
+
+    const defaultHtml = renderToStaticMarkup(
+      createElement(AnalyticsEmptyState, {
+        title: "No spending transactions",
+        description: "No spending activity in this range.",
+        icon: "wallet",
+        accentChartIndex: 0,
+        primaryAction: { href: "/money/new", label: "Add transaction" },
+      }),
+    );
+    assert.match(defaultHtml, /border-dashed/);
+    assert.match(defaultHtml, /\bring-border\b/);
+    assert.match(defaultHtml, /href="\/money\/new"/);
+    assert.match(defaultHtml, /Add transaction/);
+
+    assert.match(streamSrc, /<AnalyticsEmptyState[\s\S]*icon=\{emptyState\?\.icon\}/);
+    assert.match(streamSrc, /<AnalyticsEmptyState[\s\S]*tone=\{emptyState\?\.tone\}/);
+    assert.match(streamSrc, /<AnalyticsEmptyState[\s\S]*accentChartIndex=\{emptyState\?\.accentChartIndex\}/);
+    assert.match(streamSrc, /<AnalyticsEmptyState[\s\S]*secondaryAction=\{emptyState\?\.secondaryAction\}/);
+    assert.match(streamSrc, /emptyState\s*\?\s*emptyState\.primaryAction/);
+    assert.match(streamSrc, /\bskeletonGroupCount\??:\s*number/);
+    assert.match(streamSrc, /<MoneyTransactionStreamSkeleton[\s\S]*groupCount=\{skeletonGroupCount\}/);
+
+    const defaultSkeletonHtml = renderToStaticMarkup(
+      createElement(MoneyTransactionStreamSkeleton, { compact: true, showFilters: false }),
+    );
+    assert.equal((defaultSkeletonHtml.match(/min-w-0 border-y border-border/g) ?? []).length, 2);
+
+    const singleSkeletonHtml = renderToStaticMarkup(
+      createElement(MoneyTransactionStreamSkeleton, {
+        compact: true,
+        showFilters: false,
+        groupCount: 1,
+      }),
+    );
+    assert.equal((singleSkeletonHtml.match(/min-w-0 border-y border-border/g) ?? []).length, 1);
+  });
 });

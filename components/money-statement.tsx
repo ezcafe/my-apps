@@ -2,10 +2,16 @@
 
 import { useRef, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { MoneyChipSelect } from "@/components/money-chip-select";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { MONEY_RECORD_HEADER, MONEY_RECORD_LIST, MONEY_RECORD_ROW, MONEY_RECORD_SURFACE } from "@/lib/money-record-styles";
-import { MONEY_STATEMENT_COLUMNS, MONEY_STATEMENT_DIVIDER, moneyStatementMonth } from "@/lib/money-statement";
+import {
+  MONEY_STATEMENT_COLUMNS,
+  MONEY_STATEMENT_DIVIDER,
+  moneyStatementMonth,
+  moneyStatementMonthChoices,
+} from "@/lib/money-statement";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatCompactMinor, formatMinor } from "@/lib/format-money";
 import { moneyAnalyticsSummaryQueryOptions } from "@/lib/money-query-options";
@@ -31,6 +37,7 @@ export function MoneyStatementPeriod({
     ? monthLabel
     : new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" })
         .formatRange(new Date(from), new Date(to));
+  const choices = onChange ? moneyStatementMonthChoices(month) : [];
   function close() {
     if (disclosure.current) disclosure.current.open = false;
     monthButton.current?.focus();
@@ -42,14 +49,28 @@ export function MoneyStatementPeriod({
         <summary ref={monthButton} aria-label={onChange ? `Choose statement month, ${monthLabel}` : `${label} period, ${periodLabel}`} className="fx-press flex min-h-11 cursor-pointer list-none items-center gap-1.5 font-medium [&::-webkit-details-marker]:hidden">
           {periodLabel} <span className="text-accent" aria-hidden>⌄</span>
         </summary>
-        <div className="absolute inset-s-0 z-20 grid w-max max-w-full gap-2 rounded-[var(--radius-md)] border border-border bg-surface p-4">
-          {onChange ? <label className="grid gap-1 text-sm">Statement month
-            <input className="min-h-11 rounded-[var(--radius-sm)] border border-border bg-background px-2" type="month" value={month} onChange={(event) => {
-              if (!event.target.value) return;
-              onChange(event.target.value);
-              close();
-            }} />
-          </label> : null}
+        <div
+          className={
+            onChange
+              ? "absolute inset-s-0 z-20 grid w-[min(24rem,100%)] gap-3 rounded-[var(--radius-md)] border border-border bg-surface p-4"
+              : "absolute inset-s-0 z-20 grid w-max max-w-full gap-2 rounded-[var(--radius-md)] border border-border bg-surface p-4"
+          }
+        >
+          {onChange ? (
+            <div className="grid min-w-0 gap-2">
+              <p className="text-sm font-medium">Statement month</p>
+              <MoneyChipSelect
+                aria-label="Statement month"
+                items={choices}
+                value={month}
+                onSelect={(next) => {
+                  onChange(next);
+                  close();
+                }}
+                required
+              />
+            </div>
+          ) : null}
           <p className="text-sm text-muted">{from} – {to}</p>
           <p className="text-sm text-muted">{scope}</p>
         </div>

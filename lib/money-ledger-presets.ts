@@ -36,13 +36,15 @@ export type MoneyLedgerEmptyStateIcon =
   | "savings"
   | "loan"
   | "investment"
-  | "table";
+  | "table"
+  | "achievement";
 
 export type MoneyLedgerEmptyState = {
   title: string;
   description: string;
   icon: MoneyLedgerEmptyStateIcon;
   accentChartIndex: number;
+  tone?: "default" | "achievement";
   primaryAction?: { href: string; label: string };
   secondaryAction?: { href: string; label: string };
 };

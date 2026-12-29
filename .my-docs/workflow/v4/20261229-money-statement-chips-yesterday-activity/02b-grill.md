@@ -1,0 +1,35 @@
+# Grill — Money statement month chips & yesterday-only Activity
+
+**Result:** frontier-empty
+**Mode:** simple (`01-idea.md#playback-1` settled `1A, 2A, 3A`)
+
+## Codebase facts resolved
+
+- `components/money-statement.tsx:MoneyStatementPeriod`: renders `<details>` disclosure with `<summary aria-label={onChange ? "Choose statement month, ..." : "..."}>` and an `onKeyDown` Escape handler calling `close()` (which closes `<details>` and focuses `monthButton.current`); when `onChange` is omitted (e.g. `components/investment-overview-page.tsx:45`), it renders read-only `{from} – {to}` and `{scope}` only.
+- `components/money-chip-select.tsx:MoneyChipSelect` & `components/money-inline-chips.tsx:MoneyInlineChips`: displays up to `QUICK_PICK_N = 5` chips via `visibleMoneyChipItems`, automatically retains the selected `value` in the visible chips even when outside the top 5, enables built-in `<Input type="search">` automatically when `allItems.length > 5`, and supports `required` to prevent deselecting the active month.
+- `components/money-command-center.tsx:302,330,652,694`: `homeFilterQuery` was shared by both `budgetsQuery` (for `MoneyStatementTotals` workspace budget in the selected month) and `<MoneyTransactionStream>` (Activity). `MoneyStatementTotals` uses `statementTotalsQuery` derived from `applied` (the selected month).
+- `components/money-command-center.test.ts:61`: asserts `<MoneyTransactionStreamSkeleton compact showFilters={false} />` and `maxRows={5}` (without `statement` prop) inside the `Monthly statement` section.
+- `components/money-transaction-stream.tsx:639-650`: currently forwards only `title`, `description`, and `action={emptyState?.primaryAction ?? { ... "New transaction" }}` to `AnalyticsEmptyState`, dropping `icon`, `accentChartIndex`, and `secondaryAction`.
+- `components/analytics-empty-state.tsx:AnalyticsEmptyState`: renders a `role="status"` `min-h-[180px]` panel with `rounded-[var(--radius-md)]`, `fx-fade-in`, and `fx-stagger-children`; currently has icons `chart | table | flow | wallet | bills | savings | loan | investment` and muted dashed neutral styling.
+- `lib/money-ledger-presets.ts:MONEY_LEDGER_SPENDING`: `emptyState` is reused by `/money/transactions?scope=spending` and verified by `lib/money-cold-path-copy.test.ts` and `lib/money-section-primary-cta.ts`.
+- `e2e/money-statement.spec.ts:65-68`: tests the statement month disclosure (`Choose statement month, December 2026`), `View all` link, and transaction detail return.
+
+## Design tree
+
+- `[resolved] R1` **Statement month picker (`2A` in `01-idea.md#playback-1`):** Replace `<input type="month">` in `MoneyStatementPeriod` with `MoneyChipSelect` (`required`) covering the past 24 months plus the active URL month if outside that window; preserve `/money?month=YYYY-MM`, Escape/focus return, and read-only `onChange`-omitted callers.
+  - `[auto-default — matches components/money-statement.tsx:27] D1` **Month item labels & disclosure width:** Use full English month + year (`Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" })`, e.g. `"December 2026"`) as each item's `label` (matches `<summary>` text and supports searching `"December"`, `"Dec"`, or `"2026"`), and use `w-[min(24rem,calc(100vw-2rem))]` / `w-[min(24rem,100%)]` on the interactive disclosure panel so chips wrap cleanly on 320px mobile and stay compact on desktop.
+  - `[auto-default — matches components/money-inline-chips.tsx] D2` **Top quick-pick count:** Reuse `MoneyChipSelect`'s built-in `QUICK_PICK_N = 5` visible chips (most recent 5 months, plus active URL month if older/future) and built-in search input (`allItems.length > 5`) with `aria-label="Statement month"`.
+- `[resolved] R2` **Yesterday-only Activity & achievement empty state (`3A` in `01-idea.md#playback-1`):** On `/money`, Activity always queries yesterday's local calendar date with `MONEY_LEDGER_SPENDING` scope (`excludeAccountTypes: ["savings", "investment", "loan"]`), regardless of selected statement month; statement totals, workspace budget, and `View all` remain tied to the selected statement month.
+  - `[auto-default — matches components/money-command-center.tsx:330] D3` **Decouple Activity query from statement budget/totals query:** Introduce `yesterdayActivityQuery` (via `moneyYesterdayActivityQuery()` in `lib/money-statement.ts`) solely for `<MoneyTransactionStream>` on `/money`, keeping `homeFilterQuery` / `statementTotalsQuery` on `applied` (selected month) for `budgetsQuery` and `MoneyStatementTotals`.
+  - `[auto-default — matches docs/DESIGN_GUIDE.md & components/analytics-empty-state.tsx] D4` **Achievement empty state & `MoneyTransactionStream` forwarding:** Add `icon: "achievement"` (clean stroke check-badge/trophy SVG) and `tone?: "default" | "achievement"` to `AnalyticsEmptyState` (and `MoneyLedgerEmptyState`), styled with semantic `--accent` / `--surface` / `--border` tokens (`border-[color-mix(in_oklab,var(--accent)_30%,var(--border))] bg-[color-mix(in_oklab,var(--accent)_7%,var(--surface))]`, teal icon ring). Update `MoneyTransactionStream` to forward `icon`, `accentChartIndex`, `tone`, `secondaryAction`, and omit the `"New transaction"` CTA when an explicit `emptyState` defines no `primaryAction` (so yesterday's achievement card does not prompt to add a transaction).
+  - `[auto-default — matches AGENTS.md skeleton parity] D5` **Single-day skeleton parity:** Add optional `groupCount?: number` (default `2`) to `MoneyTransactionStreamSkeleton` and pass `groupCount={1}` for `/money` Activity (`app/(shell)/money/(tabs)/loading.tsx` and `MoneyCommandCenter` `!accountReady` + `MoneyTransactionStream` when `groupCount={1}`) so loading height matches 1 day / `min-h-[180px]` achievement card with zero CLS.
+
+## Material decisions
+
+| ID | Date | Choice | Rationale | Supersedes |
+|----|------|--------|-----------|------------|
+| `D1` | 2026-12-29 | Full `"Month YYYY"` chip labels + `w-[min(24rem,100%)]` interactive panel | Matches `monthLabel`, enables searching full or short month names, avoids mobile overflow and oversized desktop popover | — |
+| `D2` | 2026-12-29 | Reuse `MoneyChipSelect` (`QUICK_PICK_N = 5`, `required`) + `moneyStatementMonthChoices` (24 months + active URL month) | Zero custom chip/search code; `visibleMoneyChipItems` keeps older/future URL months visible automatically | — |
+| `D3` | 2026-12-29 | Separate `yesterdayActivityQuery` from selected-month `homeFilterQuery` (`budgetsQuery`) | Prevents breaking workspace budget lookup on `/money` when viewing another month or mid-month | — |
+| `D4` | 2026-12-29 | `AnalyticsEmptyState` `tone="achievement"` + `"achievement"` icon; `MoneyTransactionStream` forwards full `emptyState` without forcing CTA when `emptyState` is supplied | Preserves `MONEY_LEDGER_SPENDING.emptyState` for `/money/transactions`; keeps achievement copy clean and token-based in light/dark | — |
+| `D5` | 2026-12-29 | `MoneyTransactionStreamSkeleton` `groupCount={1}` on `/money` Activity | Mirrors single-day Activity height (~180–200px) to prevent CLS between loading and live/achievement states | — |

@@ -58,7 +58,29 @@ describe("Money statement loading and content", () => {
     const streamTag = activitySrc.match(/<MoneyTransactionStream[\s\S]*?\/>/)?.[0] ?? "";
     assert.match(streamTag, /maxRows=\{5\}/);
     assert.doesNotMatch(streamTag, /\bstatement\b/);
-    assert.match(activitySrc, /<MoneyTransactionStreamSkeleton\s+compact\s+showFilters=\{false\}\s*\/>/);
+    assert.match(
+      activitySrc,
+      /<MoneyTransactionStreamSkeleton\s+compact\s+showFilters=\{false\}\s+groupCount=\{1\}\s*\/>/,
+    );
+  });
+
+  it("[component] scopes Activity to yesterdayActivityQuery while keeping budgetsQuery and totals on selected month, with 1-group skeleton parity", () => {
+    const html = renderToStaticMarkup(createElement(MoneyTabsLoading));
+    const skeletonGroups = html.match(/min-w-0 border-y border-border/g) ?? [];
+    assert.equal(skeletonGroups.length, 1);
+    assert.match(loadingSrc, /groupCount=\{1\}/);
+
+    const activityStart = commandCenterSrc.indexOf('aria-label="Monthly statement"');
+    const activityEnd = commandCenterSrc.indexOf('intent.mode === "accounts"', activityStart);
+    const activitySrc = commandCenterSrc.slice(activityStart, activityEnd);
+    assert.match(commandCenterSrc, /moneyYesterdayActivityQuery/);
+    assert.match(commandCenterSrc, /MONEY_YESTERDAY_ACTIVITY_EMPTY/);
+    assert.match(activitySrc, /filterQuery=\{yesterdayActivityQuery\}/);
+    assert.match(activitySrc, /emptyState=\{MONEY_YESTERDAY_ACTIVITY_EMPTY\}/);
+    assert.match(activitySrc, /skeletonGroupCount=\{1\}/);
+    assert.match(commandCenterSrc, /moneyAnalyticsBudgetsQueryOptions\([\s\S]*homeFilterQuery/);
+    assert.match(activitySrc, /query=\{statementTotalsQuery\}/);
+    assert.match(activitySrc, /moneyStatementLedgerHref\(applied\.fromDate\.slice\(0, 7\)\)/);
   });
 
   it("puts the period and totals before activity", () => {
